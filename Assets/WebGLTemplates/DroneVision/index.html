@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="fa">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0d1424">
+  <title>{{{ PRODUCT_NAME }}}</title>
+  <style>
+    html, body {
+      margin: 0;
+      height: 100%;
+      background: #080d16;
+      overflow: hidden;
+      touch-action: none;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+    #unity-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      background: #080d16;
+    }
+    #license-gate {
+      position: fixed;
+      inset: 0;
+      z-index: 12000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      box-sizing: border-box;
+      background: radial-gradient(circle at 50% 20%, #1b2944 0%, #080d16 62%);
+      direction: rtl;
+    }
+    #license-card {
+      width: min(92vw, 420px);
+      padding: 32px;
+      box-sizing: border-box;
+      border: 1px solid rgba(255,255,255,.12);
+      border-radius: 24px;
+      background: rgba(12, 20, 35, .94);
+      box-shadow: 0 24px 80px rgba(0,0,0,.55);
+      color: #fff;
+    }
+    #license-card h1 { margin: 0 0 8px; font-size: 26px; }
+    #license-card p { margin: 0 0 24px; color: rgba(255,255,255,.66); line-height: 1.8; }
+    .license-field { margin-bottom: 15px; }
+    .license-field label { display: block; margin-bottom: 7px; font-size: 13px; color: rgba(255,255,255,.74); }
+    .license-field input {
+      width: 100%;
+      height: 48px;
+      box-sizing: border-box;
+      padding: 0 14px;
+      border: 1px solid rgba(255,255,255,.14);
+      border-radius: 12px;
+      outline: none;
+      background: rgba(255,255,255,.06);
+      color: #fff;
+      font: inherit;
+      direction: ltr;
+    }
+    .license-field input:focus { border-color: #34d399; box-shadow: 0 0 0 3px rgba(52,211,153,.12); }
+    #license-submit {
+      width: 100%;
+      height: 50px;
+      margin-top: 6px;
+      border: 0;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #34d399, #22b8cf);
+      color: #06281c;
+      font-family: inherit;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    #license-submit:disabled { opacity: .55; cursor: wait; }
+    #license-error { min-height: 22px; margin-top: 14px; color: #fca5a5; font-size: 13px; line-height: 1.7; }
+    #license-session {
+      position: fixed;
+      top: 10px;
+      left: 10px;
+      z-index: 9000;
+      display: none;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 10px;
+      border-radius: 999px;
+      background: rgba(8,13,22,.8);
+      color: rgba(255,255,255,.78);
+      font-size: 12px;
+      direction: rtl;
+    }
+    #license-logout { border: 0; background: transparent; color: #fca5a5; cursor: pointer; font: inherit; }
+    #loading-container {
+      position: fixed;
+      inset: 0;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at center, #151e30 0%, #080d16 100%);
+      z-index: 9999;
+      pointer-events: none;
+      transition: opacity 0.5s ease-out;
+    }
+    .logo-wrapper {
+      background: #ffffff;
+      padding: 16px 36px;
+      border-radius: 20px;
+      box-shadow: 0 10px 35px rgba(0, 0, 0, 0.5);
+      margin-bottom: 28px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      max-width: min(75vw, 360px);
+    }
+    #loading-logo {
+      width: 100%;
+      height: auto;
+      object-fit: contain;
+      display: block;
+    }
+    #loading-bar-wrap {
+      width: min(65vw, 320px);
+      height: 6px;
+      background: rgba(255, 255, 255, 0.12);
+      border-radius: 3px;
+      overflow: hidden;
+      position: relative;
+      box-shadow: 0 0 10px rgba(0, 0, 0, 0.5);
+    }
+    #loading-bar {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #1abc9c, #f2c14e);
+      border-radius: 3px;
+      transition: width 0.15s ease-out;
+      box-shadow: 0 0 8px rgba(242, 193, 78, 0.6);
+    }
+    #loading-text {
+      margin-top: 14px;
+      color: rgba(255, 255, 255, 0.7);
+      font-size: 13px;
+      direction: rtl;
+      letter-spacing: 0.5px;
+    }
+  </style>
+</head>
+<body>
+  <div id="license-gate">
+    <form id="license-card" autocomplete="on">
+      <h1>ورود به Endless Flying</h1>
+      <p>برای اجرای بازی، شناسه مشتری و کلید مجوزی را که دریافت کرده‌اید وارد کنید.</p>
+      <div class="license-field">
+        <label for="license-username">شناسه مشتری (Customer ID)</label>
+        <input id="license-username" name="customer-id" type="text" autocomplete="off" placeholder="TV-..." required autofocus>
+      </div>
+      <div class="license-field">
+        <label for="license-password">کلید مجوز (License Key)</label>
+        <input id="license-password" name="license-key" type="password" autocomplete="off" placeholder="TVL-..." required>
+      </div>
+      <button id="license-submit" type="submit">تأیید مجوز و اجرای بازی</button>
+      <div id="license-error" role="alert" aria-live="polite"></div>
+    </form>
+  </div>
+  <div id="license-session"><span id="license-user"></span><button id="license-logout" type="button">خروج</button></div>
+  <canvas id="unity-canvas" tabindex="-1"></canvas>
+  <div id="loading-container">
+    <div class="logo-wrapper">
+      <img id="loading-logo" src="topvision_logo.png" alt="TopVision.ir">
+    </div>
+    <div id="loading-bar-wrap">
+      <div id="loading-bar"></div>
+    </div>
+    <div id="loading-text">در حال بارگذاری اطلاعات...</div>
+  </div>
+
+  <!-- DroneVision engine: starts loading the pose model while Unity loads -->
+  <script type="module" src="dronevision/unity-bridge.js?v={{{ PRODUCT_VERSION }}}"></script>
+
+  <script src="licensing/auth-gate.js?v={{{ PRODUCT_VERSION }}}"></script>
+  <script src="Build/{{{ LOADER_FILENAME }}}?v={{{ PRODUCT_VERSION }}}"></script>
+  <script>
+    var bar = document.getElementById('loading-bar');
+    var loadingText = document.getElementById('loading-text');
+    var loadingContainer = document.getElementById('loading-container');
+
+    // High-fidelity rendering: guarantee crisp native 1080p pixel sharpness without 2.5K/4K fill-rate explosion.
+    var screenW = window.innerWidth || window.screen.width || 1920;
+    var rawDpr = window.devicePixelRatio || 1;
+    // Physical width = screenW * rawDpr. Clamp physical width to max 1920 so 1080p displays are 1:1 pixel sharp.
+    var dpr = Math.min(rawDpr, 1920 / Math.max(1, screenW));
+    dpr = Math.max(1.0, Math.min(dpr, 1.25));
+
+    function startUnity() {
+      if (loadingContainer) loadingContainer.style.display = 'flex';
+      return createUnityInstance(document.querySelector('#unity-canvas'), {
+      dataUrl: "Build/{{{ DATA_FILENAME }}}",
+      frameworkUrl: "Build/{{{ FRAMEWORK_FILENAME }}}",
+#if USE_THREADS
+      workerUrl: "Build/{{{ WORKER_FILENAME }}}",
+#endif
+#if USE_WASM
+      codeUrl: "Build/{{{ CODE_FILENAME }}}",
+#endif
+#if MEMORY_FILENAME
+      memoryUrl: "Build/{{{ MEMORY_FILENAME }}}",
+#endif
+#if SYMBOLS_FILENAME
+      symbolsUrl: "Build/{{{ SYMBOLS_FILENAME }}}",
+#endif
+      streamingAssetsUrl: "StreamingAssets",
+      companyName: {{{ JSON.stringify(COMPANY_NAME) }}},
+      productName: {{{ JSON.stringify(PRODUCT_NAME) }}},
+      productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
+      devicePixelRatio: dpr,
+    }, function (p) {
+      if (bar) bar.style.width = (100 * p) + '%';
+      if (loadingText) loadingText.textContent = 'در حال دریافت اطلاعات... ' + Math.round(100 * p) + '%';
+    })
+    .then(function (instance) {
+      window.unityInstance = instance;
+      if (loadingContainer) {
+        loadingContainer.style.opacity = '0';
+        setTimeout(function() {
+          if (loadingContainer.parentNode) loadingContainer.parentNode.removeChild(loadingContainer);
+        }, 500);
+      }
+    })
+      .catch(function (message) { alert(message); });
+    }
+
+    window.LicenseGate.authorize({
+      apiBase: '',
+      productSlug: 'endless-flying'
+    }).then(startUnity).catch(function (error) {
+      console.error('[license] authorization failed', error);
+    });
+  </script>
+</body>
+</html>

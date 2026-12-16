@@ -1,0 +1,69 @@
+# Auto-detect text files and normalize line endings
+* text=auto
+
+# Unity YAML / text assets
+*.cs text diff=csharp
+*.shader text
+*.cginc text
+*.hlsl text
+*.glsl text
+*.compute text
+*.unity text
+*.prefab text
+*.mat text
+*.asset text
+*.meta text
+*.controller text
+*.anim text
+*.overrideController text
+*.mask text
+*.physicMaterial text
+*.physicsMaterial2D text
+*.guiskin text
+*.fontsettings text
+*.lighting text
+*.inputactions text
+*.asmdef text
+*.asmref text
+*.json text
+*.xml text
+*.md text
+*.txt text
+*.py text
+*.js text
+*.html text
+*.css text
+
+# Binary assets (never alter line endings)
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.tga binary
+*.psd binary
+*.tif binary
+*.tiff binary
+*.hdr binary
+*.exr binary
+*.gif binary
+*.bmp binary
+*.ico binary
+*.mp3 binary
+*.wav binary
+*.ogg binary
+*.aiff binary
+*.mp4 binary
+*.mov binary
+*.fbx binary
+*.obj binary
+*.blend binary
+*.ttf binary
+*.otf binary
+*.wasm binary
+*.task binary
+*.dll binary
+*.so binary
+*.a binary
+*.dylib binary
+*.zip binary
+*.gz binary
+*.br binary

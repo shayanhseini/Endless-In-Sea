@@ -1,0 +1,257 @@
+using System.Collections;
+using UnityEngine;
+
+public class PlaneCameraController : MonoBehaviour
+{
+    [Header("References")]
+    [SerializeField] private PlaneController planeController;
+
+    [Header("Naval Follow & Horizon Feel")]
+    [SerializeField] private float horizontalFollowWeight = 0.38f;
+    [SerializeField] private float horizontalFollowSmoothness = 6f;
+    [SerializeField] private float rollAmount = 3.2f;
+    [SerializeField] private float yawLeadAmount = 2.5f;
+    [SerializeField] private float rotationSmoothness = 5f;
+
+    [Header("Sea Swell Bob")]
+    [SerializeField] private float bobAmount = 0.10f;
+    [SerializeField] private float bobSpeed = 1.4f;
+
+    [Header("FOV")]
+    [SerializeField] private Camera targetCamera;
+    [SerializeField] private float normalFOV = 62f;
+    [SerializeField] private float speedFOV = 70f;
+    [SerializeField] private float fovTransitionDuration = 0.25f;
+
+    [Header("Cinematic Follow")]
+    [SerializeField] private float cinematicFollowDistance = 8f;
+    [SerializeField] private float cinematicHeight = 2.6f;
+    [SerializeField] private float cinematicPositionSmoothness = 3f;
+    [SerializeField] private float cinematicRotationSmoothness = 4f;
+    [SerializeField] private float cinematicLookAhead = 3f;
+
+    private Quaternion initialRotation;
+    private Vector3 initialPosition;
+
+    private Coroutine fovCoroutine;
+
+    private Transform cinematicTarget;
+    private bool isCinematic;
+    private Vector3 cinematicVelocity;
+    private float currentFollowX;
+
+    private void Awake()
+    {
+        initialRotation = transform.localRotation;
+        initialPosition = transform.localPosition;
+        currentFollowX = initialPosition.x;
+
+        if (targetCamera == null)
+        {
+            targetCamera = GetComponent<Camera>();
+        }
+
+        if (targetCamera != null)
+        {
+            targetCamera.fieldOfView = normalFOV;
+        }
+
+        isCinematic = false;
+        cinematicTarget = null;
+    }
+
+    private void LateUpdate()
+    {
+        if (isCinematic)
+        {
+            CinematicFollow();
+            return;
+        }
+
+        RotateCamera();
+        FollowAndBobCamera();
+    }
+
+    private void RotateCamera()
+    {
+        if (planeController == null)
+            return;
+
+        float horizontalInput = planeController.Input.x;
+        float vesselRollMult = planeController.ActiveProfile.cameraRollMultiplier > 0.01f
+            ? planeController.ActiveProfile.cameraRollMultiplier
+            : 1f;
+
+        // No vertical pitch from player input (no up/down in sea mode)
+        float targetRoll = -horizontalInput * rollAmount * vesselRollMult;
+        float targetYaw = horizontalInput * yawLeadAmount;
+
+        Quaternion targetRotation =
+            initialRotation *
+            Quaternion.Euler(0f, targetYaw, targetRoll);
+
+        transform.localRotation = Quaternion.Slerp(
+            transform.localRotation,
+            targetRotation,
+            1f - Mathf.Exp(-rotationSmoothness * Time.deltaTime)
+        );
+    }
+
+    private void FollowAndBobCamera()
+    {
+        float targetX = initialPosition.x;
+        float lagSpeed = horizontalFollowSmoothness;
+
+        if (planeController != null)
+        {
+            targetX = initialPosition.x + planeController.transform.position.x * horizontalFollowWeight;
+            if (planeController.ActiveProfile.cameraFollowLag > 0.1f)
+                lagSpeed = planeController.ActiveProfile.cameraFollowLag;
+        }
+
+        currentFollowX = Mathf.Lerp(currentFollowX, targetX, 1f - Mathf.Exp(-lagSpeed * Time.deltaTime));
+
+        float offsetY = Mathf.Sin(Time.time * bobSpeed) * bobAmount;
+
+        Vector3 targetPosition = initialPosition;
+        targetPosition.x = currentFollowX;
+        targetPosition.y += offsetY;
+
+        transform.localPosition = targetPosition;
+    }
+
+    // =========================================================
+    // Cinematic
+    // =========================================================
+
+    public void StartCinematicFollow(Transform target)
+    {
+        if (target == null)
+            return;
+
+        cinematicTarget = target;
+        isCinematic = true;
+        cinematicVelocity = Vector3.zero;
+
+        Vector3 desiredPosition = ComputeCinematicDesiredPosition();
+        transform.position = desiredPosition;
+
+        Vector3 lookPosition = cinematicTarget.position + cinematicTarget.forward * cinematicLookAhead;
+        Vector3 direction = lookPosition - transform.position;
+        if (direction.sqrMagnitude > 0.001f)
+        {
+            transform.rotation = Quaternion.LookRotation(direction);
+        }
+    }
+
+    public void StopCinematicFollow()
+    {
+        isCinematic = false;
+        cinematicTarget = null;
+        cinematicVelocity = Vector3.zero;
+    }
+
+    private Vector3 ComputeCinematicDesiredPosition()
+    {
+        Vector3 flatForward = cinematicTarget.forward;
+        flatForward.y = 0f;
+        if (flatForward.sqrMagnitude < 0.001f)
+            flatForward = Vector3.forward;
+        flatForward.Normalize();
+
+        Vector3 desiredPosition =
+            cinematicTarget.position
+            - flatForward * cinematicFollowDistance
+            + Vector3.up * cinematicHeight;
+
+        float minWaterClearance = SeaWaveField.SeaLevel + 1.8f;
+        if (desiredPosition.y < minWaterClearance)
+            desiredPosition.y = minWaterClearance;
+
+        return desiredPosition;
+    }
+
+    private void CinematicFollow()
+    {
+        if (cinematicTarget == null)
+            return;
+
+        Vector3 desiredPosition = ComputeCinematicDesiredPosition();
+
+        transform.position = Vector3.SmoothDamp(
+            transform.position,
+            desiredPosition,
+            ref cinematicVelocity,
+            0.05f
+        );
+
+        Vector3 lookPosition = cinematicTarget.position + cinematicTarget.forward * cinematicLookAhead;
+        Vector3 direction = lookPosition - transform.position;
+
+        if (direction.sqrMagnitude <= 0.001f)
+            return;
+
+        Quaternion targetRotation = Quaternion.LookRotation(direction);
+
+        transform.rotation = Quaternion.Slerp(
+            transform.rotation,
+            targetRotation,
+            1f - Mathf.Exp(-16f * Time.deltaTime)
+        );
+    }
+
+    // =========================================================
+    // Gameplay Setup
+    // =========================================================
+
+    public void SetInitialTransform(Vector3 position, Quaternion rotation)
+    {
+        initialPosition = transform.parent != null
+            ? transform.parent.InverseTransformPoint(position)
+            : position;
+
+        currentFollowX = initialPosition.x;
+
+        initialRotation = transform.parent != null
+            ? Quaternion.Inverse(transform.parent.rotation) * rotation
+            : rotation;
+    }
+
+    // =========================================================
+    // FOV
+    // =========================================================
+
+    public void SetSpeedFOV(bool active)
+    {
+        if (targetCamera == null)
+            return;
+
+        float targetFOV = active ? speedFOV : normalFOV;
+
+        if (fovCoroutine != null)
+        {
+            StopCoroutine(fovCoroutine);
+        }
+
+        fovCoroutine = StartCoroutine(ChangeFOV(targetFOV));
+    }
+
+    private IEnumerator ChangeFOV(float targetFOV)
+    {
+        float startFOV = targetCamera.fieldOfView;
+        float elapsed = 0f;
+
+        while (elapsed < fovTransitionDuration)
+        {
+            elapsed += Time.deltaTime;
+            float t = Mathf.Clamp01(elapsed / fovTransitionDuration);
+            t = Mathf.SmoothStep(0f, 1f, t);
+
+            targetCamera.fieldOfView = Mathf.Lerp(startFOV, targetFOV, t);
+            yield return null;
+        }
+
+        targetCamera.fieldOfView = targetFOV;
+        fovCoroutine = null;
+    }
+}
