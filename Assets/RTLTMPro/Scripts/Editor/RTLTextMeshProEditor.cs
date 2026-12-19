@@ -1,8 +1,8 @@
 ﻿using TMPro.EditorUtilities;
 using UnityEditor;
 using UnityEngine;
-using TMP_UiEditorPanel = TMPro.EditorUtilities.TMP_EditorPanelUI;
 
+using TMP_UiEditorPanel = TMPro.EditorUtilities.TMP_EditorPanelUI;
 
 namespace RTLTMPro
 {

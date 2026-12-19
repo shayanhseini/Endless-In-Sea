@@ -83,6 +83,21 @@ public static class BuildWebGL
             return;
         }
 
+        if (content == "build_naval_ui")
+        {
+            if (EditorApplication.isPlaying || EditorApplication.isPlayingOrWillChangePlaymode)
+            {
+                Debug.Log("[BuildWebGL] Exiting Play Mode before running NavalCombatUIBuilder...");
+                EditorApplication.isPlaying = false;
+                File.WriteAllText(TriggerPath, "build_naval_ui");
+                return;
+            }
+            Debug.Log("[BuildWebGL] Running NavalCombatUIBuilder.BuildAll()...");
+            NavalCombatUIBuilder.BuildAll();
+            File.WriteAllText(StatusPath, "NAVAL_UI_BUILT");
+            return;
+        }
+
         if (content == "fix_audio_and_sea_ui")
         {
             if (EditorApplication.isPlaying || EditorApplication.isPlayingOrWillChangePlaymode)

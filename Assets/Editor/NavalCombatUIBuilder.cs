@@ -1,0 +1,1347 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
+using RTLTMPro;
+using TMPro;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TextCore.LowLevel;
+using UnityEngine.UI;
+
+/// <summary>
+/// Builds a clean, simple, modern Maritime Action UI (matte sea-slate translucent pills,
+/// pure white + warm signal-yellow typography, smooth center fade mission bar, analog+digital
+/// speedometer dial, and bottom-left steering circle) using RTLTMPro + Vazirmatn SDF fonts.
+/// </summary>
+public static class NavalCombatUIBuilder
+{
+    private const string ScenePath = "Assets/Scenes/GameScene.unity";
+    private const string FontFolder = "Assets/Font/NavalPersian";
+    private const string SpriteFolder = "Assets/UI/SeaMinimal/Sprites";
+    private const string ReportPath = "Temp/naval_ui_build_report.txt";
+
+    // Clean 3-tone realistic sea palette (matches reference image)
+    private static readonly Color MatteSlate = new Color(0.10f, 0.19f, 0.28f, 0.80f);
+    private static readonly Color MatteCardModal = new Color(0.08f, 0.16f, 0.24f, 0.92f);
+    private static readonly Color SignalYellow = new Color(0.97f, 0.79f, 0.19f, 1f);
+    private static readonly Color PureWhite = Color.white;
+    private static readonly Color SoftWhite = new Color(0.90f, 0.94f, 0.98f, 0.92f);
+    private static readonly Color DarkSlateInk = new Color(0.07f, 0.13f, 0.19f, 1f);
+
+    private static TMP_FontAsset fontBlack;
+    private static TMP_FontAsset fontExtraBold;
+    private static TMP_FontAsset fontBold;
+
+    private static Sprite sprRoundedRect;
+    private static Sprite sprModalCard;
+    private static Sprite sprPillSlantRight;
+    private static Sprite sprPillSlantLeft;
+    private static Sprite sprBannerFade;
+    private static Sprite sprCircleGlass;
+    private static Sprite sprSpeedoDial;
+    private static Sprite sprSpeedoNeedle;
+    private static Sprite sprWhite;
+    private static Sprite sprIconPause;
+    private static Sprite sprIconStopwatch;
+    private static Sprite sprIconWarningTri;
+    private static Sprite sprIconChevronLeft;
+    private static Sprite sprIconChevronRight;
+    private static Sprite sprIconShield;
+    private static Sprite sprIconBoost;
+    private static Sprite sprIconPlay;
+    private static Sprite sprIconUSV;
+    private static Sprite sprIconSpeedboat;
+    private static Sprite sprIconTrophy;
+
+    private static StringBuilder report;
+
+    [MenuItem("Tools/Endless In Sea/Build Clean Sea UI")]
+    public static void BuildAll()
+    {
+        report = new StringBuilder();
+        Log("Starting Clean Minimal Sea UI Build...");
+
+        try
+        {
+            EnsureFolders();
+            LoadOrGeneratePersianSDFFonts();
+            GenerateCleanSprites();
+            BuildSceneSeaUI();
+
+            // Clean up old over-designed sprites folder if present
+            if (AssetDatabase.IsValidFolder("Assets/UI/NavalCombat"))
+                AssetDatabase.DeleteAsset("Assets/UI/NavalCombat");
+
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+            Log("SUCCESS: Clean Minimal Sea UI built and saved!");
+        }
+        catch (Exception ex)
+        {
+            Log($"ERROR: {ex.Message}\n{ex.StackTrace}");
+            Debug.LogException(ex);
+        }
+        finally
+        {
+            Directory.CreateDirectory("Temp");
+            File.WriteAllText(ReportPath, report.ToString());
+        }
+    }
+
+    private static void Log(string msg)
+    {
+        report?.AppendLine(msg);
+        Debug.Log("[SeaMinimalUI] " + msg);
+    }
+
+    private static void EnsureFolders()
+    {
+        CreateFolderIfMissing("Assets", "UI");
+        CreateFolderIfMissing("Assets/UI", "SeaMinimal");
+        CreateFolderIfMissing("Assets/UI/SeaMinimal", "Sprites");
+    }
+
+    private static void CreateFolderIfMissing(string parent, string name)
+    {
+        string full = parent + "/" + name;
+        if (!AssetDatabase.IsValidFolder(full))
+            AssetDatabase.CreateFolder(parent, name);
+    }
+
+    // =========================================================================
+    // 1. Vazirmatn Persian SDF Fonts (load existing or generate cleanly)
+    // =========================================================================
+
+    private static void LoadOrGeneratePersianSDFFonts()
+    {
+        fontBlack = LoadOrBuildSDF($"{FontFolder}/Vazirmatn-Black.ttf", $"{FontFolder}/Vazirmatn-Black SDF.asset", 64);
+        fontExtraBold = LoadOrBuildSDF($"{FontFolder}/Vazirmatn-ExtraBold.ttf", $"{FontFolder}/Vazirmatn-ExtraBold SDF.asset", 60);
+        fontBold = LoadOrBuildSDF($"{FontFolder}/Vazirmatn-Bold.ttf", $"{FontFolder}/Vazirmatn-Bold SDF.asset", 56);
+        Log($"Loaded Vazirmatn SDF fonts -> Black:{fontBlack?.characterTable?.Count ?? 0}, ExtraBold:{fontExtraBold?.characterTable?.Count ?? 0}, Bold:{fontBold?.characterTable?.Count ?? 0} glyphs.");
+    }
+
+    private static TMP_FontAsset LoadOrBuildSDF(string ttfPath, string assetPath, int pointSize)
+    {
+        TMP_FontAsset existing = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(assetPath);
+        if (existing != null && existing.characterTable != null && existing.characterTable.Count > 200)
+            return existing;
+
+        Font source = AssetDatabase.LoadAssetAtPath<Font>(ttfPath);
+        if (source == null)
+            return AssetDatabase.LoadAssetAtPath<TMP_FontAsset>("Assets/RTLTMPro/Fonts/IRANSansMobile Bold SDF Arabic.asset");
+
+        if (File.Exists(assetPath))
+            AssetDatabase.DeleteAsset(assetPath);
+
+        TMP_FontAsset fa = TMP_FontAsset.CreateFontAsset(source, pointSize, 6, GlyphRenderMode.SDFAA, 2048, 2048, AtlasPopulationMode.Dynamic, true);
+        fa.name = Path.GetFileNameWithoutExtension(assetPath);
+        fa.TryAddCharacters(BuildPersianCharset(), out _);
+        fa.atlasPopulationMode = AtlasPopulationMode.Static;
+
+        if (fa.material != null)
+        {
+            fa.material.name = fa.name + " Material";
+            fa.material.EnableKeyword("UNDERLAY_ON");
+            if (fa.material.HasProperty("_UnderlayColor")) fa.material.SetColor("_UnderlayColor", new Color(0f, 0.02f, 0.05f, 0.65f));
+            if (fa.material.HasProperty("_UnderlayOffsetX")) fa.material.SetFloat("_UnderlayOffsetX", 0.2f);
+            if (fa.material.HasProperty("_UnderlayOffsetY")) fa.material.SetFloat("_UnderlayOffsetY", -0.45f);
+            if (fa.material.HasProperty("_UnderlaySoftness")) fa.material.SetFloat("_UnderlaySoftness", 0.25f);
+        }
+
+        AssetDatabase.CreateAsset(fa, assetPath);
+        if (fa.atlasTexture != null)
+        {
+            fa.atlasTexture.name = fa.name + " Atlas";
+            AssetDatabase.AddObjectToAsset(fa.atlasTexture, fa);
+        }
+        if (fa.material != null) AssetDatabase.AddObjectToAsset(fa.material, fa);
+        EditorUtility.SetDirty(fa);
+        AssetDatabase.SaveAssets();
+        return AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(assetPath);
+    }
+
+    private static uint[] BuildPersianCharset()
+    {
+        HashSet<uint> set = new HashSet<uint>();
+        for (uint c = 0x0020; c <= 0x007E; c++) set.Add(c);
+        uint[] extras = { 0x00B0, 0x2022, 0x060C, 0x061B, 0x061F, 0x200C, 0x200D };
+        foreach (uint e in extras) set.Add(e);
+        for (uint c = 0x0621; c <= 0x064A; c++) set.Add(c);
+        for (uint c = 0x0660; c <= 0x0669; c++) set.Add(c);
+        for (uint c = 0x06F0; c <= 0x06F9; c++) set.Add(c);
+        uint[] persian = { 0x067E, 0x0686, 0x0698, 0x06A9, 0x06AF, 0x06CC, 0x06C0 };
+        foreach (uint p in persian) set.Add(p);
+        for (uint c = 0xFB50; c <= 0xFBB1; c++) set.Add(c);
+        for (uint c = 0xFBD3; c <= 0xFD3F; c++) set.Add(c);
+        for (uint c = 0xFE70; c <= 0xFEFC; c++) set.Add(c);
+        uint[] arr = new uint[set.Count];
+        set.CopyTo(arr);
+        Array.Sort(arr);
+        return arr;
+    }
+
+    // =========================================================================
+    // 2. Clean Reference-Matched Procedural Sprites (Zero neon / zero clutter)
+    // =========================================================================
+
+    private static void GenerateCleanSprites()
+    {
+        sprWhite = SaveSprite($"{SpriteFolder}/White.png", MakeSolidWhiteTex(8, 8), Vector4.zero);
+        sprRoundedRect = SaveSprite($"{SpriteFolder}/RoundedRect.png", MakeRoundedRectTex(128, 128, 18f), new Vector4(24, 24, 24, 24));
+        sprModalCard = SaveSprite($"{SpriteFolder}/ModalCard.png", MakeModalCardTex(256, 256, 22f), new Vector4(30, 30, 30, 30));
+        sprPillSlantRight = SaveSprite($"{SpriteFolder}/Pill_SlantRight.png", MakeSlantedPillTex(256, 96, 16f, 18f), new Vector4(42, 20, 42, 20));
+        sprPillSlantLeft = SaveSprite($"{SpriteFolder}/Pill_SlantLeft.png", MakeSlantedPillTex(256, 96, 16f, -18f), new Vector4(42, 20, 42, 20));
+        sprBannerFade = SaveSprite($"{SpriteFolder}/Banner_FadeCenter.png", MakeHorizontalFadeBannerTex(256, 64), Vector4.zero);
+        sprCircleGlass = SaveSprite($"{SpriteFolder}/Circle_Glass.png", MakeGlassCircleTex(256, 3.2f), Vector4.zero);
+        sprSpeedoDial = SaveSprite($"{SpriteFolder}/Speedo_Dial.png", MakeSpeedometerDialTex(256), Vector4.zero);
+        sprSpeedoNeedle = SaveSprite($"{SpriteFolder}/Speedo_Needle.png", MakeSpeedoNeedleTex(256), Vector4.zero);
+
+        sprIconPause = SaveSprite($"{SpriteFolder}/Icon_Pause.png", MakePauseIconTex(64), Vector4.zero);
+        sprIconStopwatch = SaveSprite($"{SpriteFolder}/Icon_Stopwatch.png", MakeStopwatchIconTex(96), Vector4.zero);
+        sprIconWarningTri = SaveSprite($"{SpriteFolder}/Icon_WarningTri.png", MakeFilledWarningTriTex(96), Vector4.zero);
+        sprIconChevronLeft = SaveSprite($"{SpriteFolder}/Icon_ChevronLeft.png", MakeChevronTex(96, true), Vector4.zero);
+        sprIconChevronRight = SaveSprite($"{SpriteFolder}/Icon_ChevronRight.png", MakeChevronTex(96, false), Vector4.zero);
+        sprIconShield = SaveSprite($"{SpriteFolder}/Icon_Shield.png", MakeCleanShieldTex(96), Vector4.zero);
+        sprIconBoost = SaveSprite($"{SpriteFolder}/Icon_Boost.png", MakeCleanBoostTex(96), Vector4.zero);
+        sprIconPlay = SaveSprite($"{SpriteFolder}/Icon_Play.png", MakePlayIconTex(96), Vector4.zero);
+        sprIconUSV = SaveSprite($"{SpriteFolder}/Icon_USV.png", MakeFlatUSVIconTex(96), Vector4.zero);
+        sprIconSpeedboat = SaveSprite($"{SpriteFolder}/Icon_Speedboat.png", MakeFlatBoatIconTex(96), Vector4.zero);
+        sprIconTrophy = SaveSprite($"{SpriteFolder}/Icon_Trophy.png", MakeTrophyIconTex(96), Vector4.zero);
+
+        Log("Generated 20 clean reference-matched sea UI sprites & menu icons.");
+    }
+
+    private static Texture2D MakeSolidWhiteTex(int w, int h)
+    {
+        Texture2D tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
+        Color[] px = new Color[w * h];
+        for (int i = 0; i < px.Length; i++) px[i] = Color.white;
+        tex.SetPixels(px);
+        tex.Apply();
+        return tex;
+    }
+
+    // Refined matte sea-slate modal card with ultra-subtle 1.5px soft-white glass edge
+    private static Texture2D MakeModalCardTex(int w, int h, float radius)
+    {
+        Texture2D tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
+        Color[] px = new Color[w * h];
+        Vector2 center = new Vector2(w * 0.5f, h * 0.5f);
+        Vector2 half = new Vector2(w * 0.5f - 2f, h * 0.5f - 2f);
+
+        Color fillBottom = new Color(0.065f, 0.135f, 0.210f, 0.93f);
+        Color fillTop = new Color(0.095f, 0.185f, 0.275f, 0.93f);
+        Color rim = new Color(0.86f, 0.93f, 0.98f, 0.24f);
+
+        for (int y = 0; y < h; y++)
+        {
+            float v = y / (float)(h - 1);
+            for (int x = 0; x < w; x++)
+            {
+                float d = RoundedBoxSDF(new Vector2(x + 0.5f, y + 0.5f) - center, half, radius);
+                float a = Mathf.Clamp01(0.6f - d);
+                if (a <= 0.001f) { px[y * w + x] = Color.clear; continue; }
+
+                Color col = Color.Lerp(fillBottom, fillTop, v);
+                if (d > -2.0f)
+                {
+                    float rimT = Mathf.Clamp01((d + 2.0f) / 1.5f);
+                    col = Color.Lerp(col, new Color(rim.r, rim.g, rim.b, Mathf.Max(col.a, rim.a)), rimT * 0.35f);
+                }
+                col.a *= a;
+                px[y * w + x] = col;
+            }
+        }
+        tex.SetPixels(px);
+        tex.Apply();
+        return tex;
+    }
+
+    private static Texture2D MakePlayIconTex(int size)
+    {
+        Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        Color[] px = new Color[size * size];
+        for (int y = 0; y < size; y++)
+        {
+            float ny = Mathf.Abs((y / (float)(size - 1)) * 2f - 1f);
+            for (int x = 0; x < size; x++)
+            {
+                float nx = (x / (float)(size - 1)) * 2f - 1f;
+                // Clean right-pointing play triangle
+                float maxY = Mathf.Lerp(0.68f, 0f, (nx + 0.52f) / 1.18f);
+                bool inside = nx >= -0.52f && nx <= 0.66f && ny <= maxY;
+                px[y * size + x] = inside ? Color.white : Color.clear;
+            }
+        }
+        tex.SetPixels(px);
+        tex.Apply();
+        return tex;
+    }
+
+    private static Texture2D MakeFlatUSVIconTex(int size)
+    {
+        Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        Color[] px = new Color[size * size];
+        for (int y = 0; y < size; y++)
+        {
+            float ny = (y / (float)(size - 1)) * 2f - 1f;
+            for (int x = 0; x < size; x++)
+            {
+                float nx = Mathf.Abs((x / (float)(size - 1)) * 2f - 1f);
+                float bodyW = ny > 0.20f ? Mathf.Lerp(0.34f, 0f, (ny - 0.20f) / 0.65f) : (ny > -0.74f ? 0.34f : 0f);
+                bool inMain = ny >= -0.74f && ny <= 0.85f && nx <= bodyW;
+                bool inSide = ny >= -0.66f && ny <= 0.25f && nx >= 0.40f && nx <= 0.56f && (ny < 0.08f || nx <= Mathf.Lerp(0.56f, 0.42f, (ny - 0.08f) / 0.17f));
+                bool inBridge = ny >= -0.44f && ny <= 0.02f && nx <= 0.44f;
+                float dome = Mathf.Sqrt(nx * nx + (ny - 0.04f) * (ny - 0.04f));
+                bool cutDome = dome < 0.12f;
+                px[y * size + x] = ((inMain || inSide || inBridge) && !cutDome) ? Color.white : Color.clear;
+            }
+        }
+        tex.SetPixels(px);
+        tex.Apply();
+        return tex;
+    }
+
+    private static Texture2D MakeFlatBoatIconTex(int size)
+    {
+        Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        Color[] px = new Color[size * size];
+        for (int y = 0; y < size; y++)
+        {
+            float ny = (y / (float)(size - 1)) * 2f - 1f;
+            for (int x = 0; x < size; x++)
+            {
+                float nx = Mathf.Abs((x / (float)(size - 1)) * 2f - 1f);
+                float hullW = ny > -0.05f ? Mathf.Lerp(0.40f, 0f, Mathf.Pow((ny + 0.05f) / 0.93f, 0.82f)) : (ny >= -0.66f ? Mathf.Lerp(0.34f, 0.40f, (ny + 0.66f) / 0.61f) : 0f);
+                bool inHull = ny >= -0.66f && ny <= 0.88f && nx <= hullW;
+                bool inMotors = ny >= -0.84f && ny <= -0.66f && nx >= 0.08f && nx <= 0.24f;
+                bool cutGlass = ny >= 0.04f && ny <= 0.19f && nx <= 0.26f && (ny - 0.04f) >= (0.26f - nx) * 0.20f;
+                px[y * size + x] = ((inHull || inMotors) && !cutGlass) ? Color.white : Color.clear;
+            }
+        }
+        tex.SetPixels(px);
+        tex.Apply();
+        return tex;
+    }
+
+    private static Texture2D MakeTrophyIconTex(int size)
+    {
+        Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        Color[] px = new Color[size * size];
+        for (int y = 0; y < size; y++)
+        {
+            float ny = (y / (float)(size - 1)) * 2f - 1f;
+            for (int x = 0; x < size; x++)
+            {
+                float nx = Mathf.Abs((x / (float)(size - 1)) * 2f - 1f);
+                float cupW = ny >= -0.10f ? Mathf.Lerp(0.28f, 0.50f, (ny + 0.10f) / 0.80f) : 0f;
+                bool cup = ny >= -0.10f && ny <= 0.70f && nx <= cupW;
+                bool handle = ny >= 0.16f && ny <= 0.58f && nx >= cupW && nx <= cupW + 0.20f && (ny > 0.48f || ny < 0.25f || nx > cupW + 0.11f);
+                bool stem = ny >= -0.52f && ny <= -0.10f && nx <= 0.11f;
+                bool basePlate = ny >= -0.70f && ny <= -0.50f && nx <= 0.38f;
+                px[y * size + x] = (cup || handle || stem || basePlate) ? Color.white : Color.clear;
+            }
+        }
+        tex.SetPixels(px);
+        tex.Apply();
+        return tex;
+    }
+
+    private static Sprite SaveSprite(string path, Texture2D tex, Vector4 border)
+    {
+        File.WriteAllBytes(path, tex.EncodeToPNG());
+        UnityEngine.Object.DestroyImmediate(tex);
+
+        AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
+        TextureImporter ti = AssetImporter.GetAtPath(path) as TextureImporter;
+        if (ti != null)
+        {
+            ti.textureType = TextureImporterType.Sprite;
+            ti.spriteImportMode = SpriteImportMode.Single;
+            ti.spriteBorder = border;
+            ti.mipmapEnabled = false;
+            ti.alphaIsTransparency = true;
+            ti.filterMode = FilterMode.Bilinear;
+            ti.textureCompression = TextureImporterCompression.Uncompressed;
+            ti.SaveAndReimport();
+        }
+        return AssetDatabase.LoadAssetAtPath<Sprite>(path);
+    }
+
+    private static float RoundedBoxSDF(Vector2 p, Vector2 halfSize, float radius)
+    {
+        Vector2 q = new Vector2(Mathf.Abs(p.x), Mathf.Abs(p.y)) - halfSize + new Vector2(radius, radius);
+        return Mathf.Min(Mathf.Max(q.x, q.y), 0f) + new Vector2(Mathf.Max(q.x, 0f), Mathf.Max(q.y, 0f)).magnitude - radius;
+    }
+
+    private static Texture2D MakeRoundedRectTex(int w, int h, float radius)
+    {
+        Texture2D tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
+        Color[] px = new Color[w * h];
+        Vector2 center = new Vector2(w * 0.5f, h * 0.5f);
+        Vector2 half = new Vector2(w * 0.5f - 2f, h * 0.5f - 2f);
+
+        for (int y = 0; y < h; y++)
+        {
+            for (int x = 0; x < w; x++)
+            {
+                float d = RoundedBoxSDF(new Vector2(x + 0.5f, y + 0.5f) - center, half, radius);
+                float a = Mathf.Clamp01(0.6f - d);
+                px[y * w + x] = new Color(1f, 1f, 1f, a);
+            }
+        }
+        tex.SetPixels(px);
+        tex.Apply();
+        return tex;
+    }
+
+    // Smooth slanted rounded parallelogram pill (exact match to top-left & top-right pills in reference!)
+    private static Texture2D MakeSlantedPillTex(int w, int h, float radius, float slantOffset)
+    {
+        Texture2D tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
+        Color[] px = new Color[w * h];
+        Vector2 center = new Vector2(w * 0.5f, h * 0.5f);
+        float marginX = Mathf.Abs(slantOffset) + 3f;
+        Vector2 half = new Vector2(w * 0.5f - marginX, h * 0.5f - 3f);
+
+        for (int y = 0; y < h; y++)
+        {
+            float ny = ((y + 0.5f) / h) * 2f - 1f; // -1 bottom .. +1 top
+            float shearX = ny * slantOffset;
+            for (int x = 0; x < w; x++)
+            {
+                Vector2 p = new Vector2(x + 0.5f - shearX, y + 0.5f) - center;
+                float d = RoundedBoxSDF(p, half, radius);
+                float a = Mathf.Clamp01(0.6f - d);
+                px[y * w + x] = new Color(1f, 1f, 1f, a);
+            }
+        }
+        tex.SetPixels(px);
+        tex.Apply();
+        return tex;
+    }
+
+    // Soft horizontal fade banner (0% -> 100% -> 100% -> 0% smoothly, exact match to top-center mission bar!)
+    private static Texture2D MakeHorizontalFadeBannerTex(int w, int h)
+    {
+        Texture2D tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
+        Color[] px = new Color[w * h];
+        for (int y = 0; y < h; y++)
+        {
+            float v = y / (float)(h - 1);
+            float vertFade = Mathf.SmoothStep(0f, 1f, Mathf.Min(v, 1f - v) * 8f);
+            for (int x = 0; x < w; x++)
+            {
+                float u = x / (float)(w - 1);
+                float edge = Mathf.Min(u, 1f - u);
+                float horizFade = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(edge / 0.16f));
+                px[y * w + x] = new Color(1f, 1f, 1f, horizFade * vertFade);
+            }
+        }
+        tex.SetPixels(px);
+        tex.Apply();
+        return tex;
+    }
+
+    // Clean translucent glass circle with crisp subtle white outer ring (steer pad & status badge)
+    private static Texture2D MakeGlassCircleTex(int size, float ringWidth)
+    {
+        Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        Color[] px = new Color[size * size];
+        float c = size * 0.5f;
+        float rOuter = size * 0.485f;
+        float rInner = rOuter - ringWidth;
+
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                float dx = x + 0.5f - c;
+                float dy = y + 0.5f - c;
+                float r = Mathf.Sqrt(dx * dx + dy * dy);
+                float outerMask = Mathf.Clamp01(rOuter - r + 0.7f);
+                if (outerMask <= 0.001f)
+                {
+                    px[y * size + x] = Color.clear;
+                    continue;
+                }
+
+                float ringMask = Mathf.Clamp01(r - rInner + 0.5f);
+                // Inside = subtle dark-glass fill; Ring = clean soft white
+                Color fillCol = new Color(0.08f, 0.17f, 0.26f, 0.48f);
+                Color ringCol = new Color(1f, 1f, 1f, 0.78f);
+                Color outCol = Color.Lerp(fillCol, ringCol, ringMask);
+                outCol.a *= outerMask;
+                px[y * size + x] = outCol;
+            }
+        }
+        tex.SetPixels(px);
+        tex.Apply();
+        return tex;
+    }
+
+    // Realistic clean analog speedometer dial (matches bottom-right of reference!)
+    private static Texture2D MakeSpeedometerDialTex(int size)
+    {
+        Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        Color[] px = new Color[size * size];
+        float c = size * 0.5f;
+        float rOuter = size * 0.485f;
+
+        Color dialBg = new Color(0.06f, 0.13f, 0.21f, 0.80f);
+        Color outerRing = new Color(0.92f, 0.96f, 1.0f, 0.65f);
+        Color redlineCol = new Color(0.90f, 0.20f, 0.18f, 0.95f);
+
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                float dx = x + 0.5f - c;
+                float dy = y + 0.5f - c;
+                float r = Mathf.Sqrt(dx * dx + dy * dy);
+                float outerMask = Mathf.Clamp01(rOuter - r + 0.7f);
+                if (outerMask <= 0.001f)
+                {
+                    px[y * size + x] = Color.clear;
+                    continue;
+                }
+
+                Color col = dialBg;
+
+                // Subtle outer white rim
+                if (r > rOuter - 2.6f)
+                    col = Color.Lerp(col, outerRing, Mathf.Clamp01((r - (rOuter - 2.6f)) * 0.9f));
+
+                // Angle clockwise from top (12 o'clock = 0 deg, -128 = bottom-left 0 KM/H, +128 = bottom-right MAX)
+                float degFromTop = Mathf.Atan2(dx, dy) * Mathf.Rad2Deg; // -180..+180, 0 at top, + right, - left
+
+                if (degFromTop >= -128f && degFromTop <= 128f)
+                {
+                    float norm = (degFromTop + 128f) / 256f; // 0..1
+
+                    // Redline high-speed arc (74%..100%)
+                    if (norm >= 0.74f && r >= rOuter - 16f && r <= rOuter - 5f)
+                    {
+                        col = redlineCol;
+                    }
+
+                    // Thin white inner arc track
+                    if (r >= rOuter - 9f && r <= rOuter - 6.5f && norm < 0.74f)
+                    {
+                        col = new Color(1f, 1f, 1f, 0.85f);
+                    }
+
+                    // 10 major ticks + minor ticks
+                    float step = 256f / 20f; // 20 intervals (10 major, 10 minor)
+                    float idxFloat = (degFromTop + 128f) / step;
+                    int nearestIdx = Mathf.RoundToInt(idxFloat);
+                    float angDist = Mathf.Abs(degFromTop - (-128f + nearestIdx * step));
+                    bool isMajor = (nearestIdx % 2 == 0);
+
+                    float tickThick = isMajor ? 1.5f : 0.95f;
+                    float tickInner = isMajor ? rOuter - 24f : rOuter - 15f;
+                    float tickOuter = rOuter - 6f;
+
+                    if (angDist < tickThick && r >= tickInner && r <= tickOuter)
+                    {
+                        col = Color.white;
+                    }
+                }
+
+                // Small dark hub cap center dot
+                if (r < 7.5f)
+                    col = Color.Lerp(col, new Color(0.85f, 0.22f, 0.20f, 1f), Mathf.Clamp01(7.5f - r));
+
+                col.a *= outerMask;
+                px[y * size + x] = col;
+            }
+        }
+        tex.SetPixels(px);
+        tex.Apply();
+        return tex;
+    }
+
+    // Crisp tapered red speedometer needle pointing straight UP (12 o'clock) from center
+    private static Texture2D MakeSpeedoNeedleTex(int size)
+    {
+        Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        Color[] px = new Color[size * size];
+        float c = size * 0.5f;
+        float tipY = size * 0.43f;
+        float tailY = -size * 0.08f;
+
+        Color redNeedle = new Color(0.96f, 0.24f, 0.20f, 1f);
+        for (int y = 0; y < size; y++)
+        {
+            float dy = y + 0.5f - c;
+            for (int x = 0; x < size; x++)
+            {
+                float dx = Mathf.Abs(x + 0.5f - c);
+                if (dy >= tailY && dy <= tipY)
+                {
+                    float t = (dy - tailY) / (tipY - tailY);
+                    float halfW = Mathf.Lerp(4.2f, 0.9f, t);
+                    float a = Mathf.Clamp01(halfW - dx + 0.6f);
+                    px[y * size + x] = a > 0.001f ? new Color(redNeedle.r, redNeedle.g, redNeedle.b, a) : Color.clear;
+                }
+                else px[y * size + x] = Color.clear;
+            }
+        }
+        tex.SetPixels(px);
+        tex.Apply();
+        return tex;
+    }
+
+    private static Texture2D MakePauseIconTex(int size)
+    {
+        Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        Color[] px = new Color[size * size];
+        Vector2 c = new Vector2(size * 0.5f, size * 0.5f);
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                Vector2 p = new Vector2(x + 0.5f, y + 0.5f) - c;
+                float d1 = RoundedBoxSDF(p - new Vector2(-size * 0.14f, 0f), new Vector2(size * 0.08f, size * 0.27f), 3f);
+                float d2 = RoundedBoxSDF(p - new Vector2(size * 0.14f, 0f), new Vector2(size * 0.08f, size * 0.27f), 3f);
+                float a = Mathf.Clamp01(0.6f - Mathf.Min(d1, d2));
+                px[y * size + x] = new Color(1f, 1f, 1f, a);
+            }
+        }
+        tex.SetPixels(px);
+        tex.Apply();
+        return tex;
+    }
+
+    // Crisp clean white stopwatch icon matching top-right of reference
+    private static Texture2D MakeStopwatchIconTex(int size)
+    {
+        Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        Color[] px = new Color[size * size];
+        float c = size * 0.5f;
+        float cy = size * 0.45f;
+        float rOuter = size * 0.34f;
+        float rInner = size * 0.27f;
+
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                float dx = x + 0.5f - c;
+                float dy = y + 0.5f - cy;
+                float r = Mathf.Sqrt(dx * dx + dy * dy);
+
+                bool ring = r <= rOuter && r >= rInner;
+                // Top crown stem & button
+                bool stem = Mathf.Abs(dx) <= size * 0.045f && dy >= rOuter - 2f && dy <= rOuter + size * 0.08f;
+                bool cap = Mathf.Abs(dx) <= size * 0.12f && dy >= rOuter + size * 0.06f && dy <= rOuter + size * 0.12f;
+                // Side angled pusher
+                float rotX = dx * 0.707f + dy * 0.707f;
+                float rotY = -dx * 0.707f + dy * 0.707f;
+                bool pusher = Mathf.Abs(rotY) <= size * 0.045f && rotX >= rOuter - 1f && rotX <= rOuter + size * 0.08f;
+                // Clock hands (12 o'clock + 2 o'clock)
+                bool handV = Mathf.Abs(dx) <= size * 0.032f && dy >= -2f && dy <= size * 0.18f;
+                bool handD = Mathf.Abs(dy - dx * 0.75f) <= size * 0.032f && dx >= -1f && dx <= size * 0.13f && dy >= -1f;
+                bool dot = r <= size * 0.05f;
+
+                px[y * size + x] = (ring || stem || cap || pusher || handV || handD || dot) ? Color.white : Color.clear;
+            }
+        }
+        tex.SetPixels(px);
+        tex.Apply();
+        return tex;
+    }
+
+    // Filled rounded warning triangle with crisp dark cutout '!' (exact match to top-center in reference!)
+    private static Texture2D MakeFilledWarningTriTex(int size)
+    {
+        Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        Color[] px = new Color[size * size];
+        for (int y = 0; y < size; y++)
+        {
+            float ny = (y / (float)(size - 1)) * 2f - 1f;
+            for (int x = 0; x < size; x++)
+            {
+                float nx = Mathf.Abs((x / (float)(size - 1)) * 2f - 1f);
+                float maxW = Mathf.Lerp(0.84f, 0f, (ny + 0.72f) / 1.48f);
+                bool inTri = ny >= -0.72f && ny <= 0.76f && nx <= maxW;
+                bool cutBar = nx <= 0.085f && ny >= -0.18f && ny <= 0.34f;
+                bool cutDot = nx <= 0.085f && ny >= -0.50f && ny <= -0.32f;
+
+                if (inTri && !cutBar && !cutDot)
+                    px[y * size + x] = Color.white;
+                else
+                    px[y * size + x] = Color.clear;
+            }
+        }
+        tex.SetPixels(px);
+        tex.Apply();
+        return tex;
+    }
+
+    private static Texture2D MakeChevronTex(int size, bool pointLeft)
+    {
+        Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        Color[] px = new Color[size * size];
+        for (int y = 0; y < size; y++)
+        {
+            float ny = Mathf.Abs((y / (float)(size - 1)) * 2f - 1f);
+            for (int x = 0; x < size; x++)
+            {
+                float nx = (x / (float)(size - 1)) * 2f - 1f;
+                if (!pointLeft) nx = -nx;
+                // '<' shape: apex at (-0.32, 0), arms going to (+0.32, +-0.64)
+                float lineX = -0.32f + ny;
+                float dist = Mathf.Abs(nx - lineX);
+                bool inArm = ny <= 0.64f && dist <= 0.13f;
+                float a = inArm ? Mathf.Clamp01((0.13f - dist) * 14f) : 0f;
+                px[y * size + x] = a > 0.01f ? new Color(1f, 1f, 1f, a) : Color.clear;
+            }
+        }
+        tex.SetPixels(px);
+        tex.Apply();
+        return tex;
+    }
+
+    private static Texture2D MakeCleanShieldTex(int size)
+    {
+        Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        Color[] px = new Color[size * size];
+        for (int y = 0; y < size; y++)
+        {
+            float ny = (y / (float)(size - 1)) * 2f - 1f;
+            for (int x = 0; x < size; x++)
+            {
+                float nx = Mathf.Abs((x / (float)(size - 1)) * 2f - 1f);
+                float maxW = ny >= 0f ? 0.62f : Mathf.Lerp(0.62f, 0f, Mathf.Pow(-ny / 0.78f, 1.3f));
+                bool outer = ny <= 0.68f && ny >= -0.78f && nx <= maxW;
+                px[y * size + x] = outer ? Color.white : Color.clear;
+            }
+        }
+        tex.SetPixels(px);
+        tex.Apply();
+        return tex;
+    }
+
+    private static Texture2D MakeCleanBoostTex(int size)
+    {
+        Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        Color[] px = new Color[size * size];
+        for (int y = 0; y < size; y++)
+        {
+            float ny = (y / (float)(size - 1)) * 2f - 1f;
+            for (int x = 0; x < size; x++)
+            {
+                float nx = Mathf.Abs((x / (float)(size - 1)) * 2f - 1f);
+                float c1 = ny + nx * 0.9f;
+                float c2 = (ny + 0.48f) + nx * 0.9f;
+                bool inC = nx < 0.70f && ((c1 >= 0.34f && c1 <= 0.64f) || (c2 >= 0.34f && c2 <= 0.64f));
+                px[y * size + x] = inC ? Color.white : Color.clear;
+            }
+        }
+        tex.SetPixels(px);
+        tex.Apply();
+        return tex;
+    }
+
+    // =========================================================================
+    // 3. Build Clean Minimal Sea UI in GameScene.unity
+    // =========================================================================
+
+    private static void BuildSceneSeaUI()
+    {
+        Scene scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+
+        DisableIfPresent(scene, "Canvas", "Legacy_Canvas_Disabled");
+        DisableIfPresent(scene, "Legacy_Canvas_Disabled", null);
+        DisableIfPresent(scene, "UI Manager", null);
+        DisableIfPresent(scene, "GameDurationProgress", null);
+
+        GameObject oldSeaCanvas = FindRootOrChild(scene, "Sea_Canvas");
+        if (oldSeaCanvas != null)
+            UnityEngine.Object.DestroyImmediate(oldSeaCanvas);
+
+        GameObject canvasObj = new GameObject("Sea_Canvas", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+        canvasObj.layer = 5;
+
+        Canvas canvas = canvasObj.GetComponent<Canvas>();
+        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        canvas.sortingOrder = 10;
+
+        CanvasScaler scaler = canvasObj.GetComponent<CanvasScaler>();
+        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        scaler.referenceResolution = new Vector2(1920f, 1080f);
+        scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
+        scaler.matchWidthOrHeight = 0.5f;
+
+        SeaUIController ctrl = canvasObj.AddComponent<SeaUIController>();
+        SerializedObject so = new SerializedObject(ctrl);
+
+        GameManager gm = UnityEngine.Object.FindFirstObjectByType<GameManager>();
+        SaveManager sm = UnityEngine.Object.FindFirstObjectByType<SaveManager>();
+        WorldMovementManager wm = UnityEngine.Object.FindFirstObjectByType<WorldMovementManager>();
+        DifficultyManager dm = UnityEngine.Object.FindFirstObjectByType<DifficultyManager>();
+        CameraTransitionController ct = UnityEngine.Object.FindFirstObjectByType<CameraTransitionController>();
+        PlaneController pc = UnityEngine.Object.FindFirstObjectByType<PlaneController>();
+        GameAudioController ac = UnityEngine.Object.FindFirstObjectByType<GameAudioController>();
+
+        so.FindProperty("gameManager").objectReferenceValue = gm;
+        so.FindProperty("saveManager").objectReferenceValue = sm;
+        so.FindProperty("worldMovement").objectReferenceValue = wm;
+        so.FindProperty("difficultyManager").objectReferenceValue = dm;
+        so.FindProperty("cameraTransition").objectReferenceValue = ct;
+        so.FindProperty("playerController").objectReferenceValue = pc;
+        so.FindProperty("audioController").objectReferenceValue = ac;
+
+        BuildMinimalStartPanel(canvasObj.transform, so);
+        BuildReferenceGameplayHUD(canvasObj.transform, so, pc);
+        BuildMinimalPausePanel(canvasObj.transform, so);
+        BuildMinimalEndPanel(canvasObj.transform, so);
+
+        so.ApplyModifiedPropertiesWithoutUndo();
+        SetLayerRecursive(canvasObj, 5);
+
+        EditorSceneManager.MarkSceneDirty(scene);
+        EditorSceneManager.SaveScene(scene);
+        Log("Built and saved clean minimal Sea_Canvas in GameScene.unity.");
+    }
+
+    // -------------------------------------------------------------------------
+    // Start Screen — Simple, Professional, Perimeter-Framed (Exact HUD Style!)
+    // -------------------------------------------------------------------------
+
+    private static void BuildMinimalStartPanel(Transform parent, SerializedObject so)
+    {
+        GameObject root = CreateStretchPanel("StartPanel", parent);
+        CanvasGroup cg = root.AddComponent<CanvasGroup>();
+        so.FindProperty("startPanel").objectReferenceValue = root;
+        so.FindProperty("startCanvasGroup").objectReferenceValue = cg;
+
+        // 1. TOP-LEFT: Two matching slanted matte-slate Record Pills (exact mirror of HUD Score pill!)
+        GameObject bestPill = CreateSprite("BestDistancePill", root.transform,
+            new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
+            new Vector2(30f, -26f), new Vector2(260f, 74f), sprPillSlantRight, MatteSlate, Image.Type.Sliced);
+        CreateSprite("TrophyIcon", bestPill.transform,
+            new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0.5f, 0.5f),
+            new Vector2(46f, 0f), new Vector2(36f, 36f), sprIconTrophy, SignalYellow, Image.Type.Simple);
+        CreateRTLText(bestPill.transform, "BestLabel", "رکورد مسافت", fontBold, 17f,
+            new Vector2(28f, 17f), new Vector2(160f, 24f), PureWhite, TextAlignmentOptions.Center);
+        TMP_Text bestVal = CreateRTLText(bestPill.transform, "BestVal", "۰ متر", fontBlack, 26f,
+            new Vector2(28f, -15f), new Vector2(165f, 34f), SignalYellow, TextAlignmentOptions.Center);
+        so.FindProperty("startBestDistanceText").objectReferenceValue = bestVal;
+
+        GameObject totalScorePill = CreateSprite("TotalScorePill", root.transform,
+            new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
+            new Vector2(302f, -26f), new Vector2(198f, 74f), sprPillSlantRight, MatteSlate, Image.Type.Sliced);
+        CreateRTLText(totalScorePill.transform, "TotalLabel", "امتیاز کل", fontBold, 17f,
+            new Vector2(4f, 17f), new Vector2(140f, 24f), PureWhite, TextAlignmentOptions.Center);
+        TMP_Text totalVal = CreateRTLText(totalScorePill.transform, "TotalVal", "۰", fontBlack, 26f,
+            new Vector2(0f, -15f), new Vector2(145f, 34f), SignalYellow, TextAlignmentOptions.Center);
+        so.FindProperty("startTotalScoreText").objectReferenceValue = totalVal;
+
+        // 2. TOP-RIGHT: Clean Authoritative Persian Title (no heavy box — soft horizontal fade!)
+        GameObject titleZone = CreateSprite("TitleZone", root.transform,
+            new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f),
+            new Vector2(-24f, -22f), new Vector2(460f, 108f), sprBannerFade, new Color(0.08f, 0.16f, 0.24f, 0.68f), Image.Type.Simple);
+        CreateRTLText(titleZone.transform, "GameTitle", "نبرد در دریا", fontBlack, 48f,
+            new Vector2(-24f, 14f), new Vector2(390f, 58f), PureWhite, TextAlignmentOptions.Right);
+        CreateSprite("TitleYellowRule", titleZone.transform,
+            new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f),
+            new Vector2(-46f, -18f), new Vector2(130f, 4f), sprWhite, SignalYellow, Image.Type.Simple);
+        CreateRTLText(titleZone.transform, "GameSub", "عملیات شناورهای دریایی", fontBold, 19f,
+            new Vector2(-24f, -38f), new Vector2(380f, 28f), SoftWhite, TextAlignmentOptions.Right);
+
+        // 3. BOTTOM-RIGHT: Clean Vessel Selector Cards (شهپاد / قایق تندرو) + Difficulty Row
+        GameObject rightPanel = new GameObject("BottomRightSelector", typeof(RectTransform));
+        rightPanel.transform.SetParent(root.transform, false);
+        RectTransform rrt = rightPanel.GetComponent<RectTransform>();
+        rrt.anchorMin = rrt.anchorMax = rrt.pivot = new Vector2(1f, 0f);
+        rrt.anchoredPosition = new Vector2(-36f, 32f);
+        rrt.sizeDelta = new Vector2(670f, 204f);
+
+        // Subtle section caption
+        CreateRTLText(rightPanel.transform, "VesselCaption", "انتخاب شناور", fontBold, 18f,
+            new Vector2(0f, 84f), new Vector2(650f, 26f), SoftWhite, TextAlignmentOptions.Right);
+
+        // Vessel Card 1 (Right): شهپاد
+        CreateMenuVesselCard(rightPanel.transform, "Card_USV", "شهپاد", "موج‌شکن و پایدار", sprIconUSV,
+            new Vector2(168f, 20f), new Vector2(322f, 92f),
+            out Button usvBtn, out Image usvBg, out Image usvAcc, out Image usvIcon, out TMP_Text usvTitle, out TMP_Text usvSub);
+        so.FindProperty("usvCardButton").objectReferenceValue = usvBtn;
+        so.FindProperty("usvCardBg").objectReferenceValue = usvBg;
+        so.FindProperty("usvCardAccent").objectReferenceValue = usvAcc;
+        so.FindProperty("usvCardIcon").objectReferenceValue = usvIcon;
+        so.FindProperty("usvCardTitle").objectReferenceValue = usvTitle;
+        so.FindProperty("usvCardSub").objectReferenceValue = usvSub;
+
+        // Vessel Card 2 (Left): قایق تندرو
+        CreateMenuVesselCard(rightPanel.transform, "Card_Speedboat", "قایق تندرو", "سریع، چابک و دریفت", sprIconSpeedboat,
+            new Vector2(-168f, 20f), new Vector2(322f, 92f),
+            out Button boatBtn, out Image boatBg, out Image boatAcc, out Image boatIcon, out TMP_Text boatTitle, out TMP_Text boatSub);
+        so.FindProperty("speedboatCardButton").objectReferenceValue = boatBtn;
+        so.FindProperty("speedboatCardBg").objectReferenceValue = boatBg;
+        so.FindProperty("speedboatCardAccent").objectReferenceValue = boatAcc;
+        so.FindProperty("speedboatCardIcon").objectReferenceValue = boatIcon;
+        so.FindProperty("speedboatCardTitle").objectReferenceValue = boatTitle;
+        so.FindProperty("speedboatCardSub").objectReferenceValue = boatSub;
+
+        // Compact Difficulty Row right underneath vessel cards
+        CreateRTLText(rightPanel.transform, "DiffCaption", "درجه سختی:", fontBold, 18f,
+            new Vector2(265f, -58f), new Vector2(130f, 34f), SoftWhite, TextAlignmentOptions.Right);
+
+        CreatePillButton(rightPanel.transform, "Diff_Easy", "آسان", fontExtraBold, 20f,
+            new Vector2(106f, -58f), new Vector2(154f, 48f), sprPillSlantLeft, MatteSlate, PureWhite,
+            out Button easyBtn, out Image easyBg, out TMP_Text easyLbl);
+        CreatePillButton(rightPanel.transform, "Diff_Normal", "متوسط", fontExtraBold, 20f,
+            new Vector2(-60f, -58f), new Vector2(154f, 48f), sprPillSlantLeft, SignalYellow, DarkSlateInk,
+            out Button normBtn, out Image normBg, out TMP_Text normLbl);
+        CreatePillButton(rightPanel.transform, "Diff_Hard", "سخت", fontExtraBold, 20f,
+            new Vector2(-226f, -58f), new Vector2(154f, 48f), sprPillSlantLeft, MatteSlate, PureWhite,
+            out Button hardBtn, out Image hardBg, out TMP_Text hardLbl);
+
+        so.FindProperty("easyButton").objectReferenceValue = easyBtn;
+        so.FindProperty("normalButton").objectReferenceValue = normBtn;
+        so.FindProperty("hardButton").objectReferenceValue = hardBtn;
+        so.FindProperty("easyBg").objectReferenceValue = easyBg;
+        so.FindProperty("normalBg").objectReferenceValue = normBg;
+        so.FindProperty("hardBg").objectReferenceValue = hardBg;
+        so.FindProperty("easyLabel").objectReferenceValue = easyLbl;
+        so.FindProperty("normalLabel").objectReferenceValue = normLbl;
+        so.FindProperty("hardLabel").objectReferenceValue = hardLbl;
+
+        // 4. BOTTOM-LEFT: Confident Slanted Warm-Yellow Start Button (matches HUD aesthetic!)
+        GameObject launchObj = CreateSprite("StartButton", root.transform,
+            new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f),
+            new Vector2(36f, 54f), new Vector2(340f, 82f), sprPillSlantRight, SignalYellow, Image.Type.Sliced);
+        launchObj.GetComponent<Image>().raycastTarget = true;
+        Button launchBtn = launchObj.AddComponent<Button>();
+        launchBtn.transition = Selectable.Transition.None;
+
+        CreateSprite("PlayIcon", launchObj.transform,
+            new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0.5f, 0.5f),
+            new Vector2(56f, 0f), new Vector2(32f, 32f), sprIconPlay, DarkSlateInk, Image.Type.Simple);
+        CreateRTLText(launchObj.transform, "Label", "شروع ماموریت", fontBlack, 30f,
+            new Vector2(22f, 0f), new Vector2(230f, 48f), DarkSlateInk, TextAlignmentOptions.Center);
+        so.FindProperty("launchButton").objectReferenceValue = launchBtn;
+
+        // Subtle control hint anchored directly beneath Start button (responsive on every aspect ratio)
+        CreateRTLText(launchObj.transform, "ControlsHint", "هدایت: A / D یا جهت‌ها   •   شروع: Space", fontBold, 16f,
+            new Vector2(6f, -58f), new Vector2(360f, 26f), new Color(0.90f, 0.94f, 0.98f, 0.80f), TextAlignmentOptions.Center);
+    }
+
+    private static void CreateMenuVesselCard(
+        Transform parent, string name, string titleText, string subText, Sprite iconSprite,
+        Vector2 pos, Vector2 size,
+        out Button button, out Image bg, out Image accentBar, out Image icon, out TMP_Text title, out TMP_Text sub)
+    {
+        GameObject obj = CreateSprite(name, parent, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+            pos, size, sprPillSlantLeft, MatteSlate, Image.Type.Sliced);
+        bg = obj.GetComponent<Image>();
+        bg.raycastTarget = true;
+
+        button = obj.AddComponent<Button>();
+        button.transition = Selectable.Transition.None;
+
+        // Crisp 4px bottom accent bar (lights up SignalYellow when selected!)
+        GameObject accObj = CreateSprite("AccentBar", obj.transform,
+            new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
+            new Vector2(-8f, 3f), new Vector2(size.x - 64f, 4f), sprWhite, SignalYellow, Image.Type.Simple);
+        accentBar = accObj.GetComponent<Image>();
+
+        // Clean flat vessel silhouette icon on left
+        GameObject iconObj = CreateSprite("VesselIcon", obj.transform,
+            new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0.5f, 0.5f),
+            new Vector2(58f, 2f), new Vector2(54f, 54f), iconSprite, PureWhite, Image.Type.Simple);
+        icon = iconObj.GetComponent<Image>();
+
+        title = CreateRTLText(obj.transform, "Title", titleText, fontBlack, 26f,
+            new Vector2(34f, 16f), new Vector2(180f, 34f), PureWhite, TextAlignmentOptions.Right);
+        sub = CreateRTLText(obj.transform, "Sub", subText, fontBold, 16f,
+            new Vector2(34f, -18f), new Vector2(190f, 26f), SoftWhite, TextAlignmentOptions.Right);
+    }
+
+    // -------------------------------------------------------------------------
+    // Gameplay HUD (Matches user's reference image layout & simplicity!)
+    // -------------------------------------------------------------------------
+
+    private static void BuildReferenceGameplayHUD(Transform parent, SerializedObject so, PlaneController pc)
+    {
+        GameObject root = CreateStretchPanel("GameplayHUD", parent);
+        CanvasGroup cg = root.AddComponent<CanvasGroup>();
+        root.SetActive(false);
+        so.FindProperty("hudPanel").objectReferenceValue = root;
+        so.FindProperty("hudCanvasGroup").objectReferenceValue = cg;
+
+        // 1. TOP-LEFT: Pause Button + Slanted Score Pill
+        GameObject pauseObj = CreateSprite("PauseButton", root.transform,
+            new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
+            new Vector2(30f, -26f), new Vector2(72f, 72f), sprRoundedRect, MatteSlate, Image.Type.Sliced);
+        pauseObj.GetComponent<Image>().raycastTarget = true;
+        Button pauseBtn = pauseObj.AddComponent<Button>();
+        pauseBtn.transition = Selectable.Transition.None;
+        CreateSprite("PauseIcon", pauseObj.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+            Vector2.zero, new Vector2(40f, 40f), sprIconPause, PureWhite, Image.Type.Simple);
+        so.FindProperty("pauseButton").objectReferenceValue = pauseBtn;
+
+        GameObject scorePill = CreateSprite("ScorePill", root.transform,
+            new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
+            new Vector2(114f, -26f), new Vector2(236f, 76f), sprPillSlantRight, MatteSlate, Image.Type.Sliced);
+        CreateRTLText(scorePill.transform, "ScoreLabel", "امتیاز", fontBold, 20f,
+            new Vector2(10f, 18f), new Vector2(160f, 28f), PureWhite, TextAlignmentOptions.Center);
+        TMP_Text scoreVal = CreateRTLText(scorePill.transform, "ScoreValue", "0", fontBlack, 32f,
+            new Vector2(0f, -16f), new Vector2(180f, 40f), SignalYellow, TextAlignmentOptions.Center);
+        so.FindProperty("hudScoreValue").objectReferenceValue = scoreVal;
+
+        // 2. TOP-CENTER: Soft Horizontal Fade Mission / Alert Strip
+        GameObject missionStrip = CreateSprite("MissionBanner", root.transform,
+            new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
+            new Vector2(0f, -24f), new Vector2(540f, 84f), sprBannerFade, new Color(0.08f, 0.16f, 0.24f, 0.78f), Image.Type.Simple);
+        GameObject warnIcon = CreateSprite("MissionIcon", missionStrip.transform,
+            new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0.5f, 0.5f),
+            new Vector2(104f, 2f), new Vector2(42f, 42f), sprIconWarningTri, SignalYellow, Image.Type.Simple);
+        TMP_Text mTitle = CreateRTLText(missionStrip.transform, "MissionTitle", "ماموریت:", fontExtraBold, 22f,
+            new Vector2(56f, 18f), new Vector2(310f, 30f), SignalYellow, TextAlignmentOptions.Right);
+        TMP_Text mBody = CreateRTLText(missionStrip.transform, "MissionBody", "تا انتهای مسیر پیش بروید", fontBold, 21f,
+            new Vector2(56f, -18f), new Vector2(360f, 32f), PureWhite, TextAlignmentOptions.Right);
+
+        so.FindProperty("missionBannerBg").objectReferenceValue = missionStrip.GetComponent<Image>();
+        so.FindProperty("missionBannerIcon").objectReferenceValue = warnIcon.GetComponent<Image>();
+        so.FindProperty("missionTitleText").objectReferenceValue = mTitle;
+        so.FindProperty("missionBodyText").objectReferenceValue = mBody;
+
+        // 3. TOP-RIGHT: Slanted Remaining Time Pill + Stopwatch Icon
+        GameObject timePill = CreateSprite("TimePill", root.transform,
+            new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f),
+            new Vector2(-30f, -26f), new Vector2(290f, 76f), sprPillSlantLeft, MatteSlate, Image.Type.Sliced);
+        CreateSprite("StopwatchIcon", timePill.transform,
+            new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0.5f, 0.5f),
+            new Vector2(56f, 1f), new Vector2(48f, 48f), sprIconStopwatch, PureWhite, Image.Type.Simple);
+        CreateRTLText(timePill.transform, "TimeLabel", "زمان باقی‌مانده", fontBold, 19f,
+            new Vector2(38f, 18f), new Vector2(170f, 28f), PureWhite, TextAlignmentOptions.Center);
+        TMP_Text timeVal = CreatePlainText(timePill.transform, "TimeValue", "01:05", fontBlack, 30f,
+            new Vector2(38f, -16f), new Vector2(160f, 38f), SignalYellow, TextAlignmentOptions.Center);
+        so.FindProperty("timerText").objectReferenceValue = timeVal;
+
+        // 4. BOTTOM-RIGHT: Clean Circular Analog + Digital Speedometer Dial
+        GameObject speedo = CreateSprite("Speedometer", root.transform,
+            new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0f),
+            new Vector2(-36f, 32f), new Vector2(236f, 236f), sprSpeedoDial, PureWhite, Image.Type.Simple);
+
+        // Rotating red needle
+        GameObject needleObj = CreateSprite("Needle", speedo.transform,
+            new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+            Vector2.zero, new Vector2(210f, 210f), sprSpeedoNeedle, PureWhite, Image.Type.Simple);
+        needleObj.GetComponent<RectTransform>().localRotation = Quaternion.Euler(0f, 0f, 128f);
+
+        TMP_Text spdVal = CreatePlainText(speedo.transform, "SpeedNumber", "0", fontBlack, 48f,
+            new Vector2(0f, -44f), new Vector2(150f, 54f), PureWhite, TextAlignmentOptions.Center);
+        CreatePlainText(speedo.transform, "SpeedUnit", "KM/H", fontBold, 17f,
+            new Vector2(0f, -82f), new Vector2(110f, 24f), SoftWhite, TextAlignmentOptions.Center);
+
+        so.FindProperty("speedoNeedle").objectReferenceValue = needleObj.GetComponent<RectTransform>();
+        so.FindProperty("hudSpeedValue").objectReferenceValue = spdVal;
+        so.FindProperty("speedoMaxKmh").floatValue = 260f;
+        so.FindProperty("speedoMinAngle").floatValue = 128f;
+        so.FindProperty("speedoMaxAngle").floatValue = -128f;
+
+        // Compact circular PowerUp Badges next to speedometer (exact spot of circular weapon badge in reference!)
+        GameObject shieldBadge = CreateSprite("ShieldBadge", root.transform,
+            new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0f),
+            new Vector2(-286f, 44f), new Vector2(88f, 88f), sprCircleGlass, PureWhite, Image.Type.Simple);
+        GameObject shIcon = CreateSprite("Icon", shieldBadge.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+            Vector2.zero, new Vector2(44f, 44f), sprIconShield, PureWhite, Image.Type.Simple);
+        shieldBadge.SetActive(false);
+
+        GameObject boostBadge = CreateSprite("BoostBadge", root.transform,
+            new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0f),
+            new Vector2(-286f, 146f), new Vector2(88f, 88f), sprCircleGlass, PureWhite, Image.Type.Simple);
+        GameObject bsIcon = CreateSprite("Icon", boostBadge.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+            Vector2.zero, new Vector2(44f, 44f), sprIconBoost, SignalYellow, Image.Type.Simple);
+        boostBadge.SetActive(false);
+
+        so.FindProperty("shieldBadge").objectReferenceValue = shieldBadge;
+        so.FindProperty("shieldBadgeBg").objectReferenceValue = shieldBadge.GetComponent<Image>();
+        so.FindProperty("shieldBadgeIcon").objectReferenceValue = shIcon.GetComponent<Image>();
+        so.FindProperty("boostBadge").objectReferenceValue = boostBadge;
+        so.FindProperty("boostBadgeBg").objectReferenceValue = boostBadge.GetComponent<Image>();
+        so.FindProperty("boostBadgeIcon").objectReferenceValue = bsIcon.GetComponent<Image>();
+
+        // 5. BOTTOM-LEFT: Clean Translucent Left/Right Steering Circle (interactive + keyboard feedback)
+        GameObject steerPad = CreateSprite("SteerPad", root.transform,
+            new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f),
+            new Vector2(44f, 36f), new Vector2(216f, 216f), sprCircleGlass, PureWhite, Image.Type.Simple);
+
+        // Left interactive half
+        GameObject leftZone = new GameObject("SteerLeft", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        leftZone.transform.SetParent(steerPad.transform, false);
+        RectTransform lrt = leftZone.GetComponent<RectTransform>();
+        lrt.anchorMin = new Vector2(0f, 0f);
+        lrt.anchorMax = new Vector2(0.5f, 1f);
+        lrt.offsetMin = Vector2.zero;
+        lrt.offsetMax = Vector2.zero;
+        Image lTouch = leftZone.GetComponent<Image>();
+        lTouch.color = new Color(1f, 1f, 1f, 0f);
+        lTouch.raycastTarget = true;
+        SeaSteerButton sbLeft = leftZone.AddComponent<SeaSteerButton>();
+        SerializedObject sblSo = new SerializedObject(sbLeft);
+        sblSo.FindProperty("direction").floatValue = -1f;
+        sblSo.FindProperty("playerController").objectReferenceValue = pc;
+        sblSo.ApplyModifiedPropertiesWithoutUndo();
+
+        GameObject leftChev = CreateSprite("ChevronLeft", leftZone.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+            new Vector2(-6f, 0f), new Vector2(64f, 64f), sprIconChevronLeft, SoftWhite, Image.Type.Simple);
+
+        // Right interactive half
+        GameObject rightZone = new GameObject("SteerRight", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        rightZone.transform.SetParent(steerPad.transform, false);
+        RectTransform rrt = rightZone.GetComponent<RectTransform>();
+        rrt.anchorMin = new Vector2(0.5f, 0f);
+        rrt.anchorMax = new Vector2(1f, 1f);
+        rrt.offsetMin = Vector2.zero;
+        rrt.offsetMax = Vector2.zero;
+        Image rTouch = rightZone.GetComponent<Image>();
+        rTouch.color = new Color(1f, 1f, 1f, 0f);
+        rTouch.raycastTarget = true;
+        SeaSteerButton sbRight = rightZone.AddComponent<SeaSteerButton>();
+        SerializedObject sbrSo = new SerializedObject(sbRight);
+        sbrSo.FindProperty("direction").floatValue = 1f;
+        sbrSo.FindProperty("playerController").objectReferenceValue = pc;
+        sbrSo.ApplyModifiedPropertiesWithoutUndo();
+
+        GameObject rightChev = CreateSprite("ChevronRight", rightZone.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+            new Vector2(6f, 0f), new Vector2(64f, 64f), sprIconChevronRight, SoftWhite, Image.Type.Simple);
+
+        so.FindProperty("steerLeftHighlight").objectReferenceValue = leftChev.GetComponent<Image>();
+        so.FindProperty("steerRightHighlight").objectReferenceValue = rightChev.GetComponent<Image>();
+    }
+
+    // -------------------------------------------------------------------------
+    // Pause & End Panels (Refined Matte Sea-Slate Modal matching HUD aesthetic)
+    // -------------------------------------------------------------------------
+
+    private static void BuildMinimalPausePanel(Transform parent, SerializedObject so)
+    {
+        GameObject overlay = CreateStretchPanel("PausePanel", parent);
+        Image dim = overlay.AddComponent<Image>();
+        dim.color = new Color(0.02f, 0.06f, 0.10f, 0.66f);
+        overlay.SetActive(false);
+        so.FindProperty("pausePanel").objectReferenceValue = overlay;
+
+        GameObject card = CreateSprite("PauseCard", overlay.transform,
+            new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+            Vector2.zero, new Vector2(460f, 368f), sprModalCard, PureWhite, Image.Type.Sliced);
+
+        CreateSprite("TopAccent", card.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
+            new Vector2(0f, -18f), new Vector2(76f, 4f), sprWhite, SignalYellow, Image.Type.Simple);
+
+        CreateRTLText(card.transform, "Title", "توقف بازی", fontBlack, 34f, new Vector2(0f, 120f), new Vector2(360f, 46f), PureWhite, TextAlignmentOptions.Center);
+
+        // Resume (warm yellow slanted pill + play icon)
+        GameObject resObj = CreateSprite("ResumeBtn", card.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+            new Vector2(0f, 36f), new Vector2(330f, 60f), sprPillSlantRight, SignalYellow, Image.Type.Sliced);
+        resObj.GetComponent<Image>().raycastTarget = true;
+        Button resumeBtn = resObj.AddComponent<Button>();
+        resumeBtn.transition = Selectable.Transition.None;
+        CreateSprite("Icon", resObj.transform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0.5f, 0.5f),
+            new Vector2(56f, 0f), new Vector2(24f, 24f), sprIconPlay, DarkSlateInk, Image.Type.Simple);
+        CreateRTLText(resObj.transform, "Label", "ادامه", fontBlack, 25f, new Vector2(14f, 0f), new Vector2(220f, 40f), DarkSlateInk, TextAlignmentOptions.Center);
+
+        CreatePillButton(card.transform, "RestartBtn", "شروع مجدد", fontExtraBold, 22f, new Vector2(0f, -38f), new Vector2(330f, 56f), sprPillSlantRight, MatteSlate, PureWhite, out Button restartBtn, out _, out _);
+        CreatePillButton(card.transform, "MenuBtn", "منوی اصلی", fontExtraBold, 22f, new Vector2(0f, -110f), new Vector2(330f, 56f), sprPillSlantRight, MatteSlate, SoftWhite, out Button menuBtn, out _, out _);
+
+        so.FindProperty("resumeButton").objectReferenceValue = resumeBtn;
+        so.FindProperty("pauseRestartButton").objectReferenceValue = restartBtn;
+        so.FindProperty("pauseMenuButton").objectReferenceValue = menuBtn;
+    }
+
+    private static void BuildMinimalEndPanel(Transform parent, SerializedObject so)
+    {
+        GameObject overlay = CreateStretchPanel("EndPanel", parent);
+        Image dim = overlay.AddComponent<Image>();
+        dim.color = new Color(0.02f, 0.06f, 0.10f, 0.72f);
+        overlay.SetActive(false);
+        so.FindProperty("endPanel").objectReferenceValue = overlay;
+
+        GameObject card = CreateSprite("EndCard", overlay.transform,
+            new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+            Vector2.zero, new Vector2(640f, 444f), sprModalCard, PureWhite, Image.Type.Sliced);
+
+        GameObject topAcc = CreateSprite("EndTopAccent", card.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
+            new Vector2(0f, -18f), new Vector2(96f, 4f), sprWhite, SignalYellow, Image.Type.Simple);
+        so.FindProperty("endTopAccent").objectReferenceValue = topAcc.GetComponent<Image>();
+
+        TMP_Text title = CreateRTLText(card.transform, "EndTitle", "شناور منهدم شد", fontBlack, 38f, new Vector2(0f, 150f), new Vector2(540f, 52f), SignalYellow, TextAlignmentOptions.Center);
+        TMP_Text sub = CreateRTLText(card.transform, "EndSub", "ارتباط با شناور قطع شد", fontBold, 19f, new Vector2(0f, 102f), new Vector2(480f, 30f), SoftWhite, TextAlignmentOptions.Center);
+        TMP_Text vessel = CreateRTLText(card.transform, "EndVessel", "شناور: قایق تندرو", fontExtraBold, 18f, new Vector2(0f, 68f), new Vector2(320f, 28f), new Color(0.75f, 0.85f, 0.92f, 0.9f), TextAlignmentOptions.Center);
+
+        so.FindProperty("endTitleText").objectReferenceValue = title;
+        so.FindProperty("endSubtitleText").objectReferenceValue = sub;
+        so.FindProperty("endVesselText").objectReferenceValue = vessel;
+
+        // Clean unified horizontal stat strip with thin hairlines (no noisy sub-boxes!)
+        GameObject statStrip = CreateSprite("StatStrip", card.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+            new Vector2(0f, -10f), new Vector2(540f, 96f), sprRoundedRect, MatteSlate, Image.Type.Sliced);
+        CreateSprite("Div1", statStrip.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+            new Vector2(90f, 0f), new Vector2(1.5f, 54f), sprWhite, new Color(1f, 1f, 1f, 0.14f), Image.Type.Simple);
+        CreateSprite("Div2", statStrip.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+            new Vector2(-90f, 0f), new Vector2(1.5f, 54f), sprWhite, new Color(1f, 1f, 1f, 0.14f), Image.Type.Simple);
+
+        TMP_Text distVal = CreateEndStatColumn(statStrip.transform, "ColDist", "مسافت", "۰ متر", new Vector2(180f, 0f));
+        TMP_Text scoreVal = CreateEndStatColumn(statStrip.transform, "ColScore", "امتیاز", "۰", new Vector2(0f, 0f));
+        TMP_Text bestVal = CreateEndStatColumn(statStrip.transform, "ColBest", "بهترین رکورد", "۰ متر", new Vector2(-180f, 0f));
+
+        so.FindProperty("endDistanceText").objectReferenceValue = distVal;
+        so.FindProperty("endScoreText").objectReferenceValue = scoreVal;
+        so.FindProperty("endBestText").objectReferenceValue = bestVal;
+
+        CreatePillButton(card.transform, "PlayAgainBtn", "تلاش مجدد", fontBlack, 24f, new Vector2(142f, -134f), new Vector2(256f, 62f), sprPillSlantRight, SignalYellow, DarkSlateInk, out Button playAgainBtn, out _, out _);
+        CreatePillButton(card.transform, "ChangeVesselBtn", "تغییر شناور", fontExtraBold, 23f, new Vector2(-142f, -134f), new Vector2(256f, 62f), sprPillSlantLeft, MatteSlate, PureWhite, out Button changeBtn, out _, out _);
+
+        so.FindProperty("playAgainButton").objectReferenceValue = playAgainBtn;
+        so.FindProperty("changeVesselButton").objectReferenceValue = changeBtn;
+    }
+
+    private static TMP_Text CreateEndStatColumn(Transform parent, string name, string label, string value, Vector2 pos)
+    {
+        GameObject col = new GameObject(name, typeof(RectTransform));
+        col.transform.SetParent(parent, false);
+        RectTransform rt = col.GetComponent<RectTransform>();
+        rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0.5f);
+        rt.anchoredPosition = pos;
+        rt.sizeDelta = new Vector2(170f, 84f);
+
+        CreateRTLText(col.transform, "Label", label, fontBold, 16f, new Vector2(0f, 20f), new Vector2(156f, 24f), SoftWhite, TextAlignmentOptions.Center);
+        return CreateRTLText(col.transform, "Value", value, fontBlack, 26f, new Vector2(0f, -16f), new Vector2(162f, 36f), SignalYellow, TextAlignmentOptions.Center);
+    }
+
+    // =========================================================================
+    // UI Helpers
+    // =========================================================================
+
+    private static void CreatePillButton(
+        Transform parent, string name, string text, TMP_FontAsset font, float size,
+        Vector2 pos, Vector2 box, Sprite sprite, Color bgColor, Color textColor,
+        out Button button, out Image bg, out TMP_Text lbl)
+    {
+        GameObject obj = CreateSprite(name, parent, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+            pos, box, sprite, bgColor, Image.Type.Sliced);
+        bg = obj.GetComponent<Image>();
+        bg.raycastTarget = true;
+        button = obj.AddComponent<Button>();
+        button.transition = Selectable.Transition.None;
+        lbl = CreateRTLText(obj.transform, "Label", text, font, size, Vector2.zero, box - new Vector2(24f, 8f), textColor, TextAlignmentOptions.Center);
+    }
+
+    private static GameObject CreateStretchPanel(string name, Transform parent)
+    {
+        GameObject obj = new GameObject(name, typeof(RectTransform));
+        obj.transform.SetParent(parent, false);
+        RectTransform rt = obj.GetComponent<RectTransform>();
+        rt.anchorMin = Vector2.zero;
+        rt.anchorMax = Vector2.one;
+        rt.offsetMin = Vector2.zero;
+        rt.offsetMax = Vector2.zero;
+        return obj;
+    }
+
+    private static GameObject CreateSprite(
+        string name, Transform parent, Vector2 anchorMin, Vector2 anchorMax, Vector2 pivot,
+        Vector2 pos, Vector2 size, Sprite sprite, Color color, Image.Type type)
+    {
+        GameObject obj = new GameObject(name, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        obj.transform.SetParent(parent, false);
+        RectTransform rt = obj.GetComponent<RectTransform>();
+        rt.anchorMin = anchorMin;
+        rt.anchorMax = anchorMax;
+        rt.pivot = pivot;
+        rt.anchoredPosition = pos;
+        rt.sizeDelta = size;
+        Image img = obj.GetComponent<Image>();
+        img.sprite = sprite;
+        img.type = type;
+        img.color = color;
+        img.raycastTarget = false;
+        return obj;
+    }
+
+    private static TMP_Text CreateRTLText(Transform parent, string name, string text, TMP_FontAsset font, float size, Vector2 pos, Vector2 box, Color color, TextAlignmentOptions align)
+    {
+        GameObject obj = new GameObject(name, typeof(RectTransform), typeof(CanvasRenderer), typeof(RTLTextMeshPro));
+        obj.transform.SetParent(parent, false);
+        RectTransform rt = obj.GetComponent<RectTransform>();
+        rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0.5f);
+        rt.anchoredPosition = pos;
+        rt.sizeDelta = box;
+
+        RTLTextMeshPro tmp = obj.GetComponent<RTLTextMeshPro>();
+        if (font != null) tmp.font = font;
+        tmp.Farsi = true;
+        tmp.PreserveNumbers = false;
+        tmp.FixTags = true;
+        tmp.fontSize = size;
+        tmp.alignment = align;
+        tmp.color = color;
+        tmp.raycastTarget = false;
+        tmp.text = text;
+        tmp.UpdateText();
+        return tmp;
+    }
+
+    private static TMP_Text CreatePlainText(Transform parent, string name, string text, TMP_FontAsset font, float size, Vector2 pos, Vector2 box, Color color, TextAlignmentOptions align)
+    {
+        GameObject obj = new GameObject(name, typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI));
+        obj.transform.SetParent(parent, false);
+        RectTransform rt = obj.GetComponent<RectTransform>();
+        rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0.5f);
+        rt.anchoredPosition = pos;
+        rt.sizeDelta = box;
+
+        TextMeshProUGUI tmp = obj.GetComponent<TextMeshProUGUI>();
+        if (font != null) tmp.font = font;
+        tmp.fontSize = size;
+        tmp.alignment = align;
+        tmp.color = color;
+        tmp.raycastTarget = false;
+        tmp.text = text;
+        return tmp;
+    }
+
+    private static void DisableIfPresent(Scene scene, string name, string renameTo)
+    {
+        GameObject obj = FindRootOrChild(scene, name);
+        if (obj == null) return;
+        if (!string.IsNullOrEmpty(renameTo)) obj.name = renameTo;
+        obj.SetActive(false);
+    }
+
+    private static GameObject FindRootOrChild(Scene scene, string name)
+    {
+        foreach (GameObject root in scene.GetRootGameObjects())
+        {
+            Transform t = FindRecursive(root.transform, name);
+            if (t != null) return t.gameObject;
+        }
+        return null;
+    }
+
+    private static Transform FindRecursive(Transform root, string name)
+    {
+        if (root.name == name) return root;
+        for (int i = 0; i < root.childCount; i++)
+        {
+            Transform res = FindRecursive(root.GetChild(i), name);
+            if (res != null) return res;
+        }
+        return null;
+    }
+
+    private static void SetLayerRecursive(GameObject obj, int layer)
+    {
+        obj.layer = layer;
+        for (int i = 0; i < obj.transform.childCount; i++)
+            SetLayerRecursive(obj.transform.GetChild(i).gameObject, layer);
+    }
+}

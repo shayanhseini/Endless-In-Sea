@@ -58,6 +58,7 @@ public class PlaneController : MonoBehaviour
     private Transform finalTarget;
 
     // Hydrodynamic state
+    private float externalHorizontalInput;
     private float smoothedSteer;
     private float lateralVelocity;
     private float currentRoll;
@@ -270,9 +271,14 @@ public class PlaneController : MonoBehaviour
         );
     }
 
+    public void SetExternalHorizontalInput(float value)
+    {
+        externalHorizontalInput = Mathf.Clamp(value, -1f, 1f);
+    }
+
     private void ReadHorizontalInput(float dt)
     {
-        float rawHorizontal = 0f;
+        float rawHorizontal = externalHorizontalInput;
 
         if (Keyboard.current != null)
         {

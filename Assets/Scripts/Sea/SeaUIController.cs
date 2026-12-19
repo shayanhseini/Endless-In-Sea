@@ -1,15 +1,14 @@
 using System.Collections;
+using RTLTMPro;
 using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 /// <summary>
-/// Clean, self-contained greyscale Tactical Naval UI for Endless In Sea.
-/// Replaces the legacy flying-game UI completely:
-/// - Start screen: Vessel selection (USV / Speedboat) with live stat bars, difficulty selector, launch button
-/// - Gameplay HUD: Speed, distance, score, mission progress bar, missile warning, shield/boost pills, rudder & roll meter
-/// - Pause & End (Game Over / Victory) panels with Restart & Change Vessel actions
+/// Unified Minimal Naval UI Controller for Endless In Sea.
+/// Shares one cohesive visual language across Start Menu, Gameplay HUD, Pause, and Mission End:
+/// matte sea-slate translucent slanted pills, crisp flat white icons, and warm signal-yellow highlights.
 /// </summary>
 public class SeaUIController : MonoBehaviour
 {
@@ -20,8 +19,6 @@ public class SeaUIController : MonoBehaviour
     [SerializeField] private DifficultyManager difficultyManager;
     [SerializeField] private CameraTransitionController cameraTransition;
     [SerializeField] private PlaneController playerController;
-    [SerializeField] private ShieldController shieldController;
-    [SerializeField] private SpeedPowerUpController speedPowerUpController;
     [SerializeField] private GameAudioController audioController;
 
     [Header("Root Panels")]
@@ -32,30 +29,26 @@ public class SeaUIController : MonoBehaviour
     [SerializeField] private GameObject pausePanel;
     [SerializeField] private GameObject endPanel;
 
-    [Header("Start Panel — Records")]
+    [Header("Start Menu — Top Records")]
     [SerializeField] private TMP_Text startBestDistanceText;
     [SerializeField] private TMP_Text startTotalScoreText;
 
-    [Header("Start Panel — Vessel Cards")]
+    [Header("Start Menu — Vessel Selection")]
     [SerializeField] private Button usvCardButton;
     [SerializeField] private Image usvCardBg;
     [SerializeField] private Image usvCardAccent;
+    [SerializeField] private Image usvCardIcon;
     [SerializeField] private TMP_Text usvCardTitle;
     [SerializeField] private TMP_Text usvCardSub;
 
     [SerializeField] private Button speedboatCardButton;
     [SerializeField] private Image speedboatCardBg;
     [SerializeField] private Image speedboatCardAccent;
+    [SerializeField] private Image speedboatCardIcon;
     [SerializeField] private TMP_Text speedboatCardTitle;
     [SerializeField] private TMP_Text speedboatCardSub;
 
-    [Header("Start Panel — Stat Bars")]
-    [SerializeField] private Image speedStatFill;
-    [SerializeField] private Image agilityStatFill;
-    [SerializeField] private Image stabilityStatFill;
-    [SerializeField] private TMP_Text vesselSummaryText;
-
-    [Header("Start Panel — Difficulty")]
+    [Header("Start Menu — Difficulty & Launch")]
     [SerializeField] private Button easyButton;
     [SerializeField] private Button normalButton;
     [SerializeField] private Button hardButton;
@@ -65,42 +58,44 @@ public class SeaUIController : MonoBehaviour
     [SerializeField] private TMP_Text easyLabel;
     [SerializeField] private TMP_Text normalLabel;
     [SerializeField] private TMP_Text hardLabel;
-
-    [Header("Start Panel — Launch")]
     [SerializeField] private Button launchButton;
 
-    [Header("HUD — Telemetry")]
-    [SerializeField] private TMP_Text hudVesselBadge;
-    [SerializeField] private TMP_Text hudSpeedValue;
-    [SerializeField] private TMP_Text hudDistanceValue;
-    [SerializeField] private TMP_Text hudScoreValue;
-
-    [Header("HUD — Mission Progress & Warning")]
-    [SerializeField] private Image progressFill;
-    [SerializeField] private RectTransform progressMarker;
-    [SerializeField] private float progressTrackWidth = 480f;
-    [SerializeField] private TMP_Text timerText;
-    [SerializeField] private GameObject warningBanner;
-    [SerializeField] private Image warningBannerBg;
-
-    [Header("HUD — Status Pills & Pause")]
-    [SerializeField] private Image shieldPillBg;
-    [SerializeField] private TMP_Text shieldPillText;
-    [SerializeField] private Image boostPillBg;
-    [SerializeField] private TMP_Text boostPillText;
+    [Header("HUD — Top Bar")]
     [SerializeField] private Button pauseButton;
+    [SerializeField] private TMP_Text hudScoreValue;
+    [SerializeField] private TMP_Text timerText;
 
-    [Header("HUD — Rudder & Roll Indicator")]
-    [SerializeField] private RectTransform rudderNeedle;
-    [SerializeField] private float rudderHalfTrack = 110f;
-    [SerializeField] private TMP_Text rollAngleText;
+    [Header("HUD — Top-Center Mission / Warning Strip")]
+    [SerializeField] private Image missionBannerBg;
+    [SerializeField] private Image missionBannerIcon;
+    [SerializeField] private TMP_Text missionTitleText;
+    [SerializeField] private TMP_Text missionBodyText;
+
+    [Header("HUD — Bottom-Right Speedometer & Badges")]
+    [SerializeField] private RectTransform speedoNeedle;
+    [SerializeField] private TMP_Text hudSpeedValue;
+    [SerializeField] private float speedoMaxKmh = 260f;
+    [SerializeField] private float speedoMinAngle = 128f;
+    [SerializeField] private float speedoMaxAngle = -128f;
+
+    [SerializeField] private GameObject shieldBadge;
+    [SerializeField] private Image shieldBadgeBg;
+    [SerializeField] private Image shieldBadgeIcon;
+    [SerializeField] private GameObject boostBadge;
+    [SerializeField] private Image boostBadgeBg;
+    [SerializeField] private Image boostBadgeIcon;
+
+    [Header("HUD — Bottom-Left Steering Pad")]
+    [SerializeField] private Image steerLeftHighlight;
+    [SerializeField] private Image steerRightHighlight;
 
     [Header("Pause Panel")]
     [SerializeField] private Button resumeButton;
     [SerializeField] private Button pauseRestartButton;
     [SerializeField] private Button pauseMenuButton;
 
-    [Header("End Panel (Victory / Game Over)")]
+    [Header("End Panel")]
+    [SerializeField] private Image endTopAccent;
     [SerializeField] private TMP_Text endTitleText;
     [SerializeField] private TMP_Text endSubtitleText;
     [SerializeField] private TMP_Text endVesselText;
@@ -110,26 +105,22 @@ public class SeaUIController : MonoBehaviour
     [SerializeField] private Button playAgainButton;
     [SerializeField] private Button changeVesselButton;
 
-    // Greyscale palette
-    private static readonly Color ActiveFill = new Color(0.90f, 0.91f, 0.93f, 0.98f);
-    private static readonly Color InactiveFill = new Color(0.16f, 0.17f, 0.19f, 0.90f);
-    private static readonly Color ActiveText = new Color(0.08f, 0.09f, 0.11f, 1f);
-    private static readonly Color InactiveText = new Color(0.84f, 0.86f, 0.88f, 1f);
-    private static readonly Color ActiveSubText = new Color(0.24f, 0.26f, 0.29f, 1f);
-    private static readonly Color InactiveSubText = new Color(0.58f, 0.60f, 0.64f, 1f);
-    private static readonly Color AccentOn = new Color(1f, 1f, 1f, 1f);
-    private static readonly Color AccentOff = new Color(0.32f, 0.34f, 0.37f, 0.5f);
+    // Unified Maritime Reference Palette (Matte Sea-Slate + Pure White + Warm Signal Yellow)
+    private static readonly Color SlateIdle = new Color(0.09f, 0.18f, 0.27f, 0.80f);
+    private static readonly Color SlateSelected = new Color(0.14f, 0.27f, 0.40f, 0.94f);
+    private static readonly Color SignalYellow = new Color(0.97f, 0.79f, 0.19f, 1f);
+    private static readonly Color AlertRed = new Color(0.90f, 0.22f, 0.20f, 1f);
+    private static readonly Color PureWhite = Color.white;
+    private static readonly Color MutedWhite = new Color(0.76f, 0.84f, 0.90f, 0.88f);
+    private static readonly Color SoftWhite = new Color(0.88f, 0.93f, 0.97f, 0.92f);
+    private static readonly Color DarkSlateInk = new Color(0.07f, 0.13f, 0.19f, 1f);
+    private static readonly Color AccentOff = new Color(1f, 1f, 1f, 0.10f);
 
     private bool isPaused;
     private bool isLaunching;
-    private float targetSpeedStat = 0.92f;
-    private float targetAgilityStat = 0.95f;
-    private float targetStabilityStat = 0.58f;
-
+    private float currentNeedleAngle;
     private long lastSpeedShown = long.MinValue;
-    private long lastDistShown = long.MinValue;
     private int lastSecShown = int.MinValue;
-    private int lastRollShown = int.MinValue;
 
     private Coroutine warningCoroutine;
     private Coroutine fadeCoroutine;
@@ -141,11 +132,11 @@ public class SeaUIController : MonoBehaviour
 
         isPaused = false;
         isLaunching = false;
+        currentNeedleAngle = speedoMinAngle;
         Time.timeScale = 1f;
 
         if (pausePanel != null) pausePanel.SetActive(false);
         if (endPanel != null) endPanel.SetActive(false);
-        if (warningBanner != null) warningBanner.SetActive(false);
 
         if (GameManager.AutoRestartNextRound)
         {
@@ -161,6 +152,7 @@ public class SeaUIController : MonoBehaviour
         UpdateScore(0);
         UpdateShieldVisual(false);
         UpdateBoostVisual(false);
+        ResetMissionBanner();
     }
 
     private void Start()
@@ -206,11 +198,6 @@ public class SeaUIController : MonoBehaviour
         if (difficultyManager == null) difficultyManager = FindFirstObjectByType<DifficultyManager>();
         if (cameraTransition == null) cameraTransition = FindFirstObjectByType<CameraTransitionController>();
         if (playerController == null) playerController = FindFirstObjectByType<PlaneController>();
-        if (playerController != null)
-        {
-            if (shieldController == null) shieldController = playerController.GetComponent<ShieldController>();
-            if (speedPowerUpController == null) speedPowerUpController = playerController.GetComponent<SpeedPowerUpController>();
-        }
         if (audioController == null) audioController = FindFirstObjectByType<GameAudioController>();
     }
 
@@ -255,12 +242,11 @@ public class SeaUIController : MonoBehaviour
 
     private void Update()
     {
-        AnimateStatBars();
         HandleKeyboardShortcuts();
 
         if (gameManager != null && gameManager.State == GameState.Playing && !isPaused)
         {
-            UpdateTelemetry();
+            UpdateHudLive();
         }
     }
 
@@ -272,16 +258,12 @@ public class SeaUIController : MonoBehaviour
         if (gameManager.State == GameState.Waiting && !isLaunching)
         {
             if (Keyboard.current.spaceKey.wasPressedThisFrame || Keyboard.current.enterKey.wasPressedThisFrame)
-            {
                 StartGame();
-            }
         }
         else if (gameManager.State == GameState.Playing)
         {
             if (Keyboard.current.escapeKey.wasPressedThisFrame || Keyboard.current.pKey.wasPressedThisFrame)
-            {
                 TogglePause();
-            }
         }
     }
 
@@ -291,8 +273,7 @@ public class SeaUIController : MonoBehaviour
 
     public void StartGame()
     {
-        if (isLaunching)
-            return;
+        if (isLaunching) return;
 
         isLaunching = true;
         PlayClickSound();
@@ -301,13 +282,9 @@ public class SeaUIController : MonoBehaviour
             launchButton.interactable = false;
 
         if (cameraTransition != null)
-        {
             cameraTransition.StartGameTransition();
-        }
         else if (gameManager != null)
-        {
             gameManager.StartGame();
-        }
     }
 
     public void StartAutoRestartGame()
@@ -388,15 +365,14 @@ public class SeaUIController : MonoBehaviour
     }
 
     // =========================================================================
-    // Event Handlers
+    // Events
     // =========================================================================
 
     private void HandleGameStarted()
     {
+        ResetMissionBanner();
         if (fadeCoroutine != null) StopCoroutine(fadeCoroutine);
         fadeCoroutine = StartCoroutine(TransitionToHud());
-
-        RefreshVesselBadge(VesselSelectionManager.SelectedVessel);
     }
 
     private void HandleGameOver()
@@ -414,32 +390,37 @@ public class SeaUIController : MonoBehaviour
     private void ShowEndScreen(bool victory)
     {
         SetHudVisible(false);
-        if (warningBanner != null) warningBanner.SetActive(false);
         if (endPanel != null) endPanel.SetActive(true);
 
+        if (endTopAccent != null)
+            endTopAccent.color = victory ? SignalYellow : AlertRed;
+
         if (endTitleText != null)
-            endTitleText.text = victory ? "عملیات موفق" : "شناور منهدم شد";
+        {
+            endTitleText.color = victory ? SignalYellow : AlertRed;
+            SetText(endTitleText, victory ? "ماموریت موفق" : "شناور منهدم شد");
+        }
 
         if (endSubtitleText != null)
-            endSubtitleText.text = victory ? "MISSION ACCOMPLISHED" : "VESSEL DESTROYED";
+            SetText(endSubtitleText, victory ? "با موفقیت به انتهای مسیر رسیدید" : "ارتباط با شناور قطع شد");
 
         bool isUsv = VesselSelectionManager.SelectedVessel == VesselType.USV;
         if (endVesselText != null)
-            endVesselText.text = isUsv ? "شهپاد (USV)" : "قایق تندرو (SPEEDBOAT)";
+            SetText(endVesselText, isUsv ? "شناور: شهپاد" : "شناور: قایق تندرو");
 
         int dist = gameManager != null ? Mathf.RoundToInt(gameManager.Distance) : 0;
         int score = gameManager != null ? gameManager.Score : 0;
         int best = saveManager != null ? Mathf.Max(dist, Mathf.RoundToInt(saveManager.GetHighestScore())) : dist;
 
-        if (endDistanceText != null) endDistanceText.text = $"{dist:0000} M";
-        if (endScoreText != null) endScoreText.text = $"{score:0000}";
-        if (endBestText != null) endBestText.text = $"{best:0000} M";
+        if (endDistanceText != null) SetText(endDistanceText, $"{dist} متر");
+        if (endScoreText != null) SetText(endScoreText, $"{score}");
+        if (endBestText != null) SetText(endBestText, $"{best} متر");
     }
 
     private void UpdateScore(int score)
     {
         if (hudScoreValue != null)
-            hudScoreValue.text = score.ToString("D4");
+            SetText(hudScoreValue, score.ToString());
     }
 
     private void HandleShieldOn() => UpdateShieldVisual(true);
@@ -449,92 +430,87 @@ public class SeaUIController : MonoBehaviour
 
     private void HandleMissileWarning()
     {
-        if (warningBanner == null)
-            return;
-
-        if (warningCoroutine != null)
-            StopCoroutine(warningCoroutine);
-
-        warningCoroutine = StartCoroutine(WarningFlashRoutine());
+        if (missionBannerBg == null) return;
+        if (warningCoroutine != null) StopCoroutine(warningCoroutine);
+        warningCoroutine = StartCoroutine(MissileAlertRoutine());
     }
 
-    private IEnumerator WarningFlashRoutine()
+    private void ResetMissionBanner()
     {
-        warningBanner.SetActive(true);
-        float elapsed = 0f;
-        bool bright = false;
+        if (missionBannerBg != null) missionBannerBg.color = new Color(0.08f, 0.16f, 0.24f, 0.78f);
+        if (missionBannerIcon != null) missionBannerIcon.color = SignalYellow;
+        if (missionTitleText != null)
+        {
+            missionTitleText.color = SignalYellow;
+            SetText(missionTitleText, "ماموریت:");
+        }
+        if (missionBodyText != null)
+        {
+            missionBodyText.color = PureWhite;
+            SetText(missionBodyText, "تا انتهای مسیر پیش بروید");
+        }
+    }
 
+    private IEnumerator MissileAlertRoutine()
+    {
+        if (missionTitleText != null) SetText(missionTitleText, "هشدار:");
+        if (missionBodyText != null) SetText(missionBodyText, "موشک دشمن شلیک شد!");
+
+        float elapsed = 0f;
+        bool flash = false;
         while (elapsed < 2.2f)
         {
-            bright = !bright;
-            if (warningBannerBg != null)
-                warningBannerBg.color = bright
-                    ? new Color(0.95f, 0.95f, 0.96f, 0.94f)
-                    : new Color(0.18f, 0.19f, 0.21f, 0.94f);
+            flash = !flash;
+            if (missionBannerBg != null)
+                missionBannerBg.color = flash
+                    ? new Color(0.75f, 0.12f, 0.12f, 0.88f)
+                    : new Color(0.28f, 0.08f, 0.10f, 0.80f);
+            if (missionBannerIcon != null)
+                missionBannerIcon.color = flash ? PureWhite : SignalYellow;
+            if (missionTitleText != null)
+                missionTitleText.color = flash ? PureWhite : SignalYellow;
 
-            yield return new WaitForSeconds(0.14f);
-            elapsed += 0.14f;
+            yield return new WaitForSeconds(0.16f);
+            elapsed += 0.16f;
         }
 
-        warningBanner.SetActive(false);
+        ResetMissionBanner();
         warningCoroutine = null;
     }
 
     // =========================================================================
-    // Visual Updates
+    // Live Visual Updates
     // =========================================================================
 
     private void RefreshRecords()
     {
-        if (saveManager == null)
-            return;
+        if (saveManager == null) return;
+
+        int bestDist = Mathf.RoundToInt(saveManager.GetHighestScore());
+        int totalScore = saveManager.GetTotalCoin();
 
         if (startBestDistanceText != null)
-            startBestDistanceText.text = $"BEST  {Mathf.RoundToInt(saveManager.GetHighestScore()):0000} M";
+            SetText(startBestDistanceText, $"{bestDist} متر");
 
         if (startTotalScoreText != null)
-            startTotalScoreText.text = $"SCORE  {saveManager.GetTotalCoin():0000}";
+            SetText(startTotalScoreText, totalScore.ToString());
     }
 
     private void RefreshVesselUI(VesselType selected)
     {
         bool isUsv = selected == VesselType.USV;
 
-        StyleCard(usvCardBg, usvCardAccent, usvCardTitle, usvCardSub, isUsv);
-        StyleCard(speedboatCardBg, speedboatCardAccent, speedboatCardTitle, speedboatCardSub, !isUsv);
-
-        if (isUsv)
-        {
-            targetSpeedStat = 0.72f;
-            targetAgilityStat = 0.66f;
-            targetStabilityStat = 0.95f;
-            if (vesselSummaryText != null)
-                vesselSummaryText.text = "USV  •  WAVE-PIERCING HULL  •  STABILIZED LOW ROLL  •  PRECISION WATERJET";
-        }
-        else
-        {
-            targetSpeedStat = 0.95f;
-            targetAgilityStat = 0.94f;
-            targetStabilityStat = 0.56f;
-            if (vesselSummaryText != null)
-                vesselSummaryText.text = "SPEEDBOAT  •  PLANING V-HULL  •  SHARP INWARD CARVE  •  HYDRO-DRIFT";
-        }
-
-        RefreshVesselBadge(selected);
+        StyleVesselCard(usvCardBg, usvCardAccent, usvCardIcon, usvCardTitle, usvCardSub, isUsv);
+        StyleVesselCard(speedboatCardBg, speedboatCardAccent, speedboatCardIcon, speedboatCardTitle, speedboatCardSub, !isUsv);
     }
 
-    private void RefreshVesselBadge(VesselType selected)
+    private void StyleVesselCard(Image bg, Image accent, Image icon, TMP_Text title, TMP_Text sub, bool active)
     {
-        if (hudVesselBadge != null)
-            hudVesselBadge.text = selected == VesselType.USV ? "شهپاد  |  USV" : "قایق تندرو  |  SPEEDBOAT";
-    }
-
-    private void StyleCard(Image bg, Image accent, TMP_Text title, TMP_Text sub, bool active)
-    {
-        if (bg != null) bg.color = active ? ActiveFill : InactiveFill;
-        if (accent != null) accent.color = active ? AccentOn : AccentOff;
-        if (title != null) title.color = active ? ActiveText : InactiveText;
-        if (sub != null) sub.color = active ? ActiveSubText : InactiveSubText;
+        if (bg != null) bg.color = active ? SlateSelected : SlateIdle;
+        if (accent != null) accent.color = active ? SignalYellow : AccentOff;
+        if (icon != null) icon.color = active ? SignalYellow : MutedWhite;
+        if (title != null) title.color = active ? SignalYellow : PureWhite;
+        if (sub != null) sub.color = active ? PureWhite : MutedWhite;
     }
 
     private void RefreshDifficultyUI()
@@ -546,110 +522,83 @@ public class SeaUIController : MonoBehaviour
             diff = (int)difficultyManager.CurrentDifficulty;
         }
 
-        StyleDiffButton(easyBg, easyLabel, diff == 0);
-        StyleDiffButton(normalBg, normalLabel, diff == 1);
-        StyleDiffButton(hardBg, hardLabel, diff == 2);
+        StyleDiffPill(easyBg, easyLabel, diff == 0);
+        StyleDiffPill(normalBg, normalLabel, diff == 1);
+        StyleDiffPill(hardBg, hardLabel, diff == 2);
     }
 
-    private void StyleDiffButton(Image bg, TMP_Text label, bool active)
+    private void StyleDiffPill(Image bg, TMP_Text label, bool active)
     {
-        if (bg != null) bg.color = active ? ActiveFill : InactiveFill;
-        if (label != null) label.color = active ? ActiveText : InactiveText;
+        if (bg != null) bg.color = active ? SignalYellow : SlateIdle;
+        if (label != null) label.color = active ? DarkSlateInk : PureWhite;
     }
 
-    private void AnimateStatBars()
+    private void UpdateHudLive()
     {
-        float k = 1f - Mathf.Exp(-10f * Time.unscaledDeltaTime);
-        if (speedStatFill != null) speedStatFill.fillAmount = Mathf.Lerp(speedStatFill.fillAmount, targetSpeedStat, k);
-        if (agilityStatFill != null) agilityStatFill.fillAmount = Mathf.Lerp(agilityStatFill.fillAmount, targetAgilityStat, k);
-        if (stabilityStatFill != null) stabilityStatFill.fillAmount = Mathf.Lerp(stabilityStatFill.fillAmount, targetStabilityStat, k);
-    }
-
-    private void UpdateTelemetry()
-    {
-        // Speed
-        if (hudSpeedValue != null && worldMovement != null)
+        if (worldMovement != null)
         {
-            long spd = (long)System.Math.Round(worldMovement.RealSpeed, System.MidpointRounding.AwayFromZero);
-            if (spd != lastSpeedShown)
+            float spd = Mathf.Max(0f, worldMovement.RealSpeed);
+            long shown = (long)System.Math.Round(spd, System.MidpointRounding.AwayFromZero);
+            if (shown != lastSpeedShown && hudSpeedValue != null)
             {
-                lastSpeedShown = spd;
-                hudSpeedValue.text = $"{spd:000}";
+                lastSpeedShown = shown;
+                hudSpeedValue.text = shown.ToString();
+            }
+
+            if (speedoNeedle != null)
+            {
+                float norm = Mathf.Clamp01(spd / Mathf.Max(1f, speedoMaxKmh));
+                float targetAngle = Mathf.Lerp(speedoMinAngle, speedoMaxAngle, norm);
+                currentNeedleAngle = Mathf.Lerp(currentNeedleAngle, targetAngle, 1f - Mathf.Exp(-8f * Time.deltaTime));
+                speedoNeedle.localRotation = Quaternion.Euler(0f, 0f, currentNeedleAngle);
             }
         }
 
-        // Distance
-        if (hudDistanceValue != null && gameManager != null)
+        if (gameManager != null && timerText != null)
         {
-            long dist = (long)System.Math.Round(gameManager.Distance, System.MidpointRounding.AwayFromZero);
-            if (dist != lastDistShown)
-            {
-                lastDistShown = dist;
-                hudDistanceValue.text = $"{dist:0000}";
-            }
-        }
-
-        // Mission Progress & Timer
-        if (gameManager != null && gameManager.GameDuration > 0.01f)
-        {
-            float progress = Mathf.Clamp01(1f - (gameManager.RemainingTime / gameManager.GameDuration));
-            if (progressFill != null)
-                progressFill.fillAmount = progress;
-
-            if (progressMarker != null)
-            {
-                float x = Mathf.Lerp(-progressTrackWidth * 0.5f, progressTrackWidth * 0.5f, progress);
-                progressMarker.anchoredPosition = new Vector2(x, 0f);
-            }
-
-            int sec = Mathf.CeilToInt(gameManager.RemainingTime);
-            if (sec != lastSecShown && timerText != null)
+            int sec = Mathf.Max(0, Mathf.CeilToInt(gameManager.RemainingTime));
+            if (sec != lastSecShown)
             {
                 lastSecShown = sec;
                 timerText.text = $"{sec / 60:00}:{sec % 60:00}";
             }
         }
 
-        // Rudder & Live Hull Heel Angle
         if (playerController != null)
         {
-            if (rudderNeedle != null)
-            {
-                float x = Mathf.Clamp(playerController.Input.x, -1f, 1f) * rudderHalfTrack;
-                rudderNeedle.anchoredPosition = new Vector2(x, 0f);
-            }
-
-            if (rollAngleText != null)
-            {
-                int rollInt = Mathf.RoundToInt(-playerController.CurrentRollDeg);
-                if (rollInt != lastRollShown)
-                {
-                    lastRollShown = rollInt;
-                    rollAngleText.text = $"HEEL {rollInt:+00;-00;00}°";
-                }
-            }
+            float hx = playerController.Input.x;
+            if (steerLeftHighlight != null)
+                steerLeftHighlight.color = hx < -0.15f ? SignalYellow : SoftWhite;
+            if (steerRightHighlight != null)
+                steerRightHighlight.color = hx > 0.15f ? SignalYellow : SoftWhite;
         }
     }
 
     private void UpdateShieldVisual(bool active)
     {
-        if (shieldPillBg != null)
-            shieldPillBg.color = active ? ActiveFill : new Color(0.15f, 0.16f, 0.18f, 0.65f);
-        if (shieldPillText != null)
-        {
-            shieldPillText.color = active ? ActiveText : new Color(0.55f, 0.57f, 0.60f, 1f);
-            shieldPillText.text = active ? "SHIELD  ON" : "SHIELD  OFF";
-        }
+        if (shieldBadge != null) shieldBadge.SetActive(active);
+        if (shieldBadgeBg != null) shieldBadgeBg.color = active ? new Color(0.10f, 0.24f, 0.34f, 0.88f) : SlateIdle;
+        if (shieldBadgeIcon != null) shieldBadgeIcon.color = active ? PureWhite : SoftWhite;
     }
 
     private void UpdateBoostVisual(bool active)
     {
-        if (boostPillBg != null)
-            boostPillBg.color = active ? ActiveFill : new Color(0.15f, 0.16f, 0.18f, 0.65f);
-        if (boostPillText != null)
+        if (boostBadge != null) boostBadge.SetActive(active);
+        if (boostBadgeBg != null) boostBadgeBg.color = active ? new Color(0.28f, 0.22f, 0.08f, 0.88f) : SlateIdle;
+        if (boostBadgeIcon != null) boostBadgeIcon.color = active ? SignalYellow : SoftWhite;
+    }
+
+    private static void SetText(TMP_Text target, string value)
+    {
+        if (target == null) return;
+        if (target is RTLTextMeshPro rtl)
         {
-            boostPillText.color = active ? ActiveText : new Color(0.55f, 0.57f, 0.60f, 1f);
-            boostPillText.text = active ? "BOOST  ON" : "BOOST  OFF";
+            rtl.text = value;
+            rtl.UpdateText();
+        }
+        else
+        {
+            target.text = value;
         }
     }
 
@@ -679,7 +628,7 @@ public class SeaUIController : MonoBehaviour
     {
         if (hudPanel != null) hudPanel.SetActive(true);
 
-        float duration = 0.35f;
+        float duration = 0.30f;
         float elapsed = 0f;
         float startAlpha = startCanvasGroup != null ? startCanvasGroup.alpha : 0f;
 
