@@ -75,7 +75,7 @@ namespace DroneVision.Core
         public readonly DroneConfig Config;
         public readonly DroneState State = new DroneState();
 
-        private readonly OneEuroFilter _fRoll, _fLeft, _fRight, _fThrottle;
+        private readonly OneEuroFilter _fRoll, _fLeft, _fRight;
         private bool _hasSeen;
         private double _lastSeen;
         private double _wRef;
@@ -84,8 +84,6 @@ namespace DroneVision.Core
         private bool _hasGripSince;
         private double _gripSince;      // start of the current wings-up stretch (the lock timer)
         private double _tilt;           // learned resting tilt (left up - right up, or degrees in wheel mode)
-        private bool _hasRestHeight;    // learned neutral steering-wheel height (for zero-crosstalk throttle)
-        private double _restHeight;
         private bool _lostLocked;
         private readonly int[] _want = new int[2];   // debounce: pending zone and how many frames it has held
         private readonly int[] _count = new int[2];
@@ -103,7 +101,6 @@ namespace DroneVision.Core
             _fRoll = new OneEuroFilter(Config.minCutoff, Config.beta, Config.dCutoff);
             _fLeft = new OneEuroFilter(Config.minCutoff, Config.beta, Config.dCutoff);
             _fRight = new OneEuroFilter(Config.minCutoff, Config.beta, Config.dCutoff);
-            _fThrottle = new OneEuroFilter(Config.minCutoff * 0.85, Config.beta * 0.8, Config.dCutoff);
         }
 
         /// <summary>Call after changing <see cref="Config"/> filter fields at runtime.</summary>
@@ -115,9 +112,6 @@ namespace DroneVision.Core
                 f.Beta = Config.beta;
                 f.DCutoff = Config.dCutoff;
             }
-            _fThrottle.MinCutoff = Config.minCutoff * 0.85;
-            _fThrottle.Beta = Config.beta * 0.8;
-            _fThrottle.DCutoff = Config.dCutoff;
         }
 
         private void ResetFilters()
@@ -125,7 +119,6 @@ namespace DroneVision.Core
             _fRoll.Reset();
             _fLeft.Reset();
             _fRight.Reset();
-            _fThrottle.Reset();
         }
 
         /// <summary>Forget the current visitor's resting tilt and lock.</summary>
@@ -134,8 +127,6 @@ namespace DroneVision.Core
             ResetFilters();
             _wRef = 0;
             _tilt = 0;
-            _hasRestHeight = false;
-            _restHeight = 0;
             _hasGrip = false;
             _hasGripSince = false;
             _lostLocked = false;
@@ -333,8 +324,11 @@ namespace DroneVision.Core
                     if (s.Locked && side != 0 && side != s.Side) s.Turns++;
 
                     s.Side = side;
+                    s.Vert = 0;
                     s.WheelAngleDeg = fDeg;
                     s.RawRoll = adjAngleDeg;
+                    s.RawPitch = 0;
+                    s.Pitch = 0;
 
                     double absDeg = Math.Abs(fDeg);
                     double dead = Math.Max(0.0, cfg.wheelDeadzoneDeg);
@@ -342,53 +336,12 @@ namespace DroneVision.Core
                     double mag = absDeg <= dead ? 0.0 : MathUtil.Clamp((absDeg - dead) / (full - dead), 0.0, 1.0);
                     s.Roll = mag > 0.0 ? Math.Sign(fDeg) * Math.Pow(mag, 0.90) : 0.0;
 
-                    // Zero-crosstalk Throttle from mean steering-wheel elevation:
-                    // Raising both hands above personal neutral height = Gas (+1); lowering both = Brake (-1).
-                    // Rotating the wheel moves one hand up and one down equally, so meanUp stays unaffected.
-                    double meanUp = (L.Up + R.Up) * 0.5;
-                    if (!_hasRestHeight)
-                    {
-                        _restHeight = meanUp;
-                        _hasRestHeight = true;
-                    }
-                    else if (!s.Locked && hadGrip && tMs - prevGrip <= cfg.filterResetGapMs)
-                    {
-                        double ah = 1 - Math.Exp(-(tMs - prevGrip) / 1000.0 / Math.Max(0.1, cfg.wheelRestHeightTauS));
-                        _restHeight += (meanUp - _restHeight) * ah;
-                    }
-
-                    double deltaUp = meanUp - _restHeight;
-                    double fThrot = _fThrottle.Apply(deltaUp, t);
-                    int vert = Zone(fThrot, s.Vert, cfg.wheelThrottleEnter, cfg.wheelThrottleEnter * rel);
-                    if (vert != 0 && vert != s.Vert && deltaUp * vert <= cfg.wheelThrottleEnter * rel) vert = 0;
-                    vert = Debounce(1, s.Vert, vert);
-                    if (s.Locked && vert != 0 && vert != s.Vert)
-                    {
-                        if (vert > 0) s.Climbs++;
-                        else s.Dives++;
-                    }
-                    s.Vert = vert;
-                    s.RawPitch = fThrot;
-
-                    double absThrot = Math.Abs(fThrot);
-                    double tDead = Math.Max(0.0, cfg.wheelThrottleDeadzone);
-                    double tFull = Math.Max(tDead + 0.12, cfg.wheelThrottleFull);
-                    double tMag = absThrot <= tDead ? 0.0 : MathUtil.Clamp((absThrot - tDead) / (tFull - tDead), 0.0, 1.0);
-                    s.Pitch = tMag > 0.0 ? Math.Sign(fThrot) * Math.Pow(tMag, 0.92) : 0.0;
-
                     // Gently adapt resting wheel tilt only while centered and locked
                     if (side == 0 && s.Locked && hadGrip && tMs - prevGrip <= cfg.filterResetGapMs
                         && Math.Abs(rawAngleDeg) <= cfg.wheelRestLimitDeg)
                     {
                         double a = 1 - Math.Exp(-(tMs - prevGrip) / 1000.0 / cfg.restAdaptTauS);
                         _tilt = MathUtil.Clamp(_tilt + (rawAngleDeg - _tilt) * a, -cfg.wheelRestLimitDeg, cfg.wheelRestLimitDeg);
-                    }
-                    // Ultra-slow neutral-height drift only while strictly inside cruise deadzone
-                    if (vert == 0 && s.Locked && hadGrip && tMs - prevGrip <= cfg.filterResetGapMs
-                        && Math.Abs(deltaUp) <= tDead * 0.75)
-                    {
-                        double ahSlow = 1 - Math.Exp(-(tMs - prevGrip) / 1000.0 / 20.0);
-                        _restHeight += (meanUp - _restHeight) * ahSlow;
                     }
                 }
                 else

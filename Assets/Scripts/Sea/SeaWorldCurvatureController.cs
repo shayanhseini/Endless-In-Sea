@@ -20,17 +20,17 @@ public class SeaWorldCurvatureController : MonoBehaviour
     [SerializeField] private WorldMovementManager worldMovement;
 
     [Header("Distance-Baked Spatial Strait Curve")]
-    [Tooltip("Lateral amplitude (m) of the grand S-curve along the mission. 13.5m gives ~30m visible horizon bend at <= 1 deg/s turn rate.")]
-    [SerializeField] private float curveAmplitude = 13.5f;
+    [Tooltip("Lateral amplitude (m) of the scenic S-curves along the strait. 34m creates unmistakable sweeping bends while staying rigidly baked to travel distance.")]
+    [SerializeField] private float curveAmplitude = 34f;
 
-    [Tooltip("Straight launch stretch (m) before the spatial curve eases in with C2 continuity.")]
-    [SerializeField] private float curveStartS = 45f;
+    [Tooltip("Short launch stretch (m) before the sweeping S-curve eases in cleanly.")]
+    [SerializeField] private float curveStartS = 14f;
 
-    [Tooltip("Total distance (m) spanned by the sweeping S-curve before straightening naturally into the final target approach.")]
-    [SerializeField] private float curveLength = 720f;
+    [Tooltip("Total distance (m) spanned by the sweeping S-curves before straightening cleanly into the final carrier bay.")]
+    [SerializeField] private float curveLength = 740f;
 
-    [Tooltip("Number of half-cycles across the strait (2.0 = one sweeping right bend followed by one sweeping left bend).")]
-    [SerializeField] private float halfCycles = 2.0f;
+    [Tooltip("Number of half-cycles across the strait (3.0 = sweeping right -> left -> right maritime channel).")]
+    [SerializeField] private float halfCycles = 3.0f;
 
     [Tooltip("Randomize initial curve direction (+1 right-first / -1 left-first) when the scene loads.")]
     [SerializeField] private bool randomizeDirection = true;
@@ -38,8 +38,9 @@ public class SeaWorldCurvatureController : MonoBehaviour
     private static readonly int WorldCurveGeoId = Shader.PropertyToID("_WorldCurveGeo");
     private static readonly int WorldCurveShapeId = Shader.PropertyToID("_WorldCurveShape");
     private static readonly int VesselWakeDataId = Shader.PropertyToID("_VesselWakeData");
+    private static readonly int VesselWakeStyleId = Shader.PropertyToID("_VesselWakeStyle");
 
-    private const float ReferenceMaxCurvature = 0.0016f;
+    private const float ReferenceMaxCurvature = 0.0042f;
 
     public float TravelDistance { get; private set; }
     public float CurrentCurvature { get; private set; }
@@ -48,6 +49,15 @@ public class SeaWorldCurvatureController : MonoBehaviour
 
     private float signedAmplitude;
     private float invCurveLength;
+    private PlaneController playerController;
+    private float smoothedWakeDrift;
+    private float waveSlamFoam;
+
+    /// <summary>Called by PlaneController when hull slams into a wave for momentary stern/chine splash boost.</summary>
+    public void NotifyWaveSlam(float intensity)
+    {
+        waveSlamFoam = Mathf.Max(waveSlamFoam, Mathf.Clamp01(intensity));
+    }
 
     private void Awake()
     {
@@ -65,6 +75,10 @@ public class SeaWorldCurvatureController : MonoBehaviour
             GameObject p = GameObject.FindGameObjectWithTag("Player");
             if (p != null) player = p.transform;
         }
+        if (player != null)
+            playerController = player.GetComponent<PlaneController>();
+        if (playerController == null)
+            playerController = FindFirstObjectByType<PlaneController>();
 
         InitializeCourseCurve();
     }
@@ -105,36 +119,32 @@ public class SeaWorldCurvatureController : MonoBehaviour
         PushGlobals();
     }
 
+    private static float SmoothStep01(float edge0, float edge1, float x)
+    {
+        float t = Mathf.Clamp01((x - edge0) / (edge1 - edge0));
+        return t * t * (3f - 2f * t);
+    }
+
     private float EvalPathX(float s)
     {
         if (invCurveLength <= 0f) return 0f;
         float u = (s - curveStartS) * invCurveLength;
         if (u <= 0f || u >= 1f) return 0f;
 
-        float env = Mathf.Sin(Mathf.PI * u);
-        return signedAmplitude * (env * env) * Mathf.Sin(halfCycles * Mathf.PI * u);
+        // Plateau envelope: smooth ease-in & ease-out with full scenic curve amplitude across the strait
+        float env = SmoothStep01(0f, 0.10f, u) * (1f - SmoothStep01(0.86f, 1.0f, u));
+        return signedAmplitude * env * Mathf.Sin(halfCycles * Mathf.PI * u);
     }
 
     private float EvalPathSlope(float s)
     {
-        if (invCurveLength <= 0f) return 0f;
-        float u = (s - curveStartS) * invCurveLength;
-        if (u <= 0f || u >= 1f) return 0f;
-
-        float a = Mathf.PI * u;
-        float b = halfCycles * a;
-        float sinA = Mathf.Sin(a);
-        float cosA = Mathf.Cos(a);
-        float sinB = Mathf.Sin(b);
-        float cosB = Mathf.Cos(b);
-
-        float dXdu = signedAmplitude * Mathf.PI * sinA * (2f * cosA * sinB + halfCycles * sinA * cosB);
-        return dXdu * invCurveLength;
+        const float eps = 0.5f;
+        return (EvalPathX(s + eps) - EvalPathX(s - eps)) / (2f * eps);
     }
 
     private float EvalPathCurvature(float s)
     {
-        const float eps = 0.25f;
+        const float eps = 0.75f;
         return (EvalPathSlope(s + eps) - EvalPathSlope(s - eps)) / (2f * eps);
     }
 
@@ -147,16 +157,27 @@ public class SeaWorldCurvatureController : MonoBehaviour
         CurrentCurvature = EvalPathCurvature(TravelDistance);
         CurrentHeadingDeg = Mathf.Atan(slope0) * Mathf.Rad2Deg;
 
-        float wakeSpeedNorm = 0.22f; // Subtle idle engine wash at start menu
+        bool isUsv = VesselSelectionManager.SelectedVessel == VesselType.USV;
+        float wakeSpeedNorm = 0.18f; // Subtle idle engine wash at start menu
         if (worldMovement != null && worldMovement.IsMovementEnabled)
         {
             wakeSpeedNorm = Mathf.Clamp(worldMovement.WorldSpeed / 12f, 0.65f, 1.85f);
         }
-        float halfBeam = VesselSelectionManager.SelectedVessel == VesselType.USV ? 0.92f : 0.78f;
+        float halfBeam = isUsv ? 0.90f : 0.78f;
+
+        // Smooth lateral drift for curved wake tail & decay momentary wave-slam splash
+        float targetDrift = playerController != null ? playerController.CurrentLateralNormalized : 0f;
+        float dt = Mathf.Max(0.001f, Time.deltaTime);
+        smoothedWakeDrift = Mathf.Lerp(smoothedWakeDrift, targetDrift, 1f - Mathf.Exp(-4.5f * dt));
+        waveSlamFoam = Mathf.MoveTowards(waveSlamFoam, 0f, dt * 1.8f);
+
+        // Stern origin sits cleanly BEHIND the transom/engines (never underneath the boat cabin!)
+        float sternOffset = isUsv ? 2.45f : 2.15f;
 
         Shader.SetGlobalVector(WorldCurveGeoId, new Vector4(TravelDistance, pathX0, slope0, originZ));
         Shader.SetGlobalVector(WorldCurveShapeId, new Vector4(signedAmplitude, curveStartS, invCurveLength, halfCycles));
         Shader.SetGlobalVector(VesselWakeDataId, new Vector4(playerX, originZ, wakeSpeedNorm, halfBeam));
+        Shader.SetGlobalVector(VesselWakeStyleId, new Vector4(isUsv ? 1f : 0f, smoothedWakeDrift, sternOffset, waveSlamFoam));
     }
 
     public static void ClearGlobalShaderValues()
@@ -164,5 +185,6 @@ public class SeaWorldCurvatureController : MonoBehaviour
         Shader.SetGlobalVector(WorldCurveGeoId, Vector4.zero);
         Shader.SetGlobalVector(WorldCurveShapeId, Vector4.zero);
         Shader.SetGlobalVector(VesselWakeDataId, Vector4.zero);
+        Shader.SetGlobalVector(VesselWakeStyleId, Vector4.zero);
     }
 }

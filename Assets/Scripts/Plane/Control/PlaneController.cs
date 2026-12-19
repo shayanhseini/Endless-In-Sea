@@ -34,12 +34,6 @@ public class PlaneController : MonoBehaviour
     [SerializeField] private SpeedPowerUpController speedPowerUp;
     [SerializeField] private PlaneCameraController planeCameraController;
 
-    [Header("Player Throttle Control (Gas / Cruise / Brake)")]
-    [SerializeField] private float minThrottleSpeedMultiplier = 0.58f;
-    [SerializeField] private float maxThrottleSpeedMultiplier = 1.38f;
-    [SerializeField] private float throttleAccelSmooth = 5.5f;
-    [SerializeField] private float throttleBrakeSmooth = 7.5f;
-
     [Header("Final Auto Pilot (Water Surface)")]
     [SerializeField] private float autoPilotSpeed = 20f;
     [SerializeField] private float autoPilotRotationSpeed = 4f;
@@ -49,7 +43,6 @@ public class PlaneController : MonoBehaviour
     public VesselType ActiveVesselType { get; private set; } = VesselType.Speedboat;
     public SeaVesselProfile ActiveProfile => activeProfile;
     public float CurrentRollDeg => currentRoll;
-    public float CurrentThrottle => smoothedThrottle;
     public float CurrentLateralNormalized =>
         activeProfile.maxLateralSpeed > 0.01f
             ? Mathf.Clamp(lateralVelocity / activeProfile.maxLateralSpeed, -1f, 1f)
@@ -67,7 +60,6 @@ public class PlaneController : MonoBehaviour
     // Hydrodynamic state
     private float externalHorizontalInput;
     private float smoothedSteer;
-    private float smoothedThrottle;
     private float lateralVelocity;
     private float currentRoll;
     private float rollAngularVelocity;
@@ -75,6 +67,8 @@ public class PlaneController : MonoBehaviour
     private float currentYaw;
     private float currentHeaveY;
     private float heaveVelocity;
+    private float prevHeaveVelocity;
+    private float nextWaveSplashTime;
     private float chopPhase;
 
     private void Awake()
@@ -178,7 +172,6 @@ public class PlaneController : MonoBehaviour
         if (canControl)
         {
             ReadHorizontalInput(dt);
-            ReadThrottleInput(dt);
             UpdateLateralHydrodynamics(dt);
         }
         else
@@ -186,7 +179,6 @@ public class PlaneController : MonoBehaviour
             // Idle floating on sea surface while on Start Panel
             Input = Vector2.zero;
             smoothedSteer = Mathf.Lerp(smoothedSteer, 0f, 6f * dt);
-            smoothedThrottle = Mathf.Lerp(smoothedThrottle, 0f, 6f * dt);
             lateralVelocity = Mathf.Lerp(lateralVelocity, 0f, 6f * dt);
         }
 
@@ -202,14 +194,12 @@ public class PlaneController : MonoBehaviour
         finalTarget = null;
         Input = Vector2.zero;
         smoothedSteer = 0f;
-        smoothedThrottle = 0f;
         lateralVelocity = 0f;
+        prevHeaveVelocity = 0f;
+        nextWaveSplashTime = Time.time + 0.8f;
 
         if (worldMovement != null)
-        {
             worldMovement.SetVesselSpeedMultiplier(activeProfile.worldSpeedMultiplier);
-            worldMovement.SetPlayerThrottle(0f, minThrottleSpeedMultiplier, maxThrottleSpeedMultiplier);
-        }
 
         SetActiveWakeEmission(true);
     }
@@ -342,39 +332,6 @@ public class PlaneController : MonoBehaviour
         Input = new Vector2(smoothedSteer, 0f);
     }
 
-    private void ReadThrottleInput(float dt)
-    {
-        float rawThrottle = 0f;
-
-        if (Keyboard.current != null)
-        {
-            if (Keyboard.current.wKey.isPressed || Keyboard.current.upArrowKey.isPressed)
-                rawThrottle += 1f;
-
-            if (Keyboard.current.sKey.isPressed || Keyboard.current.downArrowKey.isPressed)
-                rawThrottle -= 1f;
-        }
-
-        // Steering-Wheel elevation throttle (+ = raise hands for Gas, - = lower hands for Brake)
-        if (DroneVisionInput.Instance != null)
-        {
-            DroneVisionInput vision = DroneVisionInput.Instance;
-            if (vision.IsLocked && vision.WingsOpen && vision.steeringWheelMode)
-            {
-                rawThrottle += vision.Throttle;
-            }
-        }
-
-        rawThrottle = Mathf.Clamp(rawThrottle, -1f, 1f);
-        float rate = rawThrottle < smoothedThrottle ? throttleBrakeSmooth : throttleAccelSmooth;
-        smoothedThrottle = Mathf.Lerp(smoothedThrottle, rawThrottle, 1f - Mathf.Exp(-rate * dt));
-        if (Mathf.Abs(smoothedThrottle) < 0.005f && Mathf.Abs(rawThrottle) < 0.005f)
-            smoothedThrottle = 0f;
-
-        if (worldMovement != null)
-            worldMovement.SetPlayerThrottle(smoothedThrottle, minThrottleSpeedMultiplier, maxThrottleSpeedMultiplier);
-    }
-
     private void UpdateLateralHydrodynamics(float dt)
     {
         float desiredAccel = smoothedSteer * activeProfile.lateralAcceleration;
@@ -472,6 +429,28 @@ public class PlaneController : MonoBehaviour
         heaveVelocity += (springForce + dampingForce) * dt;
         currentHeaveY += heaveVelocity * dt;
 
+        // Detect physical wave-trough hull slam -> trigger lens water droplets, wake spray boost & subtle bump!
+        if (canControl && speedRatio > 0.35f && Time.time >= nextWaveSplashTime)
+        {
+            bool isUsv = ActiveVesselType == VesselType.USV;
+            float slamVelThreshold = isUsv ? -0.42f : -0.62f;
+            bool bottomedOut = prevHeaveVelocity < slamVelThreshold && heaveVelocity > prevHeaveVelocity;
+            bool hardCarveSlam = turnIntensity > 0.62f && heaveVelocity < (isUsv ? -0.26f : -0.36f);
+
+            if (bottomedOut || hardCarveSlam)
+            {
+                float impactMag = Mathf.Clamp01((-prevHeaveVelocity - 0.25f) / (isUsv ? 0.65f : 1.05f) + (isBoosting ? 0.25f : 0f));
+                CameraWaterSplashController.TriggerWaveSplash(Mathf.Max(0.32f, impactMag), isUsv, smoothedSteer);
+                if (SeaWorldCurvatureController.Instance != null)
+                    SeaWorldCurvatureController.Instance.NotifyWaveSlam(Mathf.Max(0.45f, impactMag));
+                if (planeCameraController != null && impactMag > 0.45f)
+                    planeCameraController.AddImpulseShake(isUsv ? 0.035f : 0.075f * impactMag, 0.14f);
+
+                nextWaveSplashTime = Time.time + (isUsv ? Random.Range(1.25f, 1.95f) : Random.Range(0.72f, 1.25f));
+            }
+        }
+        prevHeaveVelocity = heaveVelocity;
+
         Vector3 pos = transform.position;
         pos.y = currentHeaveY;
         transform.position = pos;
@@ -508,14 +487,8 @@ public class PlaneController : MonoBehaviour
             : activeProfile.idlePitchDeg;
 
         float turnDip = turnIntensity * activeProfile.turnBowDipDeg * speedRatio;
-        float throttleTrimScale = ActiveVesselType == VesselType.USV ? 0.45f : 1.0f;
-        float throttlePitch = canControl
-            ? (smoothedThrottle >= 0f
-                ? -smoothedThrottle * 3.4f * throttleTrimScale
-                : -smoothedThrottle * 2.4f * throttleTrimScale)
-            : 0f;
         float chopPitch = canControl ? Mathf.Sin(chopPhase * 0.9f) * activeProfile.chopRollJitterDeg * 0.65f * speedRatio : 0f;
-        float targetPitch = basePlaningPitch + throttlePitch + turnDip + wavePitchDeg * activeProfile.wavePitchMultiplier + chopPitch;
+        float targetPitch = basePlaningPitch + turnDip + wavePitchDeg * activeProfile.wavePitchMultiplier + chopPitch;
 
         currentPitch = Mathf.Lerp(currentPitch, targetPitch, 1f - Mathf.Exp(-activeProfile.pitchSmoothSpeed * dt));
 

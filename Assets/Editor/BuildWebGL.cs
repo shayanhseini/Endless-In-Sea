@@ -83,6 +83,24 @@ public static class BuildWebGL
             return;
         }
 
+        if (content == "apply_sea_polish_pack")
+        {
+            if (EditorApplication.isPlaying || EditorApplication.isPlayingOrWillChangePlaymode)
+            {
+                Debug.Log("[BuildWebGL] Exiting Play Mode before applying Sea Polish Pack...");
+                EditorApplication.isPlaying = false;
+                File.WriteAllText(TriggerPath, "apply_sea_polish_pack");
+                return;
+            }
+            Debug.Log("[BuildWebGL] Applying Sea Polish Pack (Chunks + Horizon/FarClip + S-Curve + Ocean Water + Pure Wheel CV)...");
+            PersianGulfWorldBuilder.BuildPersianGulfWorld();
+            PersianGulfWaterUpgrader.ApplyToWaterMaterial();
+            AssetDatabase.SaveAssets();
+            EnsureDroneVisionInScene();
+            File.WriteAllText(StatusPath, "SEA_POLISH_PACK_APPLIED");
+            return;
+        }
+
         if (content == "setup_steering_wheel_cv")
         {
             if (EditorApplication.isPlaying || EditorApplication.isPlayingOrWillChangePlaymode)
@@ -506,15 +524,12 @@ public static class BuildWebGL
             vision.startupDelaySeconds = 0.5f;
             vision.numPoses = 1;
 
-            // Steering wheel mode settings (left/right rotation angle + zero-crosstalk wheel elevation throttle)
+            // Steering wheel mode settings (left/right rotation angle, no vertical pitch)
             vision.steeringWheelMode = true;
             vision.wheelDeadzoneDeg = 8f;
             vision.wheelEnterDeg = 12f;
             vision.wheelFullDeg = 35f;
-            vision.wheelThrottleDeadzone = 0.14f;
-            vision.wheelThrottleEnter = 0.22f;
-            vision.wheelThrottleFull = 0.55f;
-            vision.holdLine = 1.04f;
+            vision.holdLine = 0.98f;
             vision.lockMs = 350f;
             vision.lockGraceMs = 1200f;
             vision.invert = false;

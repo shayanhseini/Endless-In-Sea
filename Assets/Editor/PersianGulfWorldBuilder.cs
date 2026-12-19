@@ -256,14 +256,14 @@ public static class PersianGulfWorldBuilder
         MakeCurvedLit($"{LegacyMatFolder}/AccentBright_Gray.mat", Hex("#F7C631"), 0.45f, 0.72f, new Color(0.25f, 0.16f, 0.02f, 1f), 1f);
         MakeCurvedLit($"{LegacyMatFolder}/HazardBlack_Gray.mat", Hex("#1F252B"), 0.40f, 0.36f, Color.black, 1f);
 
-        // Luminous Emerald-Cyan Translucent Shield Bubble (clearly visible around the vessel on sunlit water!)
+        // Translucent Tactical Cyan-Emerald Shield Bubble (crisp rim, clear view of vessel inside!)
         Shader urpLit = Shader.Find("Universal Render Pipeline/Lit");
         matShieldGlass = LoadOrCreateMat($"{LegacyMatFolder}/ShieldGlass_Gray.mat", urpLit);
-        matShieldGlass.SetColor("_BaseColor", new Color(0.14f, 0.94f, 0.78f, 0.36f));
+        matShieldGlass.SetColor("_BaseColor", new Color(0.18f, 0.85f, 1.0f, 0.18f));
         if (matShieldGlass.HasProperty("_EmissionColor"))
         {
             matShieldGlass.EnableKeyword("_EMISSION");
-            matShieldGlass.SetColor("_EmissionColor", new Color(0.06f, 0.45f, 0.38f, 1f));
+            matShieldGlass.SetColor("_EmissionColor", new Color(0.08f, 0.52f, 0.68f, 1f));
         }
         if (matShieldGlass.HasProperty("_Surface")) matShieldGlass.SetFloat("_Surface", 1f);
         if (matShieldGlass.HasProperty("_Blend")) matShieldGlass.SetFloat("_Blend", 0f);
@@ -964,11 +964,22 @@ public static class PersianGulfWorldBuilder
         List<GameObject> speeds = new List<GameObject>();
 
         Transform obsRoot = CreateGroup("Obstacles", variant.transform);
-        float[] laneOffsets = { -5.6f, 1.8f, -2.4f, 5.4f, -4.2f, 3.4f };
-        for (int i = 0; i < 12; i++)
+        // Full-corridor mine distribution including LEFT & RIGHT outer edges (±8.4..9.6m) so players cannot hug borders!
+        float[] mineXs =
         {
-            float z = Mathf.Lerp(-80f, 80f, i / 11f);
-            float x = Mathf.Clamp(curveCenterX(z) + laneOffsets[i % laneOffsets.Length], -9.4f, 9.4f);
+            -9.2f,  1.6f,  8.8f, -4.6f,
+             5.2f, -8.8f,  0.4f,  9.3f,
+            -5.8f,  4.4f, -9.4f,  2.2f,
+             8.6f, -2.8f,  6.2f, -8.4f
+        };
+        for (int i = 0; i < mineXs.Length; i++)
+        {
+            float z = Mathf.Lerp(-84f, 84f, i / (float)(mineXs.Length - 1));
+            // Keep explicit edge mines pinned near corridor borders while gently biasing inner mines with the curve
+            bool isEdgeGuard = Mathf.Abs(mineXs[i]) >= 8.0f;
+            float x = isEdgeGuard
+                ? mineXs[i]
+                : Mathf.Clamp(curveCenterX(z) * 0.45f + mineXs[i], -9.5f, 9.5f);
             obstacles.Add(SpawnVariantItem(obstaclePrefab, obsRoot, $"Mine_{i:00}", new Vector3(x, 0f, z)));
         }
 
@@ -1037,17 +1048,16 @@ public static class PersianGulfWorldBuilder
         List<GameObject> speeds = new List<GameObject>();
 
         Transform obsRoot = CreateGroup("Obstacles", variant.transform);
-        // Post-fork exit mines only (pre-fork zone z=-75..-24 stays 100% clean for clear decision making!)
-        obstacles.Add(SpawnVariantItem(obstaclePrefab, obsRoot, "Mine_PostL", new Vector3(-4.8f, 0f, 70f)));
-        obstacles.Add(SpawnVariantItem(obstaclePrefab, obsRoot, "Mine_PostR", new Vector3(4.8f, 0f, 82f)));
+        // Post-fork exit mines covering edges + mid so players stay alert after exiting the island fork
+        obstacles.Add(SpawnVariantItem(obstaclePrefab, obsRoot, "Mine_PostL", new Vector3(-8.4f, 0f, 70f)));
+        obstacles.Add(SpawnVariantItem(obstaclePrefab, obsRoot, "Mine_PostC", new Vector3(0.6f, 0f, 78f)));
+        obstacles.Add(SpawnVariantItem(obstaclePrefab, obsRoot, "Mine_PostR", new Vector3(8.4f, 0f, 86f)));
 
-        // SAFE channel: only 2 forgiving, widely spaced mines
-        obstacles.Add(SpawnVariantItem(obstaclePrefab, obsRoot, "Mine_Safe_0", new Vector3(safeSign * 8.6f, 0f, -6f)));
-        obstacles.Add(SpawnVariantItem(obstaclePrefab, obsRoot, "Mine_Safe_1", new Vector3(safeSign * 5.2f, 0f, 26f)));
+        // SAFE channel: 100% CLEAR & FREE of mines (reward for reading the fork cleanly!)
 
-        // RISK/REWARD channel: 5 cleanly staggered mines (14m apart — never bunched up!)
-        float[] riskMineZs = { -16f, -2f, 12f, 26f, 40f };
-        float[] riskMineXs = { 5.0f, 9.2f, 5.2f, 9.2f, 5.4f };
+        // RISK/REWARD channel: 6 cleanly staggered mines (including outer edge) guarding the power-up lane!
+        float[] riskMineZs = { -20f, -8f, 4f, 16f, 28f, 42f };
+        float[] riskMineXs = { 4.8f, 9.4f, 5.4f, 9.2f, 4.9f, 8.8f };
         for (int i = 0; i < riskMineZs.Length; i++)
             obstacles.Add(SpawnVariantItem(obstaclePrefab, obsRoot, $"Mine_Risk_{i:00}", new Vector3(riskSign * riskMineXs[i], 0f, riskMineZs[i])));
 
@@ -1064,16 +1074,14 @@ public static class PersianGulfWorldBuilder
             coins.Add(SpawnVariantItem(coinPrefab, coinRoot, $"Coin_Safe_{i:00}", new Vector3(safeSign * 7.2f, 0f, z)));
         }
 
-        // Shields & Speed Boosts spaced cleanly inside the lanes
+        // Shields & Speed Boosts reward taking the Risk/Reward branch (ChunkContent enforces max 1 total per chunk!)
         Transform shieldRoot = CreateGroup("Shields", variant.transform);
-        shields.Add(SpawnVariantItem(shieldPrefab, shieldRoot, "Shield_Risk_0", new Vector3(riskSign * 7.2f, 0f, -34f)));
-        shields.Add(SpawnVariantItem(shieldPrefab, shieldRoot, "Shield_Risk_1", new Vector3(riskSign * 7.2f, 0f, 19f)));
-        shields.Add(SpawnVariantItem(shieldPrefab, shieldRoot, "Shield_Safe_0", new Vector3(safeSign * 7.2f, 0f, 10f)));
+        shields.Add(SpawnVariantItem(shieldPrefab, shieldRoot, "Shield_Risk_0", new Vector3(riskSign * 7.2f, 0f, -14f)));
+        shields.Add(SpawnVariantItem(shieldPrefab, shieldRoot, "Shield_Risk_1", new Vector3(riskSign * 7.2f, 0f, 22f)));
 
         Transform speedRoot = CreateGroup("SpeedUp", variant.transform);
-        speeds.Add(SpawnVariantItem(speedPrefab, speedRoot, "Speed_Risk_0", new Vector3(riskSign * 7.2f, 0f, -10f)));
+        speeds.Add(SpawnVariantItem(speedPrefab, speedRoot, "Speed_Risk_0", new Vector3(riskSign * 7.2f, 0f, -4f)));
         speeds.Add(SpawnVariantItem(speedPrefab, speedRoot, "Speed_Risk_1", new Vector3(riskSign * 7.2f, 0f, 34f)));
-        speeds.Add(SpawnVariantItem(speedPrefab, speedRoot, "Speed_Post", new Vector3(0f, 0f, 64f)));
 
         WireChunkContent(content, obstacles, coins, shields, speeds);
         return variant;
@@ -1184,9 +1192,9 @@ public static class PersianGulfWorldBuilder
         RenderSettings.skybox = matSkybox;
         RenderSettings.fog = true;
         RenderSettings.fogMode = FogMode.Linear;
-        RenderSettings.fogColor = new Color(0.60f, 0.80f, 0.91f, 1f);
-        RenderSettings.fogStartDistance = 175f;
-        RenderSettings.fogEndDistance = 740f;
+        RenderSettings.fogColor = new Color(0.62f, 0.81f, 0.92f, 1f);
+        RenderSettings.fogStartDistance = 260f;
+        RenderSettings.fogEndDistance = 1850f;
 
         RenderSettings.ambientMode = AmbientMode.Trilight;
         RenderSettings.ambientSkyColor = new Color(0.45f, 0.72f, 0.92f, 1f);
@@ -1205,11 +1213,11 @@ public static class PersianGulfWorldBuilder
             }
         }
 
-        // 5b. Raise CameraDistanceCulling so distant Qeshm / Kish / Hormuz / Zagros render crisply!
+        // 5b. Raise Camera Far Clip & CameraDistanceCulling to 2800m so infinite ocean & Qeshm/Hormuz/Kish stretch cleanly to horizon!
         Camera mainCam = Camera.main ?? UnityEngine.Object.FindFirstObjectByType<Camera>();
         if (mainCam != null)
         {
-            mainCam.farClipPlane = 950f;
+            mainCam.farClipPlane = 2800f;
             MonoBehaviour[] comps = mainCam.GetComponents<MonoBehaviour>();
             foreach (MonoBehaviour c in comps)
             {
@@ -1219,7 +1227,7 @@ public static class PersianGulfWorldBuilder
                     SerializedProperty rd = cdso.FindProperty("renderDistance");
                     if (rd != null)
                     {
-                        rd.floatValue = 950f;
+                        rd.floatValue = 2800f;
                         cdso.ApplyModifiedPropertiesWithoutUndo();
                     }
                 }
@@ -1249,6 +1257,12 @@ public static class PersianGulfWorldBuilder
             if (pSpeedOn != null) pSpeedOn.boolValue = true;
             SerializedProperty pSpeedScore = dmso.FindProperty("speedPowerUpEnableScore");
             if (pSpeedScore != null) pSpeedScore.intValue = 0;
+            dmso.FindProperty("easyStartObstacles").intValue = 5;
+            dmso.FindProperty("easyMaxObstacles").intValue = 8;
+            dmso.FindProperty("normalStartObstacles").intValue = 8;
+            dmso.FindProperty("normalMaxObstacles").intValue = 12;
+            dmso.FindProperty("hardStartObstacles").intValue = 12;
+            dmso.FindProperty("hardMaxObstacles").intValue = 16;
             dmso.FindProperty("easyBaseSpeed").floatValue = 11.2f;
             dmso.FindProperty("easyMaxSpeed").floatValue = 12.6f;
             dmso.FindProperty("normalBaseSpeed").floatValue = 11.8f;
@@ -1256,6 +1270,18 @@ public static class PersianGulfWorldBuilder
             dmso.FindProperty("hardBaseSpeed").floatValue = 12.6f;
             dmso.FindProperty("hardMaxSpeed").floatValue = 14.4f;
             dmso.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        // 5c-2. Sync visible sweeping S-curve parameters on SeaWorldCurvatureController
+        SeaWorldCurvatureController curveCtrl = UnityEngine.Object.FindFirstObjectByType<SeaWorldCurvatureController>();
+        if (curveCtrl != null)
+        {
+            SerializedObject cvso = new SerializedObject(curveCtrl);
+            cvso.FindProperty("curveAmplitude").floatValue = 34f;
+            cvso.FindProperty("curveStartS").floatValue = 14f;
+            cvso.FindProperty("curveLength").floatValue = 740f;
+            cvso.FindProperty("halfCycles").floatValue = 3.0f;
+            cvso.ApplyModifiedPropertiesWithoutUndo();
         }
 
         SpeedPowerUpController spc = UnityEngine.Object.FindFirstObjectByType<SpeedPowerUpController>();

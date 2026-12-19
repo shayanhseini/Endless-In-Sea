@@ -10,10 +10,9 @@ const VERT_COLORS = { '1': '#a78bfa', '-1': '#fb923c' };
 export const FRAME_COLORS = { searching: 'rgba(255,255,255,0.85)', detected: '#f7c930', locked: '#34d399' };
 
 /**
- * Draws a sleek steering wheel (فرمون) centered between both tracked wrists,
- * with Gas (▲) / Brake (▼) chevron feedback when the wheel is raised or lowered.
+ * Draws a sleek steering wheel (فرمون) centered between both tracked wrists.
  */
-function drawSteeringWheel(ctx, lw, rw, w, h, wheelColor, scale, vert = 0) {
+function drawSteeringWheel(ctx, lw, rw, w, h, wheelColor, scale) {
   const lx = lw.x * w, ly = lw.y * h;
   const rx = rw.x * w, ry = rw.y * h;
   const cx = (lx + rx) * 0.5;
@@ -32,7 +31,7 @@ function drawSteeringWheel(ctx, lw, rw, w, h, wheelColor, scale, vert = 0) {
   ctx.lineWidth = Math.max(4, scale * 0.018);
   ctx.strokeStyle = wheelColor;
   ctx.shadowColor = wheelColor;
-  ctx.shadowBlur = scale * (vert > 0 ? 0.045 : 0.025);
+  ctx.shadowBlur = scale * 0.025;
   ctx.beginPath();
   ctx.arc(0, 0, radius, 0, Math.PI * 2);
   ctx.stroke();
@@ -62,24 +61,6 @@ function drawSteeringWheel(ctx, lw, rw, w, h, wheelColor, scale, vert = 0) {
   ctx.arc(0, 0, Math.max(5, radius * 0.18), 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
-
-  // Throttle chevron above (Gas ▲) or below (Brake ▼) the wheel
-  if (vert !== 0) {
-    const chevY = cy + (vert > 0 ? -(radius + scale * 0.055) : (radius + scale * 0.055));
-    const chevS = Math.max(8, scale * 0.036);
-    const dir = vert > 0 ? -1 : 1;
-    ctx.save();
-    ctx.strokeStyle = vert > 0 ? '#f7c930' : '#38bdf8';
-    ctx.lineWidth = Math.max(4, scale * 0.014);
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    ctx.beginPath();
-    ctx.moveTo(cx - chevS, chevY - dir * chevS * 0.45);
-    ctx.lineTo(cx, chevY + dir * chevS * 0.55);
-    ctx.lineTo(cx + chevS, chevY - dir * chevS * 0.45);
-    ctx.stroke();
-    ctx.restore();
-  }
 }
 
 /**
@@ -126,7 +107,7 @@ export function drawOverlay(ctx, landmarks, state, { minVisibility = 0.5, handVi
 
   if (wheelMode) {
     if (lw && rw && state.held) {
-      drawSteeringWheel(ctx, lw, rw, w, h, color, scale, state.vert || 0);
+      drawSteeringWheel(ctx, lw, rw, w, h, color, scale);
     }
   } else {
     if (ls && rs && state.held) {

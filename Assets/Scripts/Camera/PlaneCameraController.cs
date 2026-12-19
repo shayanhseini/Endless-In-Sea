@@ -23,8 +23,6 @@ public class PlaneCameraController : MonoBehaviour
     [SerializeField] private Camera targetCamera;
     [SerializeField] private float normalFOV = 62f;
     [SerializeField] private float speedFOV = 74f;
-    [SerializeField] private float throttleGasFOVBonus = 4.8f;
-    [SerializeField] private float throttleBrakeFOVReduction = 3.2f;
     [SerializeField] private float fovTransitionDuration = 0.25f;
 
     [Header("Cinematic Follow")]
@@ -38,6 +36,9 @@ public class PlaneCameraController : MonoBehaviour
     private Vector3 initialPosition;
 
     private bool isSpeedBoostFovActive;
+    private float shakeIntensity;
+    private float shakeRemaining;
+    private float shakeDuration = 0.2f;
 
     private Transform cinematicTarget;
     private bool isCinematic;
@@ -126,7 +127,28 @@ public class PlaneCameraController : MonoBehaviour
         targetPosition.x = currentFollowX;
         targetPosition.y += offsetY;
 
+        if (shakeRemaining > 0f)
+        {
+            shakeRemaining = Mathf.Max(0f, shakeRemaining - Time.deltaTime);
+            float decay = shakeDuration > 0.001f ? (shakeRemaining / shakeDuration) : 0f;
+            float amp = shakeIntensity * decay * decay;
+            float t = Time.unscaledTime * 38f;
+            targetPosition.x += (Mathf.PerlinNoise(t, 1.3f) - 0.5f) * 2f * amp;
+            targetPosition.y += (Mathf.PerlinNoise(7.1f, t) - 0.5f) * 2f * amp;
+        }
+
         transform.localPosition = targetPosition;
+    }
+
+    /// <summary>Triggers a crisp damped camera impulse for wave slams, shield absorption, or explosions.</summary>
+    public void AddImpulseShake(float intensity, float duration = 0.22f)
+    {
+        if (intensity > shakeIntensity * (shakeDuration > 0.001f ? shakeRemaining / shakeDuration : 0f))
+        {
+            shakeIntensity = Mathf.Clamp(intensity, 0f, 0.85f);
+            shakeDuration = Mathf.Max(0.05f, duration);
+            shakeRemaining = shakeDuration;
+        }
     }
 
     // =========================================================
@@ -233,6 +255,8 @@ public class PlaneCameraController : MonoBehaviour
     public void SetSpeedFOV(bool active)
     {
         isSpeedBoostFovActive = active;
+        if (active)
+            AddImpulseShake(0.10f, 0.18f);
     }
 
     private void UpdateDynamicFOV()
@@ -240,13 +264,7 @@ public class PlaneCameraController : MonoBehaviour
         if (targetCamera == null)
             return;
 
-        float baseFov = isSpeedBoostFovActive ? speedFOV : normalFOV;
-        float throttle = planeController != null ? planeController.CurrentThrottle : 0f;
-        float throttleOffset = throttle >= 0f
-            ? throttle * throttleGasFOVBonus
-            : throttle * throttleBrakeFOVReduction;
-
-        float desiredFov = Mathf.Clamp(baseFov + throttleOffset, 54f, 82f);
+        float desiredFov = isSpeedBoostFovActive ? speedFOV : normalFOV;
         float speed = fovTransitionDuration > 0.01f ? (2.2f / fovTransitionDuration) : 8f;
         targetCamera.fieldOfView = Mathf.Lerp(targetCamera.fieldOfView, desiredFov, 1f - Mathf.Exp(-speed * Time.deltaTime));
     }

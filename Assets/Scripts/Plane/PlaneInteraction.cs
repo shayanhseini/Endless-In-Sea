@@ -16,16 +16,26 @@ public class PlaneInteraction : MonoBehaviour
     [Tooltip("Immunity window after shield is consumed so multi-collider triggers or simultaneous missiles do not kill the player.")]
     [SerializeField] private float shieldBreakGracePeriod = 0.8f;
     private float invulnerableUntilTime = -1f;
+    private PlaneCameraController cameraController;
 
     public bool IsInvulnerable => Time.time < invulnerableUntilTime;
 
-    
+    private void Awake()
+    {
+        cameraController = FindFirstObjectByType<PlaneCameraController>();
+    }
+
     public void HitObstacle(bool win = false)
     {
+        if (cameraController == null)
+            cameraController = FindFirstObjectByType<PlaneCameraController>();
+
         if (win)
         {
             GameEvents.RaisePlaneHit();
             PlayHitEffect();
+            if (cameraController != null)
+                cameraController.AddImpulseShake(0.55f, 0.42f);
             if (gameAudioController != null)
                 gameAudioController.PlayExplosionSound(this.transform);
             gameManager.Victory();
@@ -44,6 +54,9 @@ public class PlaneInteraction : MonoBehaviour
 
             GameEvents.RaisePlaneHit();
             PlayHitEffect();
+            if (cameraController != null)
+                cameraController.AddImpulseShake(0.32f, 0.28f);
+            CameraWaterSplashController.TriggerWaveSplash(0.95f, VesselSelectionManager.SelectedVessel == VesselType.USV, 0f);
             if (gameAudioController != null)
                 gameAudioController.PlayExplosionSound(this.transform);
 
@@ -53,6 +66,8 @@ public class PlaneInteraction : MonoBehaviour
 
         GameEvents.RaisePlaneHit();
         PlayHitEffect();
+        if (cameraController != null)
+            cameraController.AddImpulseShake(0.52f, 0.38f);
         if (gameAudioController != null)
             gameAudioController.PlayExplosionSound(this.transform);
 

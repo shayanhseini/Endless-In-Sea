@@ -166,12 +166,6 @@ public class SeaUIController : MonoBehaviour
     private RTLTextMeshPro rtlNamePlaceholder;
     private Image nameInputBgImage;
 
-    // Minimal HUD Throttle Pill above the Speedometer (Gas / Cruise / Brake)
-    private Image hudThrottlePillBg;
-    private Image hudThrottleBarFill;
-    private RTLTextMeshPro hudThrottleLabel;
-    private string lastThrottleStateShown = "";
-
     private Coroutine warningCoroutine;
     private Coroutine fadeCoroutine;
 
@@ -219,7 +213,6 @@ public class SeaUIController : MonoBehaviour
 
         EnsureBadgeTimerLabels();
         SetupRtlNameInput();
-        EnsureThrottleIndicator();
         UpdateShieldVisual(false);
         UpdateBoostVisual(false);
         ResetMissionBanner();
@@ -430,79 +423,6 @@ public class SeaUIController : MonoBehaviour
             nameInputBgImage.color = focused
                 ? new Color(0.11f, 0.22f, 0.34f, 0.98f)
                 : new Color(0.05f, 0.11f, 0.18f, 0.94f);
-    }
-
-    /// <summary>
-    /// Creates a sleek minimal Gas / Cruise / Brake throttle indicator right above the bottom-right Speedometer.
-    /// </summary>
-    private void EnsureThrottleIndicator()
-    {
-        if (hudSpeedValue == null || hudThrottleLabel != null)
-            return;
-
-        Transform speedoTransform = hudSpeedValue.transform.parent;
-        if (speedoTransform == null) return;
-
-        Transform existing = speedoTransform.Find("ThrottlePill");
-        if (existing != null) return;
-
-        TMP_FontAsset sharedFont = hudSpeedValue.font;
-
-        GameObject pill = new GameObject("ThrottlePill", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
-        pill.transform.SetParent(speedoTransform, false);
-        RectTransform rt = pill.GetComponent<RectTransform>();
-        rt.anchorMin = new Vector2(0.5f, 1f);
-        rt.anchorMax = new Vector2(0.5f, 1f);
-        rt.pivot = new Vector2(0.5f, 0f);
-        rt.anchoredPosition = new Vector2(0f, 10f);
-        rt.sizeDelta = new Vector2(158f, 34f);
-
-        hudThrottlePillBg = pill.GetComponent<Image>();
-        hudThrottlePillBg.color = new Color(0.07f, 0.15f, 0.23f, 0.80f);
-        hudThrottlePillBg.raycastTarget = false;
-
-        // Subtle bottom accent bar showing live throttle deflection
-        GameObject barTrack = new GameObject("Track", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
-        barTrack.transform.SetParent(pill.transform, false);
-        RectTransform trt = barTrack.GetComponent<RectTransform>();
-        trt.anchorMin = new Vector2(0f, 0f);
-        trt.anchorMax = new Vector2(1f, 0f);
-        trt.pivot = new Vector2(0.5f, 0f);
-        trt.offsetMin = new Vector2(8f, 3f);
-        trt.offsetMax = new Vector2(-8f, 7f);
-        barTrack.GetComponent<Image>().color = new Color(1f, 1f, 1f, 0.14f);
-        barTrack.GetComponent<Image>().raycastTarget = false;
-
-        GameObject barFill = new GameObject("Fill", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
-        barFill.transform.SetParent(barTrack.transform, false);
-        RectTransform frt = barFill.GetComponent<RectTransform>();
-        frt.anchorMin = new Vector2(0.5f, 0f);
-        frt.anchorMax = new Vector2(0.5f, 1f);
-        frt.pivot = new Vector2(0.5f, 0.5f);
-        frt.sizeDelta = new Vector2(2f, 0f);
-        hudThrottleBarFill = barFill.GetComponent<Image>();
-        hudThrottleBarFill.color = SoftWhite;
-        hudThrottleBarFill.raycastTarget = false;
-
-        GameObject lblGo = new GameObject("Label", typeof(RectTransform), typeof(CanvasRenderer), typeof(RTLTextMeshPro));
-        lblGo.transform.SetParent(pill.transform, false);
-        RectTransform lrt = lblGo.GetComponent<RectTransform>();
-        lrt.anchorMin = Vector2.zero;
-        lrt.anchorMax = Vector2.one;
-        lrt.offsetMin = new Vector2(6f, 6f);
-        lrt.offsetMax = new Vector2(-6f, -2f);
-        hudThrottleLabel = lblGo.GetComponent<RTLTextMeshPro>();
-        if (sharedFont != null) hudThrottleLabel.font = sharedFont;
-        hudThrottleLabel.Farsi = true;
-        hudThrottleLabel.PreserveNumbers = false;
-        hudThrottleLabel.FixTags = true;
-        hudThrottleLabel.fontSize = 16f;
-        hudThrottleLabel.fontStyle = FontStyles.Bold;
-        hudThrottleLabel.alignment = TextAlignmentOptions.Center;
-        hudThrottleLabel.color = SoftWhite;
-        hudThrottleLabel.raycastTarget = false;
-        hudThrottleLabel.text = "سرعت نرمال";
-        hudThrottleLabel.UpdateText();
     }
 
     private void BindButtons()
@@ -1201,8 +1121,6 @@ public class SeaUIController : MonoBehaviour
                 steerLeftHighlight.color = hx < -0.15f ? SignalYellow : SoftWhite;
             if (steerRightHighlight != null)
                 steerRightHighlight.color = hx > 0.15f ? SignalYellow : SoftWhite;
-
-            UpdateThrottleHudVisual(playerController.CurrentThrottle);
         }
 
         if (shieldController != null && shieldController.IsActive && shieldTimerLabel != null)
@@ -1224,46 +1142,6 @@ public class SeaUIController : MonoBehaviour
                 boostTimerLabel.text = $"{sec}s";
             }
         }
-    }
-
-    private void UpdateThrottleHudVisual(float throttle)
-    {
-        if (hudThrottleLabel == null || hudThrottleBarFill == null)
-            return;
-
-        string stateText;
-        Color accent;
-        Color bg;
-        if (throttle > 0.12f)
-        {
-            stateText = "گاز · افزایش سرعت";
-            accent = SignalYellow;
-            bg = new Color(0.24f, 0.20f, 0.06f, 0.86f);
-        }
-        else if (throttle < -0.12f)
-        {
-            stateText = "ترمز · کنترل دقیق";
-            accent = new Color(0.28f, 0.82f, 1f, 1f);
-            bg = new Color(0.06f, 0.20f, 0.30f, 0.86f);
-        }
-        else
-        {
-            stateText = "سرعت نرمال";
-            accent = SoftWhite;
-            bg = new Color(0.07f, 0.15f, 0.23f, 0.78f);
-        }
-
-        if (stateText != lastThrottleStateShown)
-        {
-            lastThrottleStateShown = stateText;
-            SetText(hudThrottleLabel, stateText);
-            hudThrottleLabel.color = accent;
-            if (hudThrottlePillBg != null) hudThrottlePillBg.color = bg;
-        }
-
-        float fillWidth = Mathf.Lerp(4f, 142f, Mathf.Abs(throttle));
-        hudThrottleBarFill.rectTransform.sizeDelta = new Vector2(fillWidth, 0f);
-        hudThrottleBarFill.color = accent;
     }
 
     private void UpdateShieldVisual(bool active)

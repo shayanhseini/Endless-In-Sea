@@ -23,6 +23,8 @@ Shader "EndlessInSea/URP Curved Persian Gulf Water"
         _FoamCrestThreshold ("Whitecap Threshold", Range(0.5, 0.98)) = 0.74
         _FoamIntensity ("Whitecap Intensity", Range(0.0, 1.5)) = 0.55
         _CurvatureScale ("Curvature Scale", Range(0.0, 1.0)) = 1.0
+        _WaveSwellScale ("Vertex Swell Scale", Range(0.0, 1.0)) = 1.0
+        _WakeEnabled ("Vessel Wake Enabled", Range(0.0, 1.0)) = 1.0
     }
 
     SubShader
@@ -52,8 +54,11 @@ Shader "EndlessInSea/URP Curved Persian Gulf Water"
             // Distance-baked spatial curve (synced 1:1 with URP_CurvedSeaLit.shader)
             float4 _WorldCurveGeo;
             float4 _WorldCurveShape;
-            // Live vessel wake parameters: x = playerX, y = playerZ, z = speedNorm (0..1.8), w = halfBeam
+            // Live vessel wake parameters:
+            // _VesselWakeData:  x = playerX, y = playerZ, z = speedNorm (0..1.85), w = halfBeam
+            // _VesselWakeStyle: x = vesselType (0 = Speedboat, 1 = USV), y = steerDrift (-1..1), z = sternOffset, w = waveSlamFoam (0..1)
             float4 _VesselWakeData;
+            float4 _VesselWakeStyle;
 
             TEXTURE2D(_WaveNormalA);
             SAMPLER(sampler_WaveNormalA);
@@ -77,6 +82,8 @@ Shader "EndlessInSea/URP Curved Persian Gulf Water"
                 float _FoamCrestThreshold;
                 float _FoamIntensity;
                 half _CurvatureScale;
+                half _WaveSwellScale;
+                half _WakeEnabled;
             CBUFFER_END
 
             struct Attributes
@@ -101,8 +108,8 @@ Shader "EndlessInSea/URP Curved Persian Gulf Water"
                 if (u <= 0.0 || u >= 1.0)
                     return 0.0;
 
-                float env = sin(3.14159265 * u);
-                return _WorldCurveShape.x * (env * env) * sin(_WorldCurveShape.w * 3.14159265 * u);
+                float env = smoothstep(0.0, 0.10, u) * (1.0 - smoothstep(0.86, 1.0, u));
+                return _WorldCurveShape.x * env * sin(_WorldCurveShape.w * 3.14159265 * u);
             }
 
             float3 ApplyWorldCurve(float3 posWS, out float sCoord)
@@ -139,7 +146,7 @@ Shader "EndlessInSea/URP Curved Persian Gulf Water"
                 float rawSwell = sw1 * 0.17 + sw2 * 0.085 + sw3 * 0.055;
                 float dzAhead = max(0.0, origWS.z - _WorldCurveGeo.w);
                 float distAtten = saturate(1.0 - dzAhead / 260.0);
-                curvedWS.y += rawSwell * distAtten;
+                curvedWS.y += rawSwell * distAtten * _WaveSwellScale;
 
                 OUT.positionWS = curvedWS;
                 OUT.seaData = float3(origWS.x, sCoord, origWS.z);
@@ -164,8 +171,8 @@ Shader "EndlessInSea/URP Curved Persian Gulf Water"
                 float t = _Time.y * _WaveSpeed;
 
                 float viewDist = length(_WorldSpaceCameraPos - IN.positionWS);
-                float nearDetail = saturate(1.0 - viewDist / 260.0);
-                float farSmooth = saturate(1.0 - viewDist / 520.0);
+                float nearDetail = saturate(1.0 - viewDist / 320.0);
+                float farSmooth = saturate(1.0 - viewDist / 1150.0);
 
                 // Triple-layer non-repeating scrolling ocean UVs (rotated cross-wind for zero repetition!)
                 float2 uvA = seaPos * _TilingA + float2(t * 0.018, t * 0.032);
@@ -234,45 +241,86 @@ Shader "EndlessInSea/URP Curved Persian Gulf Water"
                 float whitecap = smoothstep(_FoamCrestThreshold, 0.98, waveHeight * 0.68 + slopeSteepness * 0.42) * foamLace;
                 whitecap *= _FoamIntensity * nearDetail;
 
-                // 6. Live Kelvin V-Wake & Bow Spray right on the Persian Gulf water behind our vessel!
+                // 6. Physically Distinct Aft Stern Wakes:
+                //    - Speedboat (vesselType=0): Wide planing Kelvin V-wake + twin-outboard churn + turning drift curve + side chine spray
+                //    - USV (vesselType=1): Razor-narrow stealth waterjet roostertail + tight low-profile V-ripples
+                //    Starts cleanly BEHIND the transom/engines (never an opaque white carpet under the hull!).
                 float wakeFoam = 0.0;
-                float wakeSpeed = _VesselWakeData.z;
+                float wakeTurquoise = 0.0;
+                float wakeSpeed = _VesselWakeData.z * _WakeEnabled;
                 if (wakeSpeed > 0.05)
                 {
-                    float relX = abs(IN.seaData.x - _VesselWakeData.x);
-                    float backDist = _VesselWakeData.y - IN.seaData.z; // positive behind boat
+                    float isUsv = _VesselWakeStyle.x;
+                    float steerDrift = _VesselWakeStyle.y;
+                    float sternOffset = max(1.6, _VesselWakeStyle.z);
+                    float slamBoost = _VesselWakeStyle.w;
                     float halfBeam = max(0.65, _VesselWakeData.w);
 
-                    // Bow-cut splash collar right around hull waterline
-                    float hullZ = abs(IN.seaData.z - _VesselWakeData.y);
-                    float bowCollar = saturate(1.0 - abs(relX - halfBeam * 1.05) / 0.85) * saturate(1.0 - hullZ / 2.2) * 0.72;
+                    // Positive strictly BEHIND the vessel transom/engines!
+                    float aftDist = (_VesselWakeData.y - sternOffset) - IN.seaData.z;
 
-                    // Twin Kelvin V-wake arms + frothy turbulent stern prop-wash extending 26m aft
-                    if (backDist > -1.2 && backDist < 28.0)
+                    // Subtle side chine spray beside aft hull (stronger on planing Speedboat, minimal on wave-piercing USV)
+                    float hullRelX = abs(IN.seaData.x - _VesselWakeData.x);
+                    float hullMidZ = IN.seaData.z - (_VesselWakeData.y - 0.65);
+                    float chineMask = saturate(1.0 - abs(hullRelX - (halfBeam * 1.15 + 0.18)) / 0.52)
+                                    * saturate(1.0 - abs(hullMidZ) / 1.55);
+                    float chineStrength = lerp(0.58 + abs(steerDrift) * 0.42 + slamBoost * 0.45, 0.22 + slamBoost * 0.20, isUsv);
+                    float chineFoam = chineMask * chineStrength * saturate(wakeSpeed) * (0.35 + 0.65 * foamLace);
+
+                    if (aftDist > -0.35 && aftDist < 34.0)
                     {
-                        float dNorm = saturate((backDist + 1.2) / 29.2);
-                        float fadeBack = pow(1.0 - dNorm, 1.45);
-                        float armCenter = halfBeam * 0.78 + max(0.0, backDist) * 0.27;
-                        float armWidth = 0.62 + max(0.0, backDist) * 0.10;
-                        float vArm = exp(-pow((relX - armCenter) / armWidth, 2.0));
+                        float dPos = max(0.0, aftDist);
+                        // Smooth onset right at the propellers/waterjet nozzle (eliminates sharp cutoff!)
+                        float sternOnset = smoothstep(-0.35, 0.85, aftDist);
+                        // Wake tail bends organically opposite to turning drift
+                        float driftCurve = steerDrift * pow(saturate(dPos / 18.0), 1.30) * lerp(2.55, 1.35, isUsv);
+                        float relX = abs(IN.seaData.x - (_VesselWakeData.x - driftCurve));
 
-                        // Churning center jet/propeller wash
-                        float propWash = exp(-pow(relX / (halfBeam * 0.85 + max(0.0, backDist) * 0.09), 2.0)) * 0.78;
+                        // Racing cellular froth texture astern (two scales for organic bubbly lace)
+                        float2 wakeUV = float2((IN.seaData.x - _VesselWakeData.x) * 0.34, IN.seaData.y * 0.28 - t * 0.85);
+                        float lace1 = SAMPLE_TEXTURE2D(_WaveFoamTex, sampler_WaveFoamTex, wakeUV).g;
+                        float lace2 = SAMPLE_TEXTURE2D(_WaveFoamTex, sampler_WaveFoamTex, wakeUV * 2.35 + float2(0.41, -t * 0.55)).g;
+                        float organicFroth = saturate(lace1 * 0.68 + lace2 * 0.62);
 
-                        // Animate wake foam racing rapidly astern with cellular foam lace texture
-                        float2 wakeUV = float2(IN.seaData.x * 0.24, (IN.seaData.y) * 0.24);
-                        float wakeLace = SAMPLE_TEXTURE2D(_WaveFoamTex, sampler_WaveFoamTex, wakeUV).g;
-                        float wakeLace2 = SAMPLE_TEXTURE2D(_WaveFoamTex, sampler_WaveFoamTex, wakeUV * 2.1 + float2(0.3, -t * 0.4)).g;
-                        float froth = saturate(wakeLace * 0.75 + wakeLace2 * 0.65);
+                        // --- Speedboat (Planing Twin-Outboard V-Hull) ---
+                        float sbFade = pow(saturate(1.0 - dPos / 30.0), 1.55);
+                        float sbArmCenter = halfBeam * 0.68 + dPos * 0.245;
+                        float sbArmWidth = 0.36 + dPos * 0.088;
+                        float sbVArm = exp(-pow((relX - sbArmCenter) / sbArmWidth, 2.0));
+                        // Twin turbulent outboard jets right behind transom (0..9m aft), dissolving into hollow V!
+                        float sbTwinJet = (exp(-pow((relX - 0.36) / (0.28 + dPos * 0.045), 2.0))
+                                         + exp(-pow((relX + 0.36) / (0.28 + dPos * 0.045), 2.0)))
+                                        * exp(-dPos * 0.14);
+                        // Translucent aerated turquoise wash inside the V-wake
+                        float sbInterior = smoothstep(sbArmCenter + 0.3, sbArmCenter * 0.35, relX) * exp(-dPos * 0.065);
+                        float sbFoam = (sbVArm * (0.48 + 0.62 * organicFroth) + sbTwinJet * (0.42 + 0.55 * organicFroth)
+                                     + sbInterior * organicFroth * 0.22) * sbFade * (0.85 + slamBoost * 0.28);
 
-                        float rawWake = saturate(vArm * 1.15 + propWash) * fadeBack * saturate(wakeSpeed);
-                        wakeFoam = saturate(smoothstep(0.18, 0.72, rawWake * (0.52 + 0.85 * froth)));
+                        // --- USV (Wave-Piercing Stealth Waterjet) ---
+                        float usvFade = pow(saturate(1.0 - dPos / 26.0), 1.35);
+                        // High-pressure razor-narrow central waterjet roostertail stream
+                        float usvJetWidth = 0.28 + dPos * 0.048;
+                        float usvJet = exp(-pow(relX / usvJetWidth, 2.0)) * (0.62 + 0.52 * organicFroth) * exp(-dPos * 0.055);
+                        // Tight, low-signature stealth V-ripples (~11 deg)
+                        float usvArmCenter = halfBeam * 0.50 + dPos * 0.125;
+                        float usvArmWidth = 0.24 + dPos * 0.045;
+                        float usvVArm = exp(-pow((relX - usvArmCenter) / usvArmWidth, 2.0)) * (0.34 + 0.42 * organicFroth);
+                        float usvInterior = smoothstep(usvArmCenter + 0.2, 0.0, relX) * exp(-dPos * 0.085) * 0.65;
+                        float usvFoam = (usvJet + usvVArm) * usvFade;
+
+                        float rawFoam = lerp(sbFoam, usvFoam, isUsv) * sternOnset * saturate(wakeSpeed);
+                        wakeTurquoise = lerp(sbInterior, usvInterior, isUsv) * sternOnset * saturate(wakeSpeed) * 0.48;
+                        // Keep foam airy and translucent (never a solid flat white snow triangle!)
+                        wakeFoam = saturate(rawFoam * 0.78);
                     }
 
-                    wakeFoam = saturate(max(wakeFoam, bowCollar * saturate(wakeSpeed) * (0.45 + 0.75 * foamLace)));
+                    wakeFoam = saturate(max(wakeFoam, chineFoam * 0.55));
                 }
 
-                float totalFoam = saturate(whitecap + wakeFoam * 0.92);
+                // Aerated turquoise under-glow inside the wake before crisp white foam lace
+                surfaceColor = lerp(surfaceColor, _SSSColor.rgb * (mainLight.color * 0.85h + 0.25h), (half)wakeTurquoise);
+
+                float totalFoam = saturate(whitecap + wakeFoam * 0.84);
                 half3 foamLit = _FoamColor.rgb * (SampleSH(half3(0, 1, 0)) * 0.55h + mainLight.color * 0.65h);
                 surfaceColor = lerp(surfaceColor, foamLit, (half)totalFoam);
 
@@ -317,6 +365,8 @@ Shader "EndlessInSea/URP Curved Persian Gulf Water"
                 float _FoamCrestThreshold;
                 float _FoamIntensity;
                 half _CurvatureScale;
+                half _WaveSwellScale;
+                half _WakeEnabled;
             CBUFFER_END
 
             struct Attributes
@@ -336,8 +386,8 @@ Shader "EndlessInSea/URP Curved Persian Gulf Water"
                 if (u <= 0.0 || u >= 1.0)
                     return 0.0;
 
-                float env = sin(3.14159265 * u);
-                return _WorldCurveShape.x * (env * env) * sin(_WorldCurveShape.w * 3.14159265 * u);
+                float env = smoothstep(0.0, 0.10, u) * (1.0 - smoothstep(0.86, 1.0, u));
+                return _WorldCurveShape.x * env * sin(_WorldCurveShape.w * 3.14159265 * u);
             }
 
             Varyings DepthVert(Attributes IN)

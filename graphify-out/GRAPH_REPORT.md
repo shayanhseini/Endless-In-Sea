@@ -1,78 +1,72 @@
 # Graph Report - Scripts  (2026-12-19)
 
 ## Corpus Check
-- 67 files · ~32,232 words
+- 68 files · ~33,849 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 87 file(s) not represented in the graph (top: .meta 87)
-- WARNING: 87 of 154 files seen (56%) have no supported extractor and are missing from this graph entirely. It may look complete while representing only part of the codebase.
+- WARNING: 87 of 155 files seen (56%) have no supported extractor and are missing from this graph entirely. It may look complete while representing only part of the codebase.
 
 ## Summary
-- 847 nodes · 1932 edges · 48 communities (21 shown, 27 thin omitted)
-- Extraction: 94% EXTRACTED · 6% INFERRED · 0% AMBIGUOUS · INFERRED: 108 edges (avg confidence: 0.85)
+- 869 nodes · 1989 edges · 46 communities (20 shown, 26 thin omitted)
+- Extraction: 94% EXTRACTED · 6% INFERRED · 0% AMBIGUOUS · INFERRED: 111 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `283fffeb`
+- Built from commit: `92cb837d`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
 - SeaUIController
-- SeaWebcamWheelTracker
-- unityengine
+- Transform
+- PlaneController
+- WorldChunk
 - CameraTransitionController
-- GameAudioController
 - Missile
 - UIManager
-- DifficultyManager
+- SeaWebcamWheelTracker
+- PooledObject
+- VesselType
+- GameDurationProgress
 - GameManager
-- MonoBehaviour
-- ChunkManager
+- WebGLAdaptiveQuality
+- CameraWaterSplashController
 - WorldMovementManager
-- Collider
-- PlaneController
+- DifficultyManager
+- SeaLeaderboardManager
+- MonoBehaviour
 - SeaWorldCurvatureController
 - ShieldController
-- WorldChunk
 - SpeedPowerUpController
-- SeaSteerButton
-- WebGLAdaptiveQuality
-- GameObject
-- SeaWaveField
-- Transform
-- ChunkContent
-- GameEvents
 - PlaneInteraction
+- Collider
+- GameMusicController
+- Vector2
 - CinematicProgressSceneBuilder
-- GameManager.GameOver
-- FinalSequenceController
 - SeaSurfaceScroller
-- ContentGenerator
-- FinalSequenceMissile
-- PlaneController.ApplyVessel
-- SeaFloatingItem
+- GameEvents
+- DroneLightFader
+- SpeedPowerUpPickup
 - FadeController
-- CinematicCameraFollow
+- SpeedLineController
+- GameOverController
+- PlaneDeathController
+- Coin
 - FloatingObject
 - GameDifficulty
 - GameState
-- SeaIslandDeflector.OnTriggerStay
-- PersianGulfHorizonManager
-- StartChunkEnvironment
 - DroneEngine
-- PropellerController
-- SelfRotate
 - WorldMovingEffect
 
 ## God Nodes (most connected - your core abstractions)
-1. `SeaUIController` - 83 edges
+1. `SeaUIController` - 81 edges
 2. `GameManager` - 64 edges
-3. `SeaWebcamWheelTracker` - 52 edges
+3. `SeaWebcamWheelTracker` - 51 edges
 4. `PlaneController` - 44 edges
 5. `UIManager` - 42 edges
 6. `DifficultyManager` - 42 edges
 7. `CameraTransitionController` - 41 edges
-8. `WorldMovementManager` - 39 edges
+8. `WorldMovementManager` - 36 edges
 9. `GameAudioController` - 32 edges
 10. `WorldChunk` - 31 edges
 
@@ -85,117 +79,113 @@
   Assets/Scripts/UI/UIManager.cs → Assets/Scripts/Camera/CameraTransitionController.cs
 - `PlaneCameraController` --references--> `PlaneController`  [EXTRACTED]
   Assets/Scripts/Camera/PlaneCameraController.cs → Assets/Scripts/Plane/Control/PlaneController.cs
-- `SpeedPowerUpController` --references--> `PlaneCameraController`  [EXTRACTED]
-  Assets/Scripts/Powers/SpeedUp/SpeedPowerUpController.cs → Assets/Scripts/Camera/PlaneCameraController.cs
+- `PlaneInteraction` --references--> `PlaneCameraController`  [EXTRACTED]
+  Assets/Scripts/Plane/PlaneInteraction.cs → Assets/Scripts/Camera/PlaneCameraController.cs
 
 ## Import Cycles
 - None detected.
 
-## Communities (48 total, 27 thin omitted)
+## Communities (46 total, 26 thin omitted)
 
-### Community 0 - "SeaUIController"
+### Community 1 - "Transform"
 Cohesion: 0.06
-Nodes (4): SeaLeaderboardManager, RecordWrapper, TimeRecordEntry, SeaUIController
+Nodes (6): CinematicCameraFollow, DifficultyUIController, FinalGroundTrigger, FinalSequenceMissile, FinalSequenceController, GameAudioController
 
-### Community 1 - "SeaWebcamWheelTracker"
-Cohesion: 0.06
-Nodes (5): GameDurationProgress, SeaWebcamWheelTracker, HasWebcamHardware, IsCameraRunning, TrackingEnabled
+### Community 2 - "PlaneController"
+Cohesion: 0.05
+Nodes (13): PlaneController, ActiveProfile, ActiveVesselType, CurrentLateralNormalized, CurrentRollDeg, Input, SeaFloatingItem, SeaSteerButton (+5 more)
 
-### Community 2 - "unityengine"
-Cohesion: 0.06
-Nodes (3): DroneLightFader, PauseController, PlaneDeathController
+### Community 3 - "WorldChunk"
+Cohesion: 0.07
+Nodes (11): ChunkContent, ChunkManager, InitialChunkCount, Instance, WorldChunk, FinalTarget, Length, GroundType (+3 more)
 
-### Community 3 - "CameraTransitionController"
+### Community 4 - "CameraTransitionController"
 Cohesion: 0.09
 Nodes (8): CameraTransitionController, IsTransitioning, PendingTopVisionArrival, PendingTopVisionRestartArrival, PlaneCameraController, DroneHover, DroneTargetMover, BasePosition
 
-### Community 4 - "GameAudioController"
-Cohesion: 0.07
-Nodes (11): VesselType, Speedboat, USV, VesselSelectionManager, CurrentVessel, HasLoadedSelection, Instance, SelectedVessel (+3 more)
-
 ### Community 5 - "Missile"
-Cohesion: 0.08
-Nodes (5): AirDefenseController, GroundDefenceHolder, Missile, Radar, GameMusicController
+Cohesion: 0.09
+Nodes (4): AirDefenseController, GroundDefenceHolder, Missile, Radar
 
-### Community 7 - "DifficultyManager"
-Cohesion: 0.10
-Nodes (17): DifficultyManager, CoinCount, CurrentDifficulty, CurrentProgress, EasyBaseSpeed, EasyMaxSpeed, HardBaseSpeed, HardMaxSpeed (+9 more)
+### Community 7 - "SeaWebcamWheelTracker"
+Cohesion: 0.11
+Nodes (4): SeaWebcamWheelTracker, HasWebcamHardware, IsCameraRunning, TrackingEnabled
 
-### Community 8 - "GameManager"
+### Community 8 - "PooledObject"
+Cohesion: 0.12
+Nodes (10): ContentGenerator, ObjectPool, PooledObject, PoolType, PoolManager, InitialChunkCount, PoolConfig, PoolType (+2 more)
+
+### Community 9 - "VesselType"
+Cohesion: 0.12
+Nodes (10): SeaVesselProfile, VesselType, Speedboat, USV, VesselSelectionManager, CurrentVessel, HasLoadedSelection, Instance (+2 more)
+
+### Community 11 - "GameManager"
 Cohesion: 0.09
 Nodes (15): GameManager, AutoRestartNextRound, CourseProgress, CurrentGroundType, Distance, ElapsedTime, GameDuration, Instance (+7 more)
 
-### Community 9 - "MonoBehaviour"
-Cohesion: 0.15
-Nodes (9): ObjectPool, PooledObject, PoolType, PoolManager, InitialChunkCount, PoolConfig, PoolType, Coin (+1 more)
+### Community 12 - "WebGLAdaptiveQuality"
+Cohesion: 0.12
+Nodes (3): WebGLAdaptiveQuality, Level, PersianGulfHorizonManager
 
-### Community 10 - "ChunkManager"
-Cohesion: 0.14
-Nodes (3): ChunkManager, InitialChunkCount, Instance
-
-### Community 11 - "WorldMovementManager"
+### Community 15 - "WorldMovementManager"
 Cohesion: 0.13
-Nodes (9): WorldMovementManager, BaseWorldSpeed, IsMovementEnabled, PlayerThrottleMultiplier, PlayerThrottleNormalized, RealSpeed, SpeedMultiplier, VesselSpeedMultiplier (+1 more)
+Nodes (7): WorldMovementManager, BaseWorldSpeed, IsMovementEnabled, RealSpeed, SpeedMultiplier, VesselSpeedMultiplier, WorldSpeed
 
-### Community 12 - "Collider"
-Cohesion: 0.15
-Nodes (3): ShieldPickup, SpeedPowerUpPickup, FinallTarget
+### Community 16 - "DifficultyManager"
+Cohesion: 0.10
+Nodes (17): DifficultyManager, CoinCount, CurrentDifficulty, CurrentProgress, EasyBaseSpeed, EasyMaxSpeed, HardBaseSpeed, HardMaxSpeed (+9 more)
 
-### Community 13 - "PlaneController"
-Cohesion: 0.15
-Nodes (7): PlaneController, ActiveProfile, ActiveVesselType, CurrentLateralNormalized, CurrentRollDeg, CurrentThrottle, Input
+### Community 17 - "SeaLeaderboardManager"
+Cohesion: 0.21
+Nodes (3): SeaLeaderboardManager, RecordWrapper, TimeRecordEntry
 
-### Community 14 - "SeaWorldCurvatureController"
+### Community 18 - "MonoBehaviour"
+Cohesion: 0.11
+Nodes (6): PauseController, PropellerController, SeaIslandDeflector, StartChunkEnvironment, SelfRotate, FinalTargetMissedTrigger
+
+### Community 19 - "SeaWorldCurvatureController"
 Cohesion: 0.17
 Nodes (6): SeaWorldCurvatureController, CurrentCurvature, CurrentHeadingDeg, Instance, NormalizedCurve, TravelDistance
 
-### Community 15 - "ShieldController"
-Cohesion: 0.19
+### Community 20 - "ShieldController"
+Cohesion: 0.18
 Nodes (3): ShieldController, IsActive, RemainingTime
 
-### Community 16 - "WorldChunk"
-Cohesion: 0.18
-Nodes (7): WorldChunk, FinalTarget, Length, GroundType, Desert, Dirt, Sea
-
-### Community 17 - "SpeedPowerUpController"
-Cohesion: 0.21
+### Community 22 - "SpeedPowerUpController"
+Cohesion: 0.23
 Nodes (4): SpeedPowerUpController, Duration, IsActive, RemainingTime
 
-### Community 21 - "SeaWaveField"
-Cohesion: 0.21
-Nodes (4): SeaWaveField, Instance, ScrolledDistance, SeaLevel
-
-### Community 25 - "PlaneInteraction"
-Cohesion: 0.25
+### Community 23 - "PlaneInteraction"
+Cohesion: 0.19
 Nodes (3): PlaneInteraction, IsInvulnerable, Obstacle
 
-### Community 39 - "GameDifficulty"
+### Community 42 - "GameDifficulty"
 Cohesion: 0.40
 Nodes (4): GameDifficulty, Easy, Hard, Normal
 
-### Community 40 - "GameState"
+### Community 43 - "GameState"
 Cohesion: 0.40
 Nodes (5): GameState, GameOver, Playing, Victory, Waiting
 
 ## Knowledge Gaps
-- **91 isolated node(s):** `PendingTopVisionArrival`, `PendingTopVisionRestartArrival`, `IsTransitioning`, `BasePosition`, `Level` (+86 more)
-  These have ≤1 connection - possible missing edges. (Counts symbols only; 210 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **27 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **89 isolated node(s):** `PendingTopVisionArrival`, `PendingTopVisionRestartArrival`, `IsTransitioning`, `BasePosition`, `Level` (+84 more)
+  These have ≤1 connection - possible missing edges. (Counts symbols only; 215 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **26 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `SeaUIController` connect `SeaUIController` to `SeaWebcamWheelTracker`, `unityengine`, `CameraTransitionController`, `GameAudioController`, `UIManager`, `DifficultyManager`, `GameManager`, `MonoBehaviour`, `WorldMovementManager`, `PlaneController`, `ShieldController`, `SpeedPowerUpController`, `GameObject`?**
-  _High betweenness centrality (0.176) - this node is a cross-community bridge._
+- **Why does `SeaUIController` connect `SeaUIController` to `Transform`, `PlaneController`, `CameraTransitionController`, `UIManager`, `SeaWebcamWheelTracker`, `GameDurationProgress`, `GameManager`, `SeaWebcamWheelTracker.cs`, `WorldMovementManager`, `DifficultyManager`, `MonoBehaviour`, `ShieldController`, `SpeedPowerUpController`, `GameMusicController`, `Vector2`?**
+  _High betweenness centrality (0.167) - this node is a cross-community bridge._
 - **What connects `PendingTopVisionArrival`, `PendingTopVisionRestartArrival`, `IsTransitioning` to the rest of the system?**
-  _91 weakly-connected nodes found - possible missing edges._
+  _89 weakly-connected nodes found - possible missing edges._
 - **Should `SeaUIController` be split into smaller, more focused modules?**
-  _Cohesion score 0.06233062330623306 - nodes in this community are weakly interconnected._
-- **Why does `GameManager` connect `GameManager` to `SeaUIController`, `SeaWebcamWheelTracker`, `unityengine`, `CameraTransitionController`, `GameAudioController`, `UIManager`, `MonoBehaviour`, `ChunkManager`, `WorldMovementManager`, `SeaWorldCurvatureController`, `WorldChunk`, `SpeedPowerUpController`, `GameEvents`, `PlaneInteraction`, `GameManager.GameOver`, `GameManager.RestartGame`, `FadeController`, `GameState`, `StartChunkEnvironment`?**
-  _High betweenness centrality (0.135) - this node is a cross-community bridge._
-- **Should `SeaWebcamWheelTracker` be split into smaller, more focused modules?**
-  _Cohesion score 0.06044303797468355 - nodes in this community are weakly interconnected._
-- **Why does `SeaWebcamWheelTracker` connect `SeaWebcamWheelTracker` to `SeaUIController`, `MonoBehaviour`, `unityengine`, `GameObject`?**
-  _High betweenness centrality (0.091) - this node is a cross-community bridge._
-- **Should `unityengine` be split into smaller, more focused modules?**
-  _Cohesion score 0.06453634085213032 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.08028846153846154 - nodes in this community are weakly interconnected._
+- **Why does `GameManager` connect `GameManager` to `SeaUIController`, `Transform`, `WorldChunk`, `CameraTransitionController`, `UIManager`, `VesselType`, `GameDurationProgress`, `WorldMovementManager`, `MonoBehaviour`, `SeaWorldCurvatureController`, `unityengine`, `SpeedPowerUpController`, `PlaneInteraction`, `GameMusicController`, `GameManager.GameOver`, `GameEvents`, `GameManager.RestartGame`, `FadeController`, `Coin`, `GameState`?**
+  _High betweenness centrality (0.130) - this node is a cross-community bridge._
+- **Should `Transform` be split into smaller, more focused modules?**
+  _Cohesion score 0.06078316773816481 - nodes in this community are weakly interconnected._
+- **Why does `SeaWebcamWheelTracker` connect `SeaWebcamWheelTracker` to `SeaUIController`, `Transform`, `GameDurationProgress`, `SeaWebcamWheelTracker.cs`, `MonoBehaviour`, `Vector2`, `SeaWebcamWheelTracker.BuildOverlayUI`?**
+  _High betweenness centrality (0.088) - this node is a cross-community bridge._
+- **Should `PlaneController` be split into smaller, more focused modules?**
+  _Cohesion score 0.05075187969924812 - nodes in this community are weakly interconnected._

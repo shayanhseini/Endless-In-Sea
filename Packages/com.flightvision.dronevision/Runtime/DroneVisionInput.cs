@@ -91,12 +91,6 @@ namespace DroneVision
         [Range(5f, 30f)] public float wheelEnterDeg = 12f;
         [Tooltip("Wheel rotation angle in degrees that reaches full 100% steering")]
         [Range(20f, 65f)] public float wheelFullDeg = 35f;
-        [Tooltip("Wheel elevation deadzone (shoulder widths around neutral grip) for normal cruise speed")]
-        [Range(0.05f, 0.30f)] public float wheelThrottleDeadzone = 0.14f;
-        [Tooltip("Wheel elevation delta (shoulder widths) to activate discrete Gas / Brake zone")]
-        [Range(0.10f, 0.45f)] public float wheelThrottleEnter = 0.22f;
-        [Tooltip("Wheel elevation delta (shoulder widths) that reaches full 100% Gas / Brake")]
-        [Range(0.30f, 0.90f)] public float wheelThrottleFull = 0.55f;
 
         [Header("Gesture tuning (shoulder widths of the player: same near or far)")]
         [Tooltip("Left / right: wrist height difference. Higher = fewer accidental turns")]
@@ -148,10 +142,8 @@ namespace DroneVision
         public float Roll { get; private set; }
         /// <summary>Smoothed steering wheel rotation angle in degrees (+ = right/clockwise).</summary>
         public float WheelAngleDeg { get; private set; }
-        /// <summary>Analog climb -1..1 (+ = up), or Throttle (-1 Brake .. +1 Gas) in steering-wheel mode.</summary>
+        /// <summary>Analog climb -1..1 (+ = up). 0 in steering-wheel mode.</summary>
         public float Pitch { get; private set; }
-        /// <summary>Analog throttle -1..1 in steering-wheel mode (+1 = Gas / hands raised, 0 = Cruise, -1 = Brake / hands lowered).</summary>
-        public float Throttle { get { return steeringWheelMode ? Pitch : 0f; } }
         /// <summary>-1 left / 0 / +1 right — the A / D key, only while locked and wings up.</summary>
         public int Horizontal { get; private set; }
         /// <summary>-1 down / 0 / +1 up — the S / W key, only while locked and wings up.</summary>
@@ -707,9 +699,6 @@ namespace DroneVision
             c.wheelDeadzoneDeg = wheelDeadzoneDeg;
             c.wheelEnterDeg = wheelEnterDeg;
             c.wheelFullDeg = wheelFullDeg;
-            c.wheelThrottleDeadzone = wheelThrottleDeadzone;
-            c.wheelThrottleEnter = wheelThrottleEnter;
-            c.wheelThrottleFull = wheelThrottleFull;
             c.rollEnter = rollEnter; c.upMargin = upMargin; c.downMargin = downMargin;
             c.lockMs = lockMs; c.lockGraceMs = lockGraceMs; c.holdLine = holdLine; c.invert = invert;
             c.stageZone = stageZone; c.minOperatorScale = minPlayerSize;

@@ -28,8 +28,8 @@ public class DifficultyManager : MonoBehaviour
     [SerializeField] private int speedPowerUpEnableScore = 0;
 
     [Header("Easy Settings")]
-    [SerializeField] private int easyStartObstacles = 1;
-    [SerializeField] private int easyMaxObstacles = 2;
+    [SerializeField] private int easyStartObstacles = 5;
+    [SerializeField] private int easyMaxObstacles = 8;
     [SerializeField] private float easyBaseSpeed = 9.0f;
     [SerializeField] private float easyMaxSpeed = 10.5f;
     [SerializeField, Range(0f, 1f)] private float easyDefenseChance = 0.60f;
@@ -38,8 +38,8 @@ public class DifficultyManager : MonoBehaviour
     [SerializeField] private int easyShieldBonusScore = 150;
 
     [Header("Normal Settings")]
-    [SerializeField] private int normalStartObstacles = 6;
-    [SerializeField] private int normalMaxObstacles = 11;
+    [SerializeField] private int normalStartObstacles = 8;
+    [SerializeField] private int normalMaxObstacles = 12;
     [SerializeField] private float normalBaseSpeed = 10.0f;
     [SerializeField] private float normalMaxSpeed = 12.0f;
     [SerializeField, Range(0f, 1f)] private float normalDefenseChance = 0.90f;
@@ -49,7 +49,7 @@ public class DifficultyManager : MonoBehaviour
 
     [Header("Hard Settings")]
     [SerializeField] private int hardStartObstacles = 12;
-    [SerializeField] private int hardMaxObstacles = 18;
+    [SerializeField] private int hardMaxObstacles = 16;
     [SerializeField] private float hardBaseSpeed = 11.5f;
     [SerializeField] private float hardMaxSpeed = 13.5f;
     [SerializeField, Range(0f, 1f)] private float hardDefenseChance = 0.90f;
@@ -189,38 +189,12 @@ public class DifficultyManager : MonoBehaviour
 
     public int GetSpeedPowerUpCountForChunk()
     {
-        if (!HasSpeedPowerUp)
-            return 0;
-
-        switch (currentDifficulty)
-        {
-            case GameDifficulty.Easy:
-                return 2;
-            case GameDifficulty.Hard:
-                return 1;
-            case GameDifficulty.Normal:
-            default:
-                return 2;
-        }
+        return HasSpeedPowerUp ? 1 : 0;
     }
 
     public int GetShieldCountForChunk()
     {
-        if (!startWithShield)
-            return 0;
-
-        switch (currentDifficulty)
-        {
-            case GameDifficulty.Easy:
-                return 3;
-
-            case GameDifficulty.Hard:
-                return 1;
-
-            case GameDifficulty.Normal:
-            default:
-                return 2;
-        }
+        return startWithShield ? 1 : 0;
     }
 
     public float GetCurrentTargetBaseSpeed()

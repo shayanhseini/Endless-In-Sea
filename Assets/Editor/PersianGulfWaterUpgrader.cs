@@ -218,6 +218,8 @@ public static class PersianGulfWaterUpgrader
         mat.SetFloat("_FoamCrestThreshold", 0.74f);
         mat.SetFloat("_FoamIntensity", 0.55f);
         mat.SetFloat("_CurvatureScale", 1.0f);
+        mat.SetFloat("_WaveSwellScale", 1.0f);
+        mat.SetFloat("_WakeEnabled", 1.0f);
 
         EditorUtility.SetDirty(mat);
     }

@@ -16,6 +16,8 @@ public class ShieldController : MonoBehaviour
     private float remainingTime;
     private Coroutine scaleCoroutine;
     private bool visualDeactivated;
+    private Material shieldMatInstance;
+    private Color shieldBaseColor = new Color(0.18f, 0.85f, 1.0f, 0.17f);
 
     public bool IsActive => remainingTime > 0f;
     public float RemainingTime => Mathf.Max(0f, remainingTime);
@@ -25,8 +27,29 @@ public class ShieldController : MonoBehaviour
         if (shieldVisual == null)
             return;
 
+        Renderer r = shieldVisual.GetComponentInChildren<Renderer>(true);
+        if (r != null)
+        {
+            shieldMatInstance = r.material;
+            if (shieldMatInstance.HasProperty("_BaseColor"))
+                shieldMatInstance.SetColor("_BaseColor", shieldBaseColor);
+            if (shieldMatInstance.HasProperty("_Color"))
+                shieldMatInstance.SetColor("_Color", shieldBaseColor);
+            if (shieldMatInstance.HasProperty("_EmissionColor"))
+            {
+                shieldMatInstance.EnableKeyword("_EMISSION");
+                shieldMatInstance.SetColor("_EmissionColor", new Color(0.08f, 0.55f, 0.72f, 1f));
+            }
+        }
+
         shieldVisual.SetActive(true);
         shieldVisual.transform.localScale = Vector3.zero;
+    }
+
+    private void OnDestroy()
+    {
+        if (shieldMatInstance != null)
+            Destroy(shieldMatInstance);
     }
 
     private void OnEnable()
@@ -47,6 +70,19 @@ public class ShieldController : MonoBehaviour
             return;
 
         remainingTime -= Time.deltaTime;
+
+        // Subtle warning pulse during the final 2.0 seconds so the player senses the shield expiring
+        if (shieldMatInstance != null && !visualDeactivated)
+        {
+            float pulse = remainingTime <= 2.0f
+                ? (0.10f + 0.14f * Mathf.Abs(Mathf.Sin(Time.time * 10f)))
+                : (0.15f + 0.03f * Mathf.Sin(Time.time * 3.2f));
+            Color c = new Color(shieldBaseColor.r, shieldBaseColor.g, shieldBaseColor.b, pulse);
+            if (shieldMatInstance.HasProperty("_BaseColor"))
+                shieldMatInstance.SetColor("_BaseColor", c);
+            else if (shieldMatInstance.HasProperty("_Color"))
+                shieldMatInstance.SetColor("_Color", c);
+        }
 
         if (!visualDeactivated && remainingTime <= visualLeadTime)
         {

@@ -77,8 +77,8 @@ Shader "EndlessInSea/URP Curved Sea Lit"
                 if (u <= 0.0 || u >= 1.0)
                     return 0.0;
 
-                float env = sin(3.14159265 * u);
-                return _WorldCurveShape.x * (env * env) * sin(_WorldCurveShape.w * 3.14159265 * u);
+                float env = smoothstep(0.0, 0.10, u) * (1.0 - smoothstep(0.86, 1.0, u));
+                return _WorldCurveShape.x * env * sin(_WorldCurveShape.w * 3.14159265 * u);
             }
 
             float3 ApplyWorldCurve(float3 posWS)
@@ -187,8 +187,8 @@ Shader "EndlessInSea/URP Curved Sea Lit"
                 if (u <= 0.0 || u >= 1.0)
                     return 0.0;
 
-                float env = sin(3.14159265 * u);
-                return _WorldCurveShape.x * (env * env) * sin(_WorldCurveShape.w * 3.14159265 * u);
+                float env = smoothstep(0.0, 0.10, u) * (1.0 - smoothstep(0.86, 1.0, u));
+                return _WorldCurveShape.x * env * sin(_WorldCurveShape.w * 3.14159265 * u);
             }
 
             Varyings ShadowVert(Attributes IN)
@@ -259,8 +259,8 @@ Shader "EndlessInSea/URP Curved Sea Lit"
                 if (u <= 0.0 || u >= 1.0)
                     return 0.0;
 
-                float env = sin(3.14159265 * u);
-                return _WorldCurveShape.x * (env * env) * sin(_WorldCurveShape.w * 3.14159265 * u);
+                float env = smoothstep(0.0, 0.10, u) * (1.0 - smoothstep(0.86, 1.0, u));
+                return _WorldCurveShape.x * env * sin(_WorldCurveShape.w * 3.14159265 * u);
             }
 
             Varyings DepthVert(Attributes IN)

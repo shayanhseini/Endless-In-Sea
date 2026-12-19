@@ -28,10 +28,6 @@ public class WorldMovementManager : MonoBehaviour
 
     public float VesselSpeedMultiplier { get; private set; } = 1f;
 
-    public float PlayerThrottleMultiplier { get; private set; } = 1f;
-
-    public float PlayerThrottleNormalized { get; private set; } = 0f;
-
     public bool IsMovementEnabled { get; private set; }
 
 
@@ -100,8 +96,6 @@ public class WorldMovementManager : MonoBehaviour
 
     private void StartMovement()
     {
-        PlayerThrottleMultiplier = 1f;
-        PlayerThrottleNormalized = 0f;
         IsMovementEnabled = true;
         UpdateWorldSpeed();
     }
@@ -110,9 +104,6 @@ public class WorldMovementManager : MonoBehaviour
     private void StopMovement()
     {
         IsMovementEnabled = false;
-        PlayerThrottleMultiplier = 1f;
-        PlayerThrottleNormalized = 0f;
-        UpdateWorldSpeed();
     }
 
 
@@ -187,27 +178,11 @@ public class WorldMovementManager : MonoBehaviour
     }
 
 
-    /// <summary>
-    /// Sets continuous player throttle (-1 = Brake, 0 = Cruise, +1 = Gas) from CV steering-wheel elevation or W/S keys.
-    /// </summary>
-    public void SetPlayerThrottle(float normalizedThrottle, float minMult = 0.58f, float maxMult = 1.38f)
-    {
-        PlayerThrottleNormalized = Mathf.Clamp(normalizedThrottle, -1f, 1f);
-        PlayerThrottleMultiplier = PlayerThrottleNormalized >= 0f
-            ? Mathf.Lerp(1f, maxMult, PlayerThrottleNormalized)
-            : Mathf.Lerp(1f, minMult, -PlayerThrottleNormalized);
-
-        UpdateWorldSpeed();
-    }
-
-
     private void UpdateWorldSpeed()
     {
-        // Cap combined Boost + Full Gas so high-speed maneuvers remain thrilling yet controllable
-        float combinedMult = Mathf.Min(SpeedMultiplier * PlayerThrottleMultiplier, 2.25f);
         WorldSpeed =
             BaseWorldSpeed *
-            combinedMult *
+            SpeedMultiplier *
             VesselSpeedMultiplier;
     }
 }
