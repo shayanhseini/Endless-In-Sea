@@ -32,7 +32,7 @@ const DARK_TEXT = 'نور محیط کم است؛ جای روشن‌تری بای
 const PHASE_TEXT = {
   searching: 'روبه‌روی دوربین بایستید',
   detected: 'دست‌ها را مثل گرفتن فرمون نگه دارید…',
-  locked: 'آماده! فرمون را به چپ یا راست بچرخانید',
+  locked: 'آماده! چرخش فرمون: چپ و راست · بالا بردن فرمون: گاز · پایین آوردن: ترمز',
 };
 const ERROR_TEXT = {
   loading: 'در حال آماده‌سازی دوربین…',
@@ -104,9 +104,9 @@ function createView(cfg) {
     toast: root.querySelector('#dv-toast'), toastTimer: 0, wheelMode,
     mode: 'lobby', corner: cfg.previewCorner || 'top-left', labels: cfg.previewLabels !== false,
     showBox: cfg.statusBox !== false, lastText: '', lastBox: '' };
-  // Steering wheel mode shows ONLY Left / Right indicators; wings mode shows all 4
+  // Steering wheel mode shows Left / Brake / Gas / Right (bits 2, 8, 4, 1)
   const keyDefs = wheelMode
-    ? [[2, '←'], [1, '→']]
+    ? [[2, '←'], [8, '▼'], [4, '▲'], [1, '→']]
     : [[2, labels[1]], [8, labels[3]], [4, labels[2]], [1, labels[0]]];
   v.keySpans = keyDefs.map(([bit, text]) => {
     const s = document.createElement('span');
@@ -136,7 +136,11 @@ function paintClasses(v) {
 
 function paintBox(v) {
   const state = ui.phase === 'locked' ? 'on' : ui.phase === 'detected' ? 'wait' : 'off';
-  const text = ui.phase === 'locked' ? (ui.held ? 'فرمون متصل ✓' : 'دست‌ها را مثل فرمون بالا بیاورید')
+  let lockedText = 'فرمون متصل ✓';
+  if (!ui.held) lockedText = 'دست‌ها را مثل فرمون بالا بیاورید';
+  else if (ui.vert > 0) lockedText = 'فرمون: گاز ▲';
+  else if (ui.vert < 0) lockedText = 'فرمون: ترمز ▼';
+  const text = ui.phase === 'locked' ? lockedText
     : ui.phase === 'detected' ? (ui.held ? 'در حال قفل روی فرمون…' : 'دست‌ها را مثل فرمون بالا بیاورید')
     : (ERROR_TEXT[feed && feed.status] ? 'دوربین قطع' : 'روبه‌روی دوربین بایستید');
   const key = state + text + ui.keys;

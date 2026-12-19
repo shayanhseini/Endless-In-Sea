@@ -40355,12 +40355,15 @@ MonoBehaviour:
   wheelDeadzoneDeg: 8
   wheelEnterDeg: 12
   wheelFullDeg: 35
+  wheelThrottleDeadzone: 0.14
+  wheelThrottleEnter: 0.22
+  wheelThrottleFull: 0.55
   rollEnter: 0.5
   upMargin: 0.25
   downMargin: 0.3
   lockMs: 350
   lockGraceMs: 1200
-  holdLine: 0.98
+  holdLine: 1.04
   invert: 0
   stageZone: 0.8
   minPlayerSize: 0.04
@@ -51688,6 +51691,10 @@ MonoBehaviour:
   worldMovement: {fileID: 6057223808009353434}
   speedPowerUp: {fileID: 9071348200630908509}
   planeCameraController: {fileID: 4034465171513220723}
+  minThrottleSpeedMultiplier: 0.58
+  maxThrottleSpeedMultiplier: 1.38
+  throttleAccelSmooth: 5.5
+  throttleBrakeSmooth: 7.5
   autoPilotSpeed: 20
   autoPilotRotationSpeed: 4
 --- !u!4 &3024761868953412208
@@ -51832,6 +51839,8 @@ MonoBehaviour:
   targetCamera: {fileID: 5008145287639095002}
   normalFOV: 65
   speedFOV: 74
+  throttleGasFOVBonus: 4.8
+  throttleBrakeFOVReduction: 3.2
   fovTransitionDuration: 0.25
   cinematicFollowDistance: 8
   cinematicHeight: 2

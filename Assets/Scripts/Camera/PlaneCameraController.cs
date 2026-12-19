@@ -23,6 +23,8 @@ public class PlaneCameraController : MonoBehaviour
     [SerializeField] private Camera targetCamera;
     [SerializeField] private float normalFOV = 62f;
     [SerializeField] private float speedFOV = 74f;
+    [SerializeField] private float throttleGasFOVBonus = 4.8f;
+    [SerializeField] private float throttleBrakeFOVReduction = 3.2f;
     [SerializeField] private float fovTransitionDuration = 0.25f;
 
     [Header("Cinematic Follow")]
@@ -35,7 +37,7 @@ public class PlaneCameraController : MonoBehaviour
     private Quaternion initialRotation;
     private Vector3 initialPosition;
 
-    private Coroutine fovCoroutine;
+    private bool isSpeedBoostFovActive;
 
     private Transform cinematicTarget;
     private bool isCinematic;
@@ -72,6 +74,7 @@ public class PlaneCameraController : MonoBehaviour
 
         RotateCamera();
         FollowAndBobCamera();
+        UpdateDynamicFOV();
     }
 
     private void RotateCamera()
@@ -229,35 +232,22 @@ public class PlaneCameraController : MonoBehaviour
 
     public void SetSpeedFOV(bool active)
     {
+        isSpeedBoostFovActive = active;
+    }
+
+    private void UpdateDynamicFOV()
+    {
         if (targetCamera == null)
             return;
 
-        float targetFOV = active ? speedFOV : normalFOV;
+        float baseFov = isSpeedBoostFovActive ? speedFOV : normalFOV;
+        float throttle = planeController != null ? planeController.CurrentThrottle : 0f;
+        float throttleOffset = throttle >= 0f
+            ? throttle * throttleGasFOVBonus
+            : throttle * throttleBrakeFOVReduction;
 
-        if (fovCoroutine != null)
-        {
-            StopCoroutine(fovCoroutine);
-        }
-
-        fovCoroutine = StartCoroutine(ChangeFOV(targetFOV));
-    }
-
-    private IEnumerator ChangeFOV(float targetFOV)
-    {
-        float startFOV = targetCamera.fieldOfView;
-        float elapsed = 0f;
-
-        while (elapsed < fovTransitionDuration)
-        {
-            elapsed += Time.deltaTime;
-            float t = Mathf.Clamp01(elapsed / fovTransitionDuration);
-            t = Mathf.SmoothStep(0f, 1f, t);
-
-            targetCamera.fieldOfView = Mathf.Lerp(startFOV, targetFOV, t);
-            yield return null;
-        }
-
-        targetCamera.fieldOfView = targetFOV;
-        fovCoroutine = null;
+        float desiredFov = Mathf.Clamp(baseFov + throttleOffset, 54f, 82f);
+        float speed = fovTransitionDuration > 0.01f ? (2.2f / fovTransitionDuration) : 8f;
+        targetCamera.fieldOfView = Mathf.Lerp(targetCamera.fieldOfView, desiredFov, 1f - Mathf.Exp(-speed * Time.deltaTime));
     }
 }

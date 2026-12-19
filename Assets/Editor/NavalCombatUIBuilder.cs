@@ -1403,12 +1403,17 @@ public static class NavalCombatUIBuilder
         inputText.alignment = TextAlignmentOptions.Center;
 
         GameObject phGo = CreateStretchPanel("Placeholder", viewport.transform);
-        TextMeshProUGUI phText = phGo.AddComponent<TextMeshProUGUI>();
+        RTLTextMeshPro phText = phGo.AddComponent<RTLTextMeshPro>();
         phText.font = fontBold;
+        phText.Farsi = true;
+        phText.PreserveNumbers = false;
+        phText.FixTags = true;
         phText.fontSize = 19f;
         phText.color = new Color(0.75f, 0.84f, 0.90f, 0.45f);
         phText.alignment = TextAlignmentOptions.Center;
-        phText.text = "Player Name";
+        phText.raycastTarget = false;
+        phText.text = "نام خود را بنویسید...";
+        phText.UpdateText();
 
         TMP_InputField nameInput = inputBg.AddComponent<TMP_InputField>();
         nameInput.textViewport = vpRt;

@@ -25,6 +25,14 @@ namespace DroneVision.Core
         public double wheelFullDeg = 35.0;
         /// <summary>Max resting wheel tilt (degrees) learned automatically while centered.</summary>
         public double wheelRestLimitDeg = 12.0;
+        /// <summary>Wheel elevation deadzone (shoulder widths around calibrated neutral height) for cruise speed.</summary>
+        public double wheelThrottleDeadzone = 0.14;
+        /// <summary>Wheel elevation delta (shoulder widths) to enter discrete Gas (+1) / Brake (-1) zone.</summary>
+        public double wheelThrottleEnter = 0.22;
+        /// <summary>Wheel elevation delta (shoulder widths) that reaches full analog Throttle = ±1.</summary>
+        public double wheelThrottleFull = 0.55;
+        /// <summary>Neutral wheel height calibration time constant while locking (seconds).</summary>
+        public double wheelRestHeightTauS = 0.35;
         // pitch (up / down): both wrists above / below the shoulder line by this much
         public double upMargin = 0.25;
         public double downMargin = 0.3;

@@ -125,6 +125,10 @@ public class SeaWebcamWheelTracker : MonoBehaviour, ILandmarkSource
     private Image steerMarkerImage;
     private Image steerFillLeft;
     private Image steerFillRight;
+    private Image throttleFillUp;
+    private Image throttleFillDown;
+    private RectTransform throttleMarkerRect;
+    private Image throttleMarkerImage;
     private TMP_Text collapsedLabel;
     private TMP_FontAsset cachedFont;
     private string lastStatusText = "";
@@ -585,8 +589,8 @@ public class SeaWebcamWheelTracker : MonoBehaviour, ILandmarkSource
         const int hr = 4; // 9x9 box (~7.5% width x 13% height)
         float boxArea = (2 * hr + 1) * (2 * hr + 1);
 
-        int yMin = Mathf.Max(hr + 2, Mathf.RoundToInt(ProcH * Mathf.Max(0.14f, faceY - faceRy * 0.25f)));
-        int yMax = Mathf.Min(ProcH - hr - 3, Mathf.RoundToInt(ProcH * 0.94f));
+        int yMin = Mathf.Max(hr + 2, Mathf.RoundToInt(ProcH * Mathf.Max(0.10f, faceY - faceRy * 0.45f)));
+        int yMax = Mathf.Min(ProcH - hr - 3, Mathf.RoundToInt(ProcH * 0.96f));
 
         // Raw camera image: Player's LEFT hand is on the +X side (> faceX); RIGHT hand is on the -X side (< faceX).
         int facePx = Mathf.Clamp(Mathf.RoundToInt(faceX * ProcW), hr + 6, ProcW - hr - 7);
@@ -881,6 +885,40 @@ public class SeaWebcamWheelTracker : MonoBehaviour, ILandmarkSource
         leftDotRect = CreateHandDot(camObj.transform, "LeftHandDot", dotSprite, out leftDotImage);
         rightDotRect = CreateHandDot(camObj.transform, "RightHandDot", dotSprite, out rightDotImage);
 
+        // Slim Vertical Throttle Gauge inside left edge of webcam feed (Up = Gas, Down = Brake)
+        GameObject tTrack = new GameObject("ThrottleTrack", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        tTrack.transform.SetParent(camObj.transform, false);
+        RectTransform ttRt = tTrack.GetComponent<RectTransform>();
+        ttRt.anchorMin = new Vector2(0f, 0.5f);
+        ttRt.anchorMax = new Vector2(0f, 0.5f);
+        ttRt.pivot = new Vector2(0f, 0.5f);
+        ttRt.anchoredPosition = new Vector2(8f, 0f);
+        ttRt.sizeDelta = new Vector2(6f, 108f);
+        Image ttImg = tTrack.GetComponent<Image>();
+        ttImg.color = new Color(0.05f, 0.11f, 0.18f, 0.72f);
+        ttImg.raycastTarget = false;
+
+        GameObject tCenter = new GameObject("CenterMark", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        tCenter.transform.SetParent(tTrack.transform, false);
+        RectTransform tcRt = tCenter.GetComponent<RectTransform>();
+        tcRt.anchorMin = tcRt.anchorMax = tcRt.pivot = new Vector2(0.5f, 0.5f);
+        tcRt.sizeDelta = new Vector2(12f, 2f);
+        tCenter.GetComponent<Image>().color = new Color(1f, 1f, 1f, 0.55f);
+        tCenter.GetComponent<Image>().raycastTarget = false;
+
+        throttleFillUp = CreateVertHalfFill(tTrack.transform, "ThrottleUp", true, SignalYellow);
+        throttleFillDown = CreateVertHalfFill(tTrack.transform, "ThrottleDown", false, CyanLeft);
+
+        GameObject tMarker = new GameObject("ThrottleMarker", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        tMarker.transform.SetParent(tTrack.transform, false);
+        throttleMarkerRect = tMarker.GetComponent<RectTransform>();
+        throttleMarkerRect.anchorMin = throttleMarkerRect.anchorMax = throttleMarkerRect.pivot = new Vector2(0.5f, 0.5f);
+        throttleMarkerRect.sizeDelta = new Vector2(11f, 11f);
+        throttleMarkerImage = tMarker.GetComponent<Image>();
+        throttleMarkerImage.sprite = dotSprite;
+        throttleMarkerImage.color = Color.white;
+        throttleMarkerImage.raycastTarget = false;
+
         // Tiny Toggle Camera Button in top-right corner of webcam preview
         GameObject toggleBtnObj = new GameObject("ToggleCamBtn", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(Button));
         toggleBtnObj.transform.SetParent(camObj.transform, false);
@@ -1017,6 +1055,7 @@ public class SeaWebcamWheelTracker : MonoBehaviour, ILandmarkSource
         bool locked = vision != null && vision.IsLocked;
         bool grip = vision != null && vision.WingsOpen;
         float roll = (locked && grip) ? vision.Roll : 0f;
+        float throttle = (locked && grip) ? vision.Throttle : 0f;
         float wheelDeg = (vision != null && grip) ? vision.WheelAngleDeg : 0f;
         displayedWheelAngle = Mathf.Lerp(displayedWheelAngle, wheelDeg, 1f - Mathf.Exp(-18f * Time.unscaledDeltaTime));
 
@@ -1089,13 +1128,21 @@ public class SeaWebcamWheelTracker : MonoBehaviour, ILandmarkSource
             }
         }
 
-        // Update Persian status text
+        // Update Persian status text (Steering + Throttle)
         string statusMsg;
         if (locked && grip)
         {
-            if (roll < -0.10f) statusMsg = "فرمون: گردش به چپ";
-            else if (roll > 0.10f) statusMsg = "فرمون: گردش به راست";
-            else statusMsg = "فرمون متصل · مستقیم";
+            string steerPart = roll < -0.10f ? "چپ" : (roll > 0.10f ? "راست" : "مستقیم");
+            if (throttle > 0.14f)
+                statusMsg = $"گاز · {steerPart}";
+            else if (throttle < -0.14f)
+                statusMsg = $"ترمز · {steerPart}";
+            else if (roll < -0.10f)
+                statusMsg = "فرمون: گردش به چپ";
+            else if (roll > 0.10f)
+                statusMsg = "فرمون: گردش به راست";
+            else
+                statusMsg = "فرمون متصل · کروز";
         }
         else if (locked)
         {
@@ -1139,6 +1186,19 @@ public class SeaWebcamWheelTracker : MonoBehaviour, ILandmarkSource
             steerFillLeft.rectTransform.sizeDelta = new Vector2(roll < 0f ? (-roll * halfBar) : 0f, 7f);
         if (steerFillRight != null)
             steerFillRight.rectTransform.sizeDelta = new Vector2(roll > 0f ? (roll * halfBar) : 0f, 7f);
+
+        // Update Vertical Throttle Bar
+        const float halfThrotBar = 54f;
+        Color throtColor = throttle > 0.12f ? SignalYellow : (throttle < -0.12f ? CyanLeft : Emerald);
+        if (throttleMarkerRect != null)
+        {
+            throttleMarkerRect.anchoredPosition = new Vector2(0f, throttle * halfThrotBar);
+            throttleMarkerImage.color = grip ? throtColor : MutedGray;
+        }
+        if (throttleFillUp != null)
+            throttleFillUp.rectTransform.sizeDelta = new Vector2(6f, throttle > 0f ? (throttle * halfThrotBar) : 0f);
+        if (throttleFillDown != null)
+            throttleFillDown.rectTransform.sizeDelta = new Vector2(6f, throttle < 0f ? (-throttle * halfThrotBar) : 0f);
     }
 
     private static Vector2 RawToPreviewLocal(Vector2 rawTopDown, float boxW, float boxH)
@@ -1180,6 +1240,22 @@ public class SeaWebcamWheelTracker : MonoBehaviour, ILandmarkSource
         return img;
     }
 
+    private static Image CreateVertHalfFill(Transform parent, string name, bool isUp, Color color)
+    {
+        GameObject go = new GameObject(name, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        go.transform.SetParent(parent, false);
+        RectTransform rt = go.GetComponent<RectTransform>();
+        rt.anchorMin = new Vector2(0.5f, 0.5f);
+        rt.anchorMax = new Vector2(0.5f, 0.5f);
+        rt.pivot = new Vector2(0.5f, isUp ? 0f : 1f);
+        rt.anchoredPosition = Vector2.zero;
+        rt.sizeDelta = new Vector2(6f, 0f);
+        Image img = go.GetComponent<Image>();
+        img.color = color;
+        img.raycastTarget = false;
+        return img;
+    }
+
     private TMP_Text CreateRtlText(Transform parent, string name, string text, float size, Color color,
         Vector2 anchorPivot, Vector2 pos, Vector2 sizeDelta, TextAlignmentOptions align)
     {
@@ -1193,6 +1269,9 @@ public class SeaWebcamWheelTracker : MonoBehaviour, ILandmarkSource
         rt.sizeDelta = sizeDelta;
         RTLTextMeshPro rtl = go.GetComponent<RTLTextMeshPro>();
         if (cachedFont != null) rtl.font = cachedFont;
+        rtl.Farsi = true;
+        rtl.PreserveNumbers = false;
+        rtl.FixTags = true;
         rtl.fontSize = size;
         rtl.fontStyle = FontStyles.Bold;
         rtl.alignment = align;

@@ -506,12 +506,15 @@ public static class BuildWebGL
             vision.startupDelaySeconds = 0.5f;
             vision.numPoses = 1;
 
-            // Steering wheel mode settings (left/right rotation angle, no vertical pitch)
+            // Steering wheel mode settings (left/right rotation angle + zero-crosstalk wheel elevation throttle)
             vision.steeringWheelMode = true;
             vision.wheelDeadzoneDeg = 8f;
             vision.wheelEnterDeg = 12f;
             vision.wheelFullDeg = 35f;
-            vision.holdLine = 0.98f;
+            vision.wheelThrottleDeadzone = 0.14f;
+            vision.wheelThrottleEnter = 0.22f;
+            vision.wheelThrottleFull = 0.55f;
+            vision.holdLine = 1.04f;
             vision.lockMs = 350f;
             vision.lockGraceMs = 1200f;
             vision.invert = false;
