@@ -14,6 +14,17 @@ namespace DroneVision.Core
         public double rollEnter = 0.5;
         /// <summary>Difference that maps to Roll = ±1 (analog output).</summary>
         public double rollFull = 1.5;
+
+        // steering wheel mode (sea): player holds hands like gripping a steering wheel; left/right only (angle-based)
+        public bool steeringWheelMode = true;
+        /// <summary>Wheel tilt angle (degrees) below which analog Roll stays 0 (center deadzone).</summary>
+        public double wheelDeadzoneDeg = 8.0;
+        /// <summary>Wheel tilt angle (degrees) to enter discrete Left / Right zone.</summary>
+        public double wheelEnterDeg = 12.0;
+        /// <summary>Wheel tilt angle (degrees) that maps to full analog Roll = ±1.</summary>
+        public double wheelFullDeg = 35.0;
+        /// <summary>Max resting wheel tilt (degrees) learned automatically while centered.</summary>
+        public double wheelRestLimitDeg = 12.0;
         // pitch (up / down): both wrists above / below the shoulder line by this much
         public double upMargin = 0.25;
         public double downMargin = 0.3;

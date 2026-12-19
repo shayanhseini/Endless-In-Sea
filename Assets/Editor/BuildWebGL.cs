@@ -83,6 +83,21 @@ public static class BuildWebGL
             return;
         }
 
+        if (content == "setup_steering_wheel_cv")
+        {
+            if (EditorApplication.isPlaying || EditorApplication.isPlayingOrWillChangePlaymode)
+            {
+                Debug.Log("[BuildWebGL] Exiting Play Mode before configuring Steering Wheel CV...");
+                EditorApplication.isPlaying = false;
+                File.WriteAllText(TriggerPath, "setup_steering_wheel_cv");
+                return;
+            }
+            Debug.Log("[BuildWebGL] Configuring Steering Wheel CV in GameScene...");
+            EnsureDroneVisionInScene();
+            File.WriteAllText(StatusPath, "STEERING_WHEEL_CV_CONFIGURED");
+            return;
+        }
+
         if (content == "upgrade_ocean_water")
         {
             if (EditorApplication.isPlaying || EditorApplication.isPlayingOrWillChangePlaymode)
@@ -222,6 +237,9 @@ public static class BuildWebGL
         {
             File.WriteAllText(StatusPath, "BUILDING_LOCAL_TEST");
             Debug.Log("[BuildWebGL] Configuring Endless In Sea Local WebGL Test Build...");
+
+            // Ensure Steering Wheel CV (native + WebGL) is configured in GameScene
+            EnsureDroneVisionInScene();
 
             PlayerSettings.productName = "Endless In Sea";
             PlayerSettings.bundleVersion = "0.2." + DateTime.UtcNow.ToString("yyMMddHHmm");
@@ -446,7 +464,8 @@ public static class BuildWebGL
         }
     }
 
-    private static void EnsureDroneVisionInScene()
+    [MenuItem("Tools/Sea/Setup Steering Wheel CV")]
+    public static void EnsureDroneVisionInScene()
     {
         try
         {
@@ -469,24 +488,51 @@ public static class BuildWebGL
                 }
             }
 
-            // The scene keeps the values it was saved with, so an older scene overrides the
-            // package's measured defaults. Enforce them (DroneVision 2026-11-20):
-            //   640x360 camera: bigger frames cost more and measured the same landmarks;
-            //   model "auto": lite on phones / weak PCs, full elsewhere (drops to lite if slow);
-            //   modelDelegate "auto": CPU on desktops, so the model never shares the GPU with the game.
+            // Attach native Unity webcam Steering-Wheel tracker (runs in Editor & Desktop; dormant on WebGL)
+            var wheelTracker = existing.GetComponent<SeaWebcamWheelTracker>();
+            if (wheelTracker == null)
+            {
+                wheelTracker = existing.AddComponent<SeaWebcamWheelTracker>();
+                Debug.Log("[BuildWebGL] Added SeaWebcamWheelTracker to DroneVision GameObject.");
+            }
+
+            // Enforce Steering Wheel CV defaults (for both Native Unity WebCamTexture and WebGL MediaPipe)
             var vision = existing.GetComponent<DroneVision.DroneVisionInput>();
             vision.cameraWidth = 640;
             vision.cameraHeight = 360;
             vision.model = "auto";
             vision.modelDelegate = "auto";
             vision.maxFps = 20;
-            vision.startupDelaySeconds = 1.5f;
+            vision.startupDelaySeconds = 0.5f;
             vision.numPoses = 1;
+
+            // Steering wheel mode settings (left/right rotation angle, no vertical pitch)
+            vision.steeringWheelMode = true;
+            vision.wheelDeadzoneDeg = 8f;
+            vision.wheelEnterDeg = 12f;
+            vision.wheelFullDeg = 35f;
+            vision.holdLine = 0.98f;
+            vision.lockMs = 350f;
+            vision.lockGraceMs = 1200f;
+            vision.invert = false;
+
+            // Clean non-intrusive Top-Left corner preview (below Pause/BestTime HUD bar)
+            vision.autoPreview = false;
+            vision.previewMode = DroneVision.PreviewMode.Corner;
+            vision.previewCorner = DroneVision.PreviewCorner.TopLeft;
+            vision.previewLabels = true;
+            vision.statusBox = true;
+
+            // Wire native ILandmarkSource; disable virtual arrow-key fallback so keyboard never double-inputs
+            vision.landmarkSource = wheelTracker;
+            vision.keyboardFallback = false;
+
+            EditorUtility.SetDirty(wheelTracker);
             EditorUtility.SetDirty(vision);
 
             UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(scene);
             UnityEditor.SceneManagement.EditorSceneManager.SaveScene(scene);
-            Debug.Log("[BuildWebGL] GameScene saved with DroneVision!");
+            Debug.Log("[BuildWebGL] GameScene saved with Steering Wheel CV (Native WebCam + WebGL MediaPipe)!");
         }
         catch (Exception ex)
         {

@@ -82,6 +82,16 @@ namespace DroneVision
         [Tooltip("How long the green frame stays big before moving to the corner (auto preview)")]
         [Range(0, 3)] public float lockedShowSeconds = 1.0f;
 
+        [Header("Steering Wheel Mode (Sea)")]
+        [Tooltip("Measure steering-wheel rotation angle between both hands (left/right only, ideal for sea vessels)")]
+        public bool steeringWheelMode = true;
+        [Tooltip("Center deadzone in degrees so small hand tremors stay straight")]
+        [Range(2f, 20f)] public float wheelDeadzoneDeg = 8f;
+        [Tooltip("Wheel rotation angle in degrees to trigger discrete left/right zone")]
+        [Range(5f, 30f)] public float wheelEnterDeg = 12f;
+        [Tooltip("Wheel rotation angle in degrees that reaches full 100% steering")]
+        [Range(20f, 65f)] public float wheelFullDeg = 35f;
+
         [Header("Gesture tuning (shoulder widths of the player: same near or far)")]
         [Tooltip("Left / right: wrist height difference. Higher = fewer accidental turns")]
         [Range(0.25f, 1.0f)] public float rollEnter = 0.5f;
@@ -130,6 +140,8 @@ namespace DroneVision
         public DroneHint Hint { get; private set; }
         /// <summary>Analog bank -1..1 (+ = the player's right). 0 when the wings are down.</summary>
         public float Roll { get; private set; }
+        /// <summary>Smoothed steering wheel rotation angle in degrees (+ = right/clockwise).</summary>
+        public float WheelAngleDeg { get; private set; }
         /// <summary>Analog climb -1..1 (+ = up). 0 when the wings are down.</summary>
         public float Pitch { get; private set; }
         /// <summary>-1 left / 0 / +1 right — the A / D key, only while locked and wings up.</summary>
@@ -197,7 +209,7 @@ namespace DroneVision
 
         // JSON DTOs: filled by JsonUtility, which the compiler cannot see
 #pragma warning disable 0649
-        [Serializable] private class StartJson { public string model; public string @delegate; public int numPoses; public int maxFps; public int width; public int height; public string previewMode; public string previewCorner; public bool previewLabels; public bool statusBox; public string keyLabels; }
+        [Serializable] private class StartJson { public string model; public string @delegate; public int numPoses; public int maxFps; public int width; public int height; public string previewMode; public string previewCorner; public bool previewLabels; public bool statusBox; public string keyLabels; public bool steeringWheelMode; }
         [Serializable] private class CamerasJson { public string current; public CameraInfo[] cameras; }
 #pragma warning restore 0649
 
@@ -217,11 +229,16 @@ namespace DroneVision
 
         private IEnumerator Start()
         {
-            if (startupDelaySeconds > 0f)
+#if UNITY_WEBGL && !UNITY_EDITOR
+            float delay = startupDelaySeconds;
+#else
+            float delay = Mathf.Min(startupDelaySeconds, 0.25f);
+#endif
+            if (delay > 0f)
             {
                 SetStatus(VisionStatus.Loading);
-                Debug.Log($"[DroneVision] Waiting {startupDelaySeconds:0.0}s before camera/model warm-up.");
-                yield return new WaitForSecondsRealtime(startupDelaySeconds);
+                Debug.Log($"[DroneVision] Waiting {delay:0.00}s before camera/model warm-up.");
+                yield return new WaitForSecondsRealtime(delay);
             }
 
             StartVision();
@@ -232,19 +249,26 @@ namespace DroneVision
         {
             if (_started) return;
             _started = true;
-            Debug.Log($"[DroneVision] Starting model={model}, delegate={modelDelegate}, maxFps={maxFps}.");
+            Debug.Log($"[DroneVision] Starting model={model}, delegate={modelDelegate}, maxFps={maxFps}, steeringWheel={steeringWheelMode}.");
 #if UNITY_WEBGL && !UNITY_EDITOR
             var cfg = new StartJson
             {
                 model = model, @delegate = modelDelegate, numPoses = numPoses, maxFps = maxFps, width = cameraWidth, height = cameraHeight,
                 previewMode = ModeName(previewMode), previewCorner = CornerName(previewCorner), previewLabels = previewLabels,
                 statusBox = statusBox, keyLabels = KeyLabel(keyRight) + "," + KeyLabel(keyLeft) + "," + KeyLabel(keyUp) + "," + KeyLabel(keyDown),
+                steeringWheelMode = steeringWheelMode,
             };
             DroneVision_Start(JsonUtility.ToJson(cfg));
             _sentPreview = (int)previewMode;
             SetStatus(VisionStatus.Loading);
 #else
             _source = landmarkSource as ILandmarkSource;
+            if (_source == null)
+            {
+                _source = GetComponent<ILandmarkSource>();
+                if (_source == null) _source = GetComponentInChildren<ILandmarkSource>();
+                if (_source is MonoBehaviour mb) landmarkSource = mb;
+            }
             if (landmarkSource != null && _source == null)
                 Debug.LogError("[DroneVision] landmarkSource does not implement ILandmarkSource", landmarkSource);
             SetStatus(_source != null || keyboardFallback ? VisionStatus.Searching : VisionStatus.Unsupported);
@@ -389,6 +413,7 @@ namespace DroneVision
             SetStatus(s.Status == DroneStatus.Ready ? VisionStatus.Ready
                 : s.Status == DroneStatus.Calibrating ? VisionStatus.Calibrating : VisionStatus.Searching);
             Roll = (float)s.Roll;
+            WheelAngleDeg = (float)s.WheelAngleDeg;
             Pitch = (float)s.Pitch;
             Hint = s.Hint;
             Tracking = s.Tracking;
@@ -595,6 +620,9 @@ namespace DroneVision
                 _sigs.Clear();
                 Horizontal = 0;
                 Vertical = 0;
+                Roll = 0f;
+                Pitch = 0f;
+                WheelAngleDeg = 0f;
             }
 #if UNITY_WEBGL && !UNITY_EDITOR
             DroneVision_SetPaused(paused ? 1 : 0);
@@ -667,6 +695,10 @@ namespace DroneVision
 
         private void CopyTuning(DroneConfig c)
         {
+            c.steeringWheelMode = steeringWheelMode;
+            c.wheelDeadzoneDeg = wheelDeadzoneDeg;
+            c.wheelEnterDeg = wheelEnterDeg;
+            c.wheelFullDeg = wheelFullDeg;
             c.rollEnter = rollEnter; c.upMargin = upMargin; c.downMargin = downMargin;
             c.lockMs = lockMs; c.lockGraceMs = lockGraceMs; c.holdLine = holdLine; c.invert = invert;
             c.stageZone = stageZone; c.minOperatorScale = minPlayerSize;

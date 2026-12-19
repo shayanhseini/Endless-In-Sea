@@ -40318,6 +40318,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1662827260}
   - component: {fileID: 1662827259}
+  - component: {fileID: 1662827261}
   m_Layer: 0
   m_Name: DroneVision
   m_TagString: Untagged
@@ -40341,21 +40342,25 @@ MonoBehaviour:
   modelDelegate: auto
   numPoses: 1
   maxFps: 20
-  startupDelaySeconds: 1.5
+  startupDelaySeconds: 0.5
   cameraWidth: 640
   cameraHeight: 360
-  autoPreview: 1
-  previewMode: 0
-  previewCorner: 0
+  autoPreview: 0
+  previewMode: 1
+  previewCorner: 2
   previewLabels: 1
   statusBox: 1
   lockedShowSeconds: 1
+  steeringWheelMode: 1
+  wheelDeadzoneDeg: 8
+  wheelEnterDeg: 12
+  wheelFullDeg: 35
   rollEnter: 0.5
   upMargin: 0.25
   downMargin: 0.3
-  lockMs: 450
-  lockGraceMs: 1000
-  holdLine: 0.9
+  lockMs: 350
+  lockGraceMs: 1200
+  holdLine: 0.98
   invert: 0
   stageZone: 0.8
   minPlayerSize: 0.04
@@ -40364,8 +40369,8 @@ MonoBehaviour:
   keyUp: 119
   keyDown: 115
   mergeKeyboard: 1
-  landmarkSource: {fileID: 0}
-  keyboardFallback: 1
+  landmarkSource: {fileID: 1662827261}
+  keyboardFallback: 0
 --- !u!4 &1662827260
 Transform:
   m_ObjectHideFlags: 0
@@ -40381,6 +40386,29 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1662827261
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1662827258}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 01ff8448d23b1434ebd1550edb815fce, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SeaWebcamWheelTracker
+  startCameraAutomatically: 1
+  requestedWidth: 320
+  requestedHeight: 180
+  requestedFps: 30
+  preferredCameraIndex: 0
+  minHandSkinDensity: 0.21
+  minHandScore: 0.11
+  minHandSeparation: 0.13
+  showPreviewOverlay: 1
+  previewTopLeftOffset: {x: 28, y: -118}
+  previewSize: {x: 276, y: 155}
 --- !u!1 &1665962635
 GameObject:
   m_ObjectHideFlags: 0

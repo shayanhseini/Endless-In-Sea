@@ -308,10 +308,14 @@ public class PlaneController : MonoBehaviour
                 rawHorizontal += 1f;
         }
 
-        // Drone Vision webcam body-lean horizontal control ONLY (vertical intentionally ignored on sea)
+        // Steering Wheel Computer Vision horizontal control ONLY (vertical intentionally ignored on sea)
         if (DroneVisionInput.Instance != null)
         {
-            rawHorizontal += DroneVisionInput.Instance.Horizontal;
+            DroneVisionInput vision = DroneVisionInput.Instance;
+            if (vision.IsLocked && vision.WingsOpen)
+            {
+                rawHorizontal += vision.steeringWheelMode ? vision.Roll : vision.Horizontal;
+            }
         }
 
         rawHorizontal = Mathf.Clamp(rawHorizontal, -1f, 1f);
