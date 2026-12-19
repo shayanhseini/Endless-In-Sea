@@ -65,11 +65,17 @@ public class SeaUIController : MonoBehaviour
     [SerializeField] private TMP_Text hudScoreValue;
     [SerializeField] private TMP_Text timerText;
 
-    [Header("HUD — Top-Center Mission / Warning Strip")]
+    [Header("HUD — Top-Center Target Progress & Missile Alert")]
     [SerializeField] private Image missionBannerBg;
-    [SerializeField] private Image missionBannerIcon;
-    [SerializeField] private TMP_Text missionTitleText;
-    [SerializeField] private TMP_Text missionBodyText;
+    [SerializeField] private GameObject progressGroup;
+    [SerializeField] private Image progressFill;
+    [SerializeField] private RectTransform progressMarker;
+    [SerializeField] private float progressTrackWidth = 390f;
+    [SerializeField] private TMP_Text progressPercentText;
+    [SerializeField] private GameObject alertGroup;
+    [SerializeField] private Image alertIcon;
+    [SerializeField] private TMP_Text alertTitleText;
+    [SerializeField] private TMP_Text alertBodyText;
 
     [Header("HUD — Bottom-Right Speedometer & Badges")]
     [SerializeField] private RectTransform speedoNeedle;
@@ -121,6 +127,7 @@ public class SeaUIController : MonoBehaviour
     private float currentNeedleAngle;
     private long lastSpeedShown = long.MinValue;
     private int lastSecShown = int.MinValue;
+    private int lastPctShown = int.MinValue;
 
     private Coroutine warningCoroutine;
     private Coroutine fadeCoroutine;
@@ -438,23 +445,16 @@ public class SeaUIController : MonoBehaviour
     private void ResetMissionBanner()
     {
         if (missionBannerBg != null) missionBannerBg.color = new Color(0.08f, 0.16f, 0.24f, 0.78f);
-        if (missionBannerIcon != null) missionBannerIcon.color = SignalYellow;
-        if (missionTitleText != null)
-        {
-            missionTitleText.color = SignalYellow;
-            SetText(missionTitleText, "ماموریت:");
-        }
-        if (missionBodyText != null)
-        {
-            missionBodyText.color = PureWhite;
-            SetText(missionBodyText, "تا انتهای مسیر پیش بروید");
-        }
+        if (progressGroup != null) progressGroup.SetActive(true);
+        if (alertGroup != null) alertGroup.SetActive(false);
     }
 
     private IEnumerator MissileAlertRoutine()
     {
-        if (missionTitleText != null) SetText(missionTitleText, "هشدار:");
-        if (missionBodyText != null) SetText(missionBodyText, "موشک دشمن شلیک شد!");
+        if (progressGroup != null) progressGroup.SetActive(false);
+        if (alertGroup != null) alertGroup.SetActive(true);
+        if (alertTitleText != null) SetText(alertTitleText, "هشدار:");
+        if (alertBodyText != null) SetText(alertBodyText, "موشک دشمن شلیک شد!");
 
         float elapsed = 0f;
         bool flash = false;
@@ -465,10 +465,10 @@ public class SeaUIController : MonoBehaviour
                 missionBannerBg.color = flash
                     ? new Color(0.75f, 0.12f, 0.12f, 0.88f)
                     : new Color(0.28f, 0.08f, 0.10f, 0.80f);
-            if (missionBannerIcon != null)
-                missionBannerIcon.color = flash ? PureWhite : SignalYellow;
-            if (missionTitleText != null)
-                missionTitleText.color = flash ? PureWhite : SignalYellow;
+            if (alertIcon != null)
+                alertIcon.color = flash ? PureWhite : SignalYellow;
+            if (alertTitleText != null)
+                alertTitleText.color = flash ? PureWhite : SignalYellow;
 
             yield return new WaitForSeconds(0.16f);
             elapsed += 0.16f;
@@ -554,13 +554,36 @@ public class SeaUIController : MonoBehaviour
             }
         }
 
-        if (gameManager != null && timerText != null)
+        if (gameManager != null)
         {
-            int sec = Mathf.Max(0, Mathf.CeilToInt(gameManager.RemainingTime));
-            if (sec != lastSecShown)
+            if (timerText != null)
             {
-                lastSecShown = sec;
-                timerText.text = $"{sec / 60:00}:{sec % 60:00}";
+                int sec = Mathf.Max(0, Mathf.CeilToInt(gameManager.RemainingTime));
+                if (sec != lastSecShown)
+                {
+                    lastSecShown = sec;
+                    timerText.text = $"{sec / 60:00}:{sec % 60:00}";
+                }
+            }
+
+            if (gameManager.GameDuration > 0.01f)
+            {
+                float progress = Mathf.Clamp01(1f - (gameManager.RemainingTime / gameManager.GameDuration));
+                if (progressFill != null)
+                    progressFill.fillAmount = progress;
+
+                if (progressMarker != null)
+                {
+                    float x = Mathf.Lerp(-progressTrackWidth * 0.5f, progressTrackWidth * 0.5f, progress);
+                    progressMarker.anchoredPosition = new Vector2(x, 0f);
+                }
+
+                int pct = Mathf.RoundToInt(progress * 100f);
+                if (pct != lastPctShown && progressPercentText != null)
+                {
+                    lastPctShown = pct;
+                    SetText(progressPercentText, $"{pct}%");
+                }
             }
         }
 

@@ -55,6 +55,8 @@ public static class NavalCombatUIBuilder
     private static Sprite sprIconUSV;
     private static Sprite sprIconSpeedboat;
     private static Sprite sprIconTrophy;
+    private static Sprite sprIconTarget;
+    private static Sprite sprDot;
 
     private static StringBuilder report;
 
@@ -210,8 +212,53 @@ public static class NavalCombatUIBuilder
         sprIconUSV = SaveSprite($"{SpriteFolder}/Icon_USV.png", MakeFlatUSVIconTex(96), Vector4.zero);
         sprIconSpeedboat = SaveSprite($"{SpriteFolder}/Icon_Speedboat.png", MakeFlatBoatIconTex(96), Vector4.zero);
         sprIconTrophy = SaveSprite($"{SpriteFolder}/Icon_Trophy.png", MakeTrophyIconTex(96), Vector4.zero);
+        sprIconTarget = SaveSprite($"{SpriteFolder}/Icon_Target.png", MakeCleanTargetTex(96), Vector4.zero);
+        sprDot = SaveSprite($"{SpriteFolder}/ProgressDot.png", MakeSolidCircleTex(48), Vector4.zero);
 
-        Log("Generated 20 clean reference-matched sea UI sprites & menu icons.");
+        Log("Generated 22 clean reference-matched sea UI sprites & menu icons.");
+    }
+
+    private static Texture2D MakeSolidCircleTex(int size)
+    {
+        Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        Color[] px = new Color[size * size];
+        float c = size * 0.5f;
+        float rMax = size * 0.44f;
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                float d = Mathf.Sqrt((x + 0.5f - c) * (x + 0.5f - c) + (y + 0.5f - c) * (y + 0.5f - c));
+                float a = Mathf.Clamp01(rMax - d + 0.7f);
+                px[y * size + x] = new Color(1f, 1f, 1f, a);
+            }
+        }
+        tex.SetPixels(px);
+        tex.Apply();
+        return tex;
+    }
+
+    private static Texture2D MakeCleanTargetTex(int size)
+    {
+        Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        Color[] px = new Color[size * size];
+        for (int y = 0; y < size; y++)
+        {
+            float ny = (y / (float)(size - 1)) * 2f - 1f;
+            for (int x = 0; x < size; x++)
+            {
+                float nx = (x / (float)(size - 1)) * 2f - 1f;
+                float r = Mathf.Sqrt(nx * nx + ny * ny);
+                bool ring = r >= 0.54f && r <= 0.70f;
+                bool dot = r <= 0.17f;
+                bool ch = Mathf.Abs(ny) <= 0.08f && Mathf.Abs(nx) >= 0.30f && Mathf.Abs(nx) <= 0.90f;
+                bool cv = Mathf.Abs(nx) <= 0.08f && Mathf.Abs(ny) >= 0.30f && Mathf.Abs(ny) <= 0.90f;
+                px[y * size + x] = (ring || dot || ch || cv) ? Color.white : Color.clear;
+            }
+        }
+        tex.SetPixels(px);
+        tex.Apply();
+        return tex;
     }
 
     private static Texture2D MakeSolidWhiteTex(int w, int h)
@@ -995,22 +1042,61 @@ public static class NavalCombatUIBuilder
             new Vector2(0f, -16f), new Vector2(180f, 40f), SignalYellow, TextAlignmentOptions.Center);
         so.FindProperty("hudScoreValue").objectReferenceValue = scoreVal;
 
-        // 2. TOP-CENTER: Soft Horizontal Fade Mission / Alert Strip
-        GameObject missionStrip = CreateSprite("MissionBanner", root.transform,
+        // 2. TOP-CENTER: Clean Soft-Fade Target Progress Bar (switches smoothly to Missile Alert on fire)
+        GameObject topCenterStrip = CreateSprite("MissionBanner", root.transform,
             new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-            new Vector2(0f, -24f), new Vector2(540f, 84f), sprBannerFade, new Color(0.08f, 0.16f, 0.24f, 0.78f), Image.Type.Simple);
-        GameObject warnIcon = CreateSprite("MissionIcon", missionStrip.transform,
-            new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0.5f, 0.5f),
-            new Vector2(104f, 2f), new Vector2(42f, 42f), sprIconWarningTri, SignalYellow, Image.Type.Simple);
-        TMP_Text mTitle = CreateRTLText(missionStrip.transform, "MissionTitle", "ماموریت:", fontExtraBold, 22f,
-            new Vector2(56f, 18f), new Vector2(310f, 30f), SignalYellow, TextAlignmentOptions.Right);
-        TMP_Text mBody = CreateRTLText(missionStrip.transform, "MissionBody", "تا انتهای مسیر پیش بروید", fontBold, 21f,
-            new Vector2(56f, -18f), new Vector2(360f, 32f), PureWhite, TextAlignmentOptions.Right);
+            new Vector2(0f, -24f), new Vector2(580f, 82f), sprBannerFade, new Color(0.08f, 0.16f, 0.24f, 0.78f), Image.Type.Simple);
+        so.FindProperty("missionBannerBg").objectReferenceValue = topCenterStrip.GetComponent<Image>();
 
-        so.FindProperty("missionBannerBg").objectReferenceValue = missionStrip.GetComponent<Image>();
-        so.FindProperty("missionBannerIcon").objectReferenceValue = warnIcon.GetComponent<Image>();
-        so.FindProperty("missionTitleText").objectReferenceValue = mTitle;
-        so.FindProperty("missionBodyText").objectReferenceValue = mBody;
+        // 2a. Progress Group (Default visible during gameplay)
+        GameObject progressGroup = CreateStretchPanel("ProgressGroup", topCenterStrip.transform);
+        CreateRTLText(progressGroup.transform, "ProgressLabel", "مسیر تا هدف", fontBold, 19f,
+            new Vector2(88f, 18f), new Vector2(240f, 28f), PureWhite, TextAlignmentOptions.Right);
+        TMP_Text pctTxt = CreateRTLText(progressGroup.transform, "ProgressPercent", "0%", fontBlack, 20f,
+            new Vector2(-152f, 18f), new Vector2(100f, 28f), SignalYellow, TextAlignmentOptions.Left);
+
+        GameObject trackBg = CreateSprite("ProgressTrack", progressGroup.transform,
+            new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+            new Vector2(-16f, -14f), new Vector2(390f, 8f), sprRoundedRect, new Color(1f, 1f, 1f, 0.22f), Image.Type.Sliced);
+
+        GameObject fillObj = CreateStretchPanel("ProgressFill", trackBg.transform);
+        Image fillImg = fillObj.AddComponent<Image>();
+        fillImg.sprite = sprWhite;
+        fillImg.color = SignalYellow;
+        fillImg.type = Image.Type.Filled;
+        fillImg.fillMethod = Image.FillMethod.Horizontal;
+        fillImg.fillAmount = 0f;
+        fillImg.raycastTarget = false;
+
+        GameObject markerObj = CreateSprite("ProgressMarker", trackBg.transform,
+            new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+            new Vector2(-195f, 0f), new Vector2(18f, 18f), sprDot, PureWhite, Image.Type.Simple);
+
+        CreateSprite("TargetIcon", progressGroup.transform,
+            new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+            new Vector2(204f, -14f), new Vector2(28f, 28f), sprIconTarget, new Color(0.95f, 0.30f, 0.28f, 1f), Image.Type.Simple);
+
+        so.FindProperty("progressGroup").objectReferenceValue = progressGroup;
+        so.FindProperty("progressFill").objectReferenceValue = fillImg;
+        so.FindProperty("progressMarker").objectReferenceValue = markerObj.GetComponent<RectTransform>();
+        so.FindProperty("progressTrackWidth").floatValue = 390f;
+        so.FindProperty("progressPercentText").objectReferenceValue = pctTxt;
+
+        // 2b. Alert Group (Activates briefly when enemy fires missile)
+        GameObject alertGroup = CreateStretchPanel("AlertGroup", topCenterStrip.transform);
+        GameObject warnIcon = CreateSprite("AlertIcon", alertGroup.transform,
+            new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0.5f, 0.5f),
+            new Vector2(114f, 0f), new Vector2(40f, 40f), sprIconWarningTri, SignalYellow, Image.Type.Simple);
+        TMP_Text aTitle = CreateRTLText(alertGroup.transform, "AlertTitle", "هشدار:", fontExtraBold, 22f,
+            new Vector2(64f, 17f), new Vector2(300f, 28f), SignalYellow, TextAlignmentOptions.Right);
+        TMP_Text aBody = CreateRTLText(alertGroup.transform, "AlertBody", "موشک دشمن شلیک شد!", fontBold, 21f,
+            new Vector2(64f, -17f), new Vector2(340f, 30f), PureWhite, TextAlignmentOptions.Right);
+        alertGroup.SetActive(false);
+
+        so.FindProperty("alertGroup").objectReferenceValue = alertGroup;
+        so.FindProperty("alertIcon").objectReferenceValue = warnIcon.GetComponent<Image>();
+        so.FindProperty("alertTitleText").objectReferenceValue = aTitle;
+        so.FindProperty("alertBodyText").objectReferenceValue = aBody;
 
         // 3. TOP-RIGHT: Slanted Remaining Time Pill + Stopwatch Icon
         GameObject timePill = CreateSprite("TimePill", root.transform,
