@@ -4,204 +4,142 @@ using UnityEngine;
 public class ShieldController : MonoBehaviour
 {
     [Header("Settings")]
-    [SerializeField] private float shieldDuration = 5f;
+    [SerializeField] private float shieldDuration = 6f;
+    [SerializeField] private float maxDuration = 15f;
     [SerializeField] private float visualLeadTime = 0.25f;
-
 
     [Header("Visual")]
     [SerializeField] private GameObject shieldVisual;
-
-    [SerializeField] private float shieldScale = 1.4f;
+    [SerializeField] private float shieldScale = 1.5f;
     [SerializeField] private float scaleDuration = 0.25f;
 
-
     private float remainingTime;
-
     private Coroutine scaleCoroutine;
-
     private bool visualDeactivated;
 
-
-    public bool IsActive =>
-        remainingTime > 0f;
-
-
-    public float RemainingTime =>
-        remainingTime;
-
+    public bool IsActive => remainingTime > 0f;
+    public float RemainingTime => Mathf.Max(0f, remainingTime);
 
     private void Awake()
     {
         if (shieldVisual == null)
             return;
 
-
         shieldVisual.SetActive(true);
-
-        shieldVisual.transform.localScale =
-            Vector3.zero;
+        shieldVisual.transform.localScale = Vector3.zero;
     }
 
+    private void OnEnable()
+    {
+        GameEvents.GameOver += ForceDeactivate;
+        GameEvents.Victory += ForceDeactivate;
+    }
+
+    private void OnDisable()
+    {
+        GameEvents.GameOver -= ForceDeactivate;
+        GameEvents.Victory -= ForceDeactivate;
+    }
 
     private void Update()
     {
         if (!IsActive)
             return;
 
-
         remainingTime -= Time.deltaTime;
 
-
-        // Visual کمی زودتر از خود Shield خاموش شود
-        if (!visualDeactivated &&
-            remainingTime <= visualLeadTime)
+        if (!visualDeactivated && remainingTime <= visualLeadTime)
         {
             visualDeactivated = true;
-
             DeactivateShieldVisual();
         }
-
 
         if (remainingTime <= 0f)
         {
             remainingTime = 0f;
-
             DeactivateShield();
         }
     }
 
-
     public void Activate()
     {
-        remainingTime =
-            shieldDuration;
+        // Picking up a Shield while already active MUST NOT double/stack shields — ONLY extend remaining time!
+        if (IsActive)
+        {
+            remainingTime = Mathf.Min(remainingTime + shieldDuration, Mathf.Max(shieldDuration, maxDuration));
 
+            if (visualDeactivated && shieldVisual != null)
+            {
+                visualDeactivated = false;
+                StartScaleAnimation(shieldVisual.transform.localScale, Vector3.one * shieldScale);
+            }
+            return;
+        }
 
+        remainingTime = shieldDuration;
         visualDeactivated = false;
 
-
         ActivateShieldVisual();
-
-
         GameEvents.RaiseShieldActivated();
     }
-
 
     public void Consume()
     {
         if (!IsActive)
             return;
 
-
         remainingTime = 0f;
-
-
         DeactivateShield();
     }
-
 
     private void DeactivateShield()
     {
         DeactivateShieldVisual();
-
-
         GameEvents.RaiseShieldDeactivated();
     }
-
 
     private void ActivateShieldVisual()
     {
         if (shieldVisual == null)
             return;
 
-
         shieldVisual.SetActive(true);
-
-
-        StartScaleAnimation(
-            Vector3.zero,
-            Vector3.one * shieldScale
-        );
+        StartScaleAnimation(Vector3.zero, Vector3.one * shieldScale);
     }
-
 
     private void DeactivateShieldVisual()
     {
         if (shieldVisual == null)
             return;
 
-
-        StartScaleAnimation(
-            shieldVisual.transform.localScale,
-            Vector3.zero
-        );
+        StartScaleAnimation(shieldVisual.transform.localScale, Vector3.zero);
     }
 
-
-    private void StartScaleAnimation(
-        Vector3 from,
-        Vector3 to)
+    private void StartScaleAnimation(Vector3 from, Vector3 to)
     {
         if (scaleCoroutine != null)
             StopCoroutine(scaleCoroutine);
 
-
-        scaleCoroutine =
-            StartCoroutine(
-                ScaleAnimation(from, to)
-            );
+        scaleCoroutine = StartCoroutine(ScaleAnimation(from, to));
     }
 
-
-    private IEnumerator ScaleAnimation(
-        Vector3 from,
-        Vector3 to)
+    private IEnumerator ScaleAnimation(Vector3 from, Vector3 to)
     {
-        shieldVisual.transform.localScale =
-            from;
-
-
+        shieldVisual.transform.localScale = from;
         float elapsed = 0f;
-
 
         while (elapsed < scaleDuration)
         {
             elapsed += Time.deltaTime;
-
-
-            float t =
-                Mathf.Clamp01(
-                    elapsed /
-                    scaleDuration
-                );
-
-
-            t = Mathf.SmoothStep(
-                0f,
-                1f,
-                t
-            );
-
-
-            shieldVisual.transform.localScale =
-                Vector3.Lerp(
-                    from,
-                    to,
-                    t
-                );
-
-
+            float t = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / scaleDuration));
+            shieldVisual.transform.localScale = Vector3.Lerp(from, to, t);
             yield return null;
         }
 
-
-        shieldVisual.transform.localScale =
-            to;
-
-
+        shieldVisual.transform.localScale = to;
         scaleCoroutine = null;
     }
-    
+
     public void ForceDeactivate()
     {
         if (!IsActive)
@@ -211,7 +149,6 @@ public class ShieldController : MonoBehaviour
         visualDeactivated = true;
 
         DeactivateShieldVisual();
-
         GameEvents.RaiseShieldDeactivated();
     }
 }

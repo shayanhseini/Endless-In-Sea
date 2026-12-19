@@ -9,9 +9,9 @@ using DroneVision;
 /// </summary>
 public class PlaneController : MonoBehaviour
 {
-    [Header("Movement Bounds (Left / Right Only)")]
-    [SerializeField] private float xLimit = 6.5f;
-    [SerializeField] private float edgeCushionWidth = 0.85f;
+    [Header("Movement Bounds (Wide Sea Strait — Left / Right Only)")]
+    [SerializeField] private float xLimit = 10.5f;
+    [SerializeField] private float edgeCushionWidth = 1.25f;
 
     [Header("Vessel Selection & Models")]
     [SerializeField] private GameObject usvVisualRoot;
@@ -274,6 +274,25 @@ public class PlaneController : MonoBehaviour
     public void SetExternalHorizontalInput(float value)
     {
         externalHorizontalInput = Mathf.Clamp(value, -1f, 1f);
+    }
+
+    /// <summary>
+    /// Smoothly deflects the vessel away from island side walls without trapping it (CV-friendly).
+    /// </summary>
+    public void ApplyExternalLateralDeflection(float impulseVelocity, float dt)
+    {
+        if (!canControl || isAutoPilot)
+            return;
+
+        float sign = Mathf.Sign(impulseVelocity);
+        if (Mathf.Sign(lateralVelocity) != sign || Mathf.Abs(lateralVelocity) < Mathf.Abs(impulseVelocity))
+        {
+            lateralVelocity = Mathf.Lerp(lateralVelocity, impulseVelocity, 1f - Mathf.Exp(-14f * dt));
+        }
+
+        Vector3 pos = transform.position;
+        pos.x = Mathf.Clamp(pos.x + impulseVelocity * 0.45f * dt, -xLimit, xLimit);
+        transform.position = pos;
     }
 
     private void ReadHorizontalInput(float dt)

@@ -21,10 +21,11 @@ public class DifficultyManager : MonoBehaviour
     [SerializeField] private int maxScore = 500;
 
     [Header("Shield & Power-Up Defaults")]
+    [SerializeField] private bool enableCoins = false;
     [SerializeField] private bool startWithShield = true;
     [SerializeField] private int shieldDisableScore = 100;
     [SerializeField] private bool startWithSpeedPowerUp = true;
-    [SerializeField] private int speedPowerUpEnableScore = 150;
+    [SerializeField] private int speedPowerUpEnableScore = 0;
 
     [Header("Easy Settings")]
     [SerializeField] private int easyStartObstacles = 1;
@@ -154,56 +155,71 @@ public class DifficultyManager : MonoBehaviour
         {
             LoadSavedDifficulty();
         }
-        float timeProgress = 0f;
+        float courseProgress = 0f;
         if (GameManager.Instance != null && GameManager.Instance.State == GameState.Playing)
         {
-            float duration = GameManager.Instance.GameDuration > 0f ? GameManager.Instance.GameDuration : 65f;
-            timeProgress = Mathf.Clamp01((duration - GameManager.Instance.RemainingTime) / duration);
+            courseProgress = GameManager.Instance.CourseProgress;
         }
 
-        float scoreProgress = Mathf.Clamp01((float)currentScore / Mathf.Max(1, maxScore));
-
-        // Blended progression: time progress guarantees scaling over 60 seconds
-        CurrentProgress = Mathf.Clamp01(Mathf.Max(timeProgress, scoreProgress * 0.8f));
+        // Physical course progression (0 -> 1 along the fixed strait course)
+        CurrentProgress = Mathf.Clamp01(courseProgress);
 
         switch (currentDifficulty)
         {
             case GameDifficulty.Easy:
                 ObstacleCount = Mathf.RoundToInt(Mathf.Lerp(easyStartObstacles, easyMaxObstacles, CurrentProgress));
-                CoinCount = Mathf.RoundToInt(Mathf.Lerp(12, 18, CurrentProgress));
+                CoinCount = enableCoins ? Mathf.RoundToInt(Mathf.Lerp(12, 18, CurrentProgress)) : 0;
                 break;
 
             case GameDifficulty.Hard:
                 ObstacleCount = Mathf.RoundToInt(Mathf.Lerp(hardStartObstacles, hardMaxObstacles, CurrentProgress));
-                CoinCount = Mathf.RoundToInt(Mathf.Lerp(5, 10, CurrentProgress));
+                CoinCount = enableCoins ? Mathf.RoundToInt(Mathf.Lerp(5, 10, CurrentProgress)) : 0;
                 break;
 
             case GameDifficulty.Normal:
             default:
                 ObstacleCount = Mathf.RoundToInt(Mathf.Lerp(normalStartObstacles, normalMaxObstacles, CurrentProgress));
-                CoinCount = Mathf.RoundToInt(Mathf.Lerp(8, 14, CurrentProgress));
+                CoinCount = enableCoins ? Mathf.RoundToInt(Mathf.Lerp(8, 14, CurrentProgress)) : 0;
                 break;
         }
 
-        HasSpeedPowerUp = startWithSpeedPowerUp && (currentScore >= speedPowerUpEnableScore || CurrentProgress >= 0.45f);
+        // Speed Boost spawns from the very start when enabled (no longer gated behind coin score)
+        HasSpeedPowerUp = startWithSpeedPowerUp && (speedPowerUpEnableScore <= 0 || currentScore >= speedPowerUpEnableScore || CurrentProgress >= 0.15f);
+    }
+
+    public int GetSpeedPowerUpCountForChunk()
+    {
+        if (!HasSpeedPowerUp)
+            return 0;
+
+        switch (currentDifficulty)
+        {
+            case GameDifficulty.Easy:
+                return 2;
+            case GameDifficulty.Hard:
+                return 1;
+            case GameDifficulty.Normal:
+            default:
+                return 2;
+        }
     }
 
     public int GetShieldCountForChunk()
     {
+        if (!startWithShield)
+            return 0;
+
         switch (currentDifficulty)
         {
             case GameDifficulty.Easy:
-                // Abundant shield balloons on Easy (2 to 4 per chunk)
-                return UnityEngine.Random.Range(2, 5);
+                return 3;
 
             case GameDifficulty.Hard:
-                // Rare shield balloons on Hard (30% chance for 1, otherwise 0)
-                return UnityEngine.Random.value < 0.30f ? 1 : 0;
+                return 1;
 
             case GameDifficulty.Normal:
             default:
-                // Balanced: 1 shield balloon per chunk
-                return 1;
+                return 2;
         }
     }
 

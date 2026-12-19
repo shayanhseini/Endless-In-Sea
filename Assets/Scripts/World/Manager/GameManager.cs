@@ -14,10 +14,12 @@ public class GameManager : MonoBehaviour
     [SerializeField] private WorldMovementManager worldMovement;
 
 
-    [Header("Game Timer")]
-    [SerializeField] private float gameDuration = 65f;
+    [Header("Game Timer & Fixed Time-Trial Course")]
+    [SerializeField] private float gameDuration = 75f;
+    [SerializeField] private float targetCourseWorldDistance = 856f;
 
     public float GameDuration => gameDuration;
+    public float TargetCourseWorldDistance => targetCourseWorldDistance;
 
     [Header("Auto Restart")]
     [SerializeField] private bool autoRestartEnabled = false;
@@ -30,7 +32,13 @@ public class GameManager : MonoBehaviour
     [SerializeField] private float autoStartDelay = 7f;
 
     public float RemainingTime { get; private set; }
-
+    public float ElapsedTime => Mathf.Clamp(gameDuration - RemainingTime, 0f, gameDuration);
+    public float WorldTravelled { get; private set; }
+    public float CourseProgress => targetCourseWorldDistance > 1f
+        ? Mathf.Clamp01(WorldTravelled / targetCourseWorldDistance)
+        : 0f;
+    public bool TimedOut { get; private set; }
+    public bool TargetMissed { get; private set; }
 
     public int Score { get; private set; }
 
@@ -41,6 +49,7 @@ public class GameManager : MonoBehaviour
     public GroundType CurrentGroundType { get; private set; }
     
     private bool gameTimeFinished;
+    private bool timerLockedForFinalStrike;
     private Coroutine autoRestartCoroutine;
     private float waitingTimer;
     private bool waitingForFirstInput = true;
@@ -60,10 +69,14 @@ public class GameManager : MonoBehaviour
         Score = 0;
 
         Distance = 0f;
+        WorldTravelled = 0f;
 
         RemainingTime = gameDuration;
 
         gameTimeFinished = false;
+        timerLockedForFinalStrike = false;
+        TimedOut = false;
+        TargetMissed = false;
 
         waitingForFirstInput = !AutoRestartNextRound;
         waitingTimer = 0f;
@@ -237,19 +250,32 @@ public class GameManager : MonoBehaviour
 
     private void UpdateDistance()
     {
-        if (worldMovement == null)
+        if (worldMovement == null || !worldMovement.IsMovementEnabled)
             return;
 
+        WorldTravelled += worldMovement.WorldSpeed * Time.deltaTime;
+        Distance += worldMovement.RealSpeed * Time.deltaTime;
+    }
 
-        Distance +=
-            worldMovement.RealSpeed *
-            Time.deltaTime;
+
+    public void LockTimerForFinalStrike()
+    {
+        timerLockedForFinalStrike = true;
+    }
+
+    public void TriggerTargetMissed()
+    {
+        if (State != GameState.Playing)
+            return;
+
+        TargetMissed = true;
+        GameOver();
     }
 
 
     private void UpdateTimer()
     {
-        if (gameTimeFinished)
+        if (gameTimeFinished || timerLockedForFinalStrike)
             return;
 
         RemainingTime -= Time.deltaTime;
@@ -258,8 +284,9 @@ public class GameManager : MonoBehaviour
         {
             RemainingTime = 0f;
             gameTimeFinished = true;
+            TimedOut = true;
 
-            GameEvents.RaiseGameTimeFinished();
+            GameOver();
         }
     }
 

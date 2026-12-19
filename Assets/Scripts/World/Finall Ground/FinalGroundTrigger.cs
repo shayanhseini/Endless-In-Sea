@@ -38,31 +38,14 @@ public class FinalGroundTrigger : MonoBehaviour
         if (triggered)
             return;
 
-
         if (!other.CompareTag("Player"))
             return;
 
-
         triggered = true;
 
-        if (planeController == null)
-        {
-            planeController = other.GetComponent<PlaneController>();
-            if (planeController == null)
-                planeController = other.GetComponentInParent<PlaneController>();
-        }
-
-
-        if (planeController != null)
-        {
-            planeController.StartFinalAutoPilot(
-                finalTarget
-            );
-
-            LaunchFinalMissile();
-        }
-        
-        Debug.Log("FinalGroundTrigger entered");
+        // Player retains 100% manual steering control to aim and ram the Target Warship directly!
+        GameEvents.RaiseFinalGroundActivated(finalTarget);
+        Debug.Log("[FinalGroundTrigger] Final bay entered — manual target strike active.");
     }
 
 

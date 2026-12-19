@@ -29,6 +29,8 @@ public class WorldChunk : MonoBehaviour
     private Transform finalTarget;
 
     private bool finalGroundOptimized;
+    private GameObject activeEnvironment;
+    private static int s_lastSelectedVariantIndex = -1;
 
     private void Awake()
     {
@@ -204,19 +206,37 @@ public class WorldChunk : MonoBehaviour
 
         DisableFinalGround();
 
-        RandomizeEnvironment(
+        activeEnvironment = RandomizeEnvironment(
             groundType,
             difficultyManager
         );
 
+        ChunkContent variantContent = activeEnvironment != null
+            ? activeEnvironment.GetComponent<ChunkContent>()
+            : null;
 
-        if (content != null && difficultyManager != null)
+        if (variantContent != null)
+        {
+            if (content != null)
+                content.DisableContent();
+
+            if (difficultyManager != null)
+            {
+                variantContent.ApplyDifficulty(
+                    difficultyManager.CoinCount,
+                    difficultyManager.ObstacleCount,
+                    difficultyManager.GetShieldCountForChunk(),
+                    difficultyManager.GetSpeedPowerUpCountForChunk()
+                );
+            }
+        }
+        else if (content != null && difficultyManager != null)
         {
             content.ApplyDifficulty(
                 difficultyManager.CoinCount,
                 difficultyManager.ObstacleCount,
                 difficultyManager.GetShieldCountForChunk(),
-                difficultyManager.HasSpeedPowerUp
+                difficultyManager.GetSpeedPowerUpCountForChunk()
             );
         }
     }
@@ -228,6 +248,12 @@ public class WorldChunk : MonoBehaviour
         if (content != null)
         {
             content.DisableContent();
+        }
+
+        if (activeEnvironment != null)
+        {
+            ChunkContent vc = activeEnvironment.GetComponent<ChunkContent>();
+            if (vc != null) vc.DisableContent();
         }
 
 
@@ -254,7 +280,7 @@ public class WorldChunk : MonoBehaviour
     }
 
 
-    private void RandomizeEnvironment(
+    private GameObject RandomizeEnvironment(
         GroundType groundType,
         DifficultyManager difficultyManager = null)
     {
@@ -269,7 +295,7 @@ public class WorldChunk : MonoBehaviour
 
         if (variants == null ||
             variants.Length == 0)
-            return;
+            return null;
 
 
         int randomIndex =
@@ -278,13 +304,20 @@ public class WorldChunk : MonoBehaviour
                 variants.Length
             );
 
+        // Avoid repeating the exact same strait/fork variant back-to-back
+        if (variants.Length > 1 && randomIndex == s_lastSelectedVariantIndex)
+        {
+            randomIndex = (randomIndex + Random.Range(1, variants.Length)) % variants.Length;
+        }
+        s_lastSelectedVariantIndex = randomIndex;
+
 
         GameObject selectedEnvironment =
             variants[randomIndex];
 
 
         if (selectedEnvironment == null)
-            return;
+            return null;
 
 
         selectedEnvironment.SetActive(true);
@@ -300,6 +333,8 @@ public class WorldChunk : MonoBehaviour
         {
             holder.ResetMissile(difficultyManager);
         }
+
+        return selectedEnvironment;
     }
 
 

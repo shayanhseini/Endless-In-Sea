@@ -80,10 +80,10 @@ public struct SeaVesselProfile
             hullHalfBeam = 0.95f,
             waterlineOffset = -0.06f,
 
-            maxLateralSpeed = 12.2f,
-            lateralAcceleration = 22f,
+            maxLateralSpeed = 14.5f,
+            lateralAcceleration = 26f,
             lateralWaterDrag = 8.5f,
-            inputResponsiveness = 8.5f,
+            inputResponsiveness = 9.0f,
             driftSlipFactor = 0.12f,
 
             worldSpeedMultiplier = 0.96f,
@@ -133,10 +133,10 @@ public struct SeaVesselProfile
             hullHalfBeam = 0.78f,
             waterlineOffset = 0.16f,
 
-            maxLateralSpeed = 17.5f,
-            lateralAcceleration = 32f,
+            maxLateralSpeed = 20.5f,
+            lateralAcceleration = 38f,
             lateralWaterDrag = 5.2f,
-            inputResponsiveness = 13f,
+            inputResponsiveness = 13.5f,
             driftSlipFactor = 0.42f,
 
             worldSpeedMultiplier = 1.12f,

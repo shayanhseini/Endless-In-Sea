@@ -8,243 +8,180 @@ public class SpeedPowerUpController : MonoBehaviour
     [SerializeField] private GameManager gameManager;
     [SerializeField] private PlaneCameraController planeCameraController;
 
-
     [Header("Settings")]
-    [SerializeField] private float duration = 5f;
-    [SerializeField] private float speedMultiplier = 1.5f;
-    [SerializeField] private int bonusScore = 50;
-
+    [SerializeField] private float duration = 6f;
+    [SerializeField] private float maxDuration = 15f;
+    [SerializeField] private float speedMultiplier = 1.90f;
+    [SerializeField] private int bonusScore = 0;
 
     [Header("Speed Transition")]
-    [SerializeField] private float speedTransitionDuration = 0.25f;
-
+    [SerializeField] private float speedTransitionDuration = 0.35f;
 
     [Header("Speed Particle")]
     [SerializeField] private ParticleSystem speedParticle;
     [SerializeField] private float particleMultiplier = 2f;
 
-
     private float initialParticleRate;
-
     private float remainingTime;
 
     private Coroutine powerUpCoroutine;
     private Coroutine speedTransitionCoroutine;
 
-
     public bool IsActive { get; private set; }
-
+    public float RemainingTime => IsActive ? Mathf.Max(0f, remainingTime) : 0f;
+    public float Duration => duration;
 
     private void Awake()
     {
+        if (worldMovement == null) worldMovement = FindFirstObjectByType<WorldMovementManager>();
+        if (gameManager == null) gameManager = FindFirstObjectByType<GameManager>();
+        if (planeCameraController == null) planeCameraController = FindFirstObjectByType<PlaneCameraController>();
+
         if (speedParticle != null)
         {
-            var emission =
-                speedParticle.emission;
-
-            initialParticleRate =
-                emission.rateOverTime.constant;
+            var emission = speedParticle.emission;
+            initialParticleRate = emission.rateOverTime.constant;
         }
     }
 
+    private void OnEnable()
+    {
+        GameEvents.GameOver += ForceDeactivate;
+        GameEvents.Victory += ForceDeactivate;
+    }
+
+    private void OnDisable()
+    {
+        GameEvents.GameOver -= ForceDeactivate;
+        GameEvents.Victory -= ForceDeactivate;
+    }
 
     public void Activate()
     {
-        // اگر PowerUp از قبل فعال است،
-        // فقط زمان آن را Refresh کن.
+        // Picking up Speed Boost while already active MUST NOT stack speed — ONLY extend remaining time!
         if (IsActive)
         {
-            remainingTime = duration;
-
+            remainingTime = Mathf.Min(remainingTime + duration, Mathf.Max(duration, maxDuration));
             return;
         }
 
-
         IsActive = true;
-
         remainingTime = duration;
 
+        SetParticleRate(particleMultiplier);
 
-        // Particle
-        SetParticleRate(
-            particleMultiplier
-        );
-
-
-        // FOV
         if (planeCameraController != null)
-        {
             planeCameraController.SetSpeedFOV(true);
-        }
 
-
-        // Event فقط یک بار
         GameEvents.RaiseSpeedBoostActivated();
 
-
-        // اگر Transition قبلی وجود دارد متوقفش کن
         if (speedTransitionCoroutine != null)
+            StopCoroutine(speedTransitionCoroutine);
+
+        if (worldMovement != null)
         {
-            StopCoroutine(
-                speedTransitionCoroutine
+            speedTransitionCoroutine = StartCoroutine(
+                ChangeSpeedMultiplier(worldMovement.SpeedMultiplier, speedMultiplier)
             );
         }
 
-
-        speedTransitionCoroutine =
-            StartCoroutine(
-                ChangeSpeedMultiplier(
-                    worldMovement.SpeedMultiplier,
-                    speedMultiplier
-                )
-            );
-
-
-        // مدیریت زمان
         if (powerUpCoroutine != null)
-        {
-            StopCoroutine(
-                powerUpCoroutine
-            );
-        }
+            StopCoroutine(powerUpCoroutine);
 
-
-        powerUpCoroutine =
-            StartCoroutine(
-                PowerUpRoutine()
-            );
+        powerUpCoroutine = StartCoroutine(PowerUpRoutine());
     }
 
+    public void ForceDeactivate()
+    {
+        if (!IsActive)
+            return;
+
+        IsActive = false;
+        remainingTime = 0f;
+
+        if (powerUpCoroutine != null)
+        {
+            StopCoroutine(powerUpCoroutine);
+            powerUpCoroutine = null;
+        }
+
+        if (speedTransitionCoroutine != null)
+        {
+            StopCoroutine(speedTransitionCoroutine);
+            speedTransitionCoroutine = null;
+        }
+
+        SetParticleRate(1f);
+
+        if (planeCameraController != null)
+            planeCameraController.SetSpeedFOV(false);
+
+        if (worldMovement != null)
+            worldMovement.SetSpeedMultiplier(1f);
+
+        GameEvents.RaiseSpeedBoostDeactivated();
+    }
 
     private IEnumerator PowerUpRoutine()
     {
         while (remainingTime > 0f)
         {
-            remainingTime -=
-                Time.deltaTime;
-
+            remainingTime -= Time.deltaTime;
             yield return null;
         }
 
-
-        // PowerUp تمام شده
         IsActive = false;
-
-
+        remainingTime = 0f;
         powerUpCoroutine = null;
 
-
-        // Event فقط یک بار
         GameEvents.RaiseSpeedBoostDeactivated();
-
-
-        // Particle
         SetParticleRate(1f);
 
-
-        // FOV
         if (planeCameraController != null)
-        {
             planeCameraController.SetSpeedFOV(false);
-        }
 
-
-        // برگشت سرعت
         if (speedTransitionCoroutine != null)
+            StopCoroutine(speedTransitionCoroutine);
+
+        if (worldMovement != null)
         {
-            StopCoroutine(
-                speedTransitionCoroutine
+            speedTransitionCoroutine = StartCoroutine(
+                ChangeSpeedMultiplier(worldMovement.SpeedMultiplier, 1f)
             );
         }
 
-
-        speedTransitionCoroutine =
-            StartCoroutine(
-                ChangeSpeedMultiplier(
-                    worldMovement.SpeedMultiplier,
-                    1f
-                )
-            );
-
-
-        // پاداش پایان PowerUp
         if (gameManager != null)
-        {
-            gameManager.AddScore(
-                bonusScore
-            );
-        }
+            gameManager.AddScore(bonusScore);
     }
 
-
-    private IEnumerator ChangeSpeedMultiplier(
-        float from,
-        float to)
+    private IEnumerator ChangeSpeedMultiplier(float from, float to)
     {
         float elapsed = 0f;
 
-
-        while (
-            elapsed <
-            speedTransitionDuration)
+        while (elapsed < speedTransitionDuration)
         {
-            elapsed +=
-                Time.deltaTime;
+            elapsed += Time.deltaTime;
+            float t = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / speedTransitionDuration));
+            float multiplier = Mathf.Lerp(from, to, t);
 
-
-            float t =
-                Mathf.Clamp01(
-                    elapsed /
-                    speedTransitionDuration
-                );
-
-
-            t = Mathf.SmoothStep(
-                0f,
-                1f,
-                t
-            );
-
-
-            float multiplier =
-                Mathf.Lerp(
-                    from,
-                    to,
-                    t
-                );
-
-
-            worldMovement.SetSpeedMultiplier(
-                multiplier
-            );
-
+            if (worldMovement != null)
+                worldMovement.SetSpeedMultiplier(multiplier);
 
             yield return null;
         }
 
-
-        worldMovement.SetSpeedMultiplier(
-            to
-        );
-
+        if (worldMovement != null)
+            worldMovement.SetSpeedMultiplier(to);
 
         speedTransitionCoroutine = null;
     }
 
-
-    private void SetParticleRate(
-        float multiplier)
+    private void SetParticleRate(float multiplier)
     {
         if (speedParticle == null)
             return;
 
-
-        var emission =
-            speedParticle.emission;
-
-
-        emission.rateOverTime =
-            initialParticleRate *
-            multiplier;
+        var emission = speedParticle.emission;
+        emission.rateOverTime = initialParticleRate * multiplier;
     }
 }

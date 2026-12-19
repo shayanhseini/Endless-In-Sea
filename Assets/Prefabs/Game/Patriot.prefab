@@ -66,7 +66,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: c2262d016fdce7944adb61a77cc587cc, type: 2}
+  - {fileID: 2100000, guid: 103790cf590003540b9b058d65c31f15, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -142,7 +142,7 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 26, y: 8, z: 26}
+  m_Size: {x: 36, y: 8, z: 28}
   m_Center: {x: 0, y: 2, z: -35}
 --- !u!114 &411897378625764965
 MonoBehaviour:
@@ -223,7 +223,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: c2262d016fdce7944adb61a77cc587cc, type: 2}
+  - {fileID: 2100000, guid: 103790cf590003540b9b058d65c31f15, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -313,7 +313,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 31ba13e43ee7cfe4d9844732ad304ac8, type: 2}
+  - {fileID: 2100000, guid: 335f1b5ccba67464a83272c446bb83f0, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -491,7 +491,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 722908c72bc3dce40a74378556f9b146, type: 2}
+  - {fileID: 2100000, guid: e9be08f52397f0145be2b5b1e29027a5, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -571,6 +571,14 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 6687239199351522082, guid: 1550c0187cb96d844aaaac44c21b82ed, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: c8b9de4e0398fcc4493a78bb82cc8ce2, type: 2}
+    - target: {fileID: 8863231795573647454, guid: 1550c0187cb96d844aaaac44c21b82ed, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: c8b9de4e0398fcc4493a78bb82cc8ce2, type: 2}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []

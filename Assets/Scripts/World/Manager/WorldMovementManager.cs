@@ -179,22 +179,9 @@ public class WorldMovementManager : MonoBehaviour
 
     private void UpdateWorldSpeed()
     {
-        float targetSpeed =
+        WorldSpeed =
             BaseWorldSpeed *
             SpeedMultiplier *
             VesselSpeedMultiplier;
-
-
-        if (targetSpeed >= WorldSpeed)
-        {
-            WorldSpeed = targetSpeed;
-        }
-        else
-        {
-            if (SpeedMultiplier <= 1f)
-            {
-                WorldSpeed = targetSpeed;
-            }
-        }
     }
 }

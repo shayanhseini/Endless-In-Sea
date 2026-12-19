@@ -13,12 +13,19 @@ public class ChunkContent : MonoBehaviour
         int coinCount,
         int obstacleCount,
         int shieldCount,
-        bool hasSpeedPowerUp)
+        int speedPowerUpCount)
     {
-        ActivateRandomObjects(
-            coins,
-            coinCount
-        );
+        if (coinCount > 0)
+        {
+            ActivateRandomObjects(
+                coins,
+                coinCount
+            );
+        }
+        else
+        {
+            DisableAll(coins);
+        }
 
 
         ActivateRandomObjects(
@@ -42,17 +49,32 @@ public class ChunkContent : MonoBehaviour
 
 
         // Speed Power-Up
-        if (hasSpeedPowerUp)
+        if (speedPowerUpCount > 0)
         {
             ActivateRandomObjects(
                 speedPowerUps,
-                1
+                speedPowerUpCount
             );
         }
         else
         {
             DisableAll(speedPowerUps);
         }
+    }
+
+
+    public void ApplyDifficulty(
+        int coinCount,
+        int obstacleCount,
+        int shieldCount,
+        bool hasSpeedPowerUp)
+    {
+        ApplyDifficulty(
+            coinCount,
+            obstacleCount,
+            shieldCount,
+            hasSpeedPowerUp ? 1 : 0
+        );
     }
 
 

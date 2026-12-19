@@ -21,7 +21,7 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: SeaSurface_Gray
-  m_Shader: {fileID: 4800000, guid: 933532a4fcc9baf4fa0491de14d08ed7, type: 3}
+  m_Shader: {fileID: 4800000, guid: 50e1337748c46c149a83f5a4a6757225, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []
@@ -30,8 +30,7 @@ Material:
   m_EnableInstancingVariants: 0
   m_DoubleSidedGI: 0
   m_CustomRenderQueue: -1
-  stringTagMap:
-    RenderType: Opaque
+  stringTagMap: {}
   disabledShaderPasses:
   - MOTIONVECTORS
   m_LockedProperties: 
@@ -40,7 +39,7 @@ Material:
     m_TexEnvs:
     - _BaseMap:
         m_Texture: {fileID: 2800000, guid: 473842850ab6e9146914707ad817fea4, type: 3}
-        m_Scale: {x: 20, y: 22}
+        m_Scale: {x: 84, y: 22}
         m_Offset: {x: 0, y: 0}
     - _BumpMap:
         m_Texture: {fileID: 0}
@@ -82,6 +81,14 @@ Material:
         m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _WaveFoamTex:
+        m_Texture: {fileID: 2800000, guid: 1e188c83bdf1d8543a851e32f2acec80, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _WaveNormalA:
+        m_Texture: {fileID: 2800000, guid: 7231a5b08cc4c9e428741f4624df50ef, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - unity_Lightmaps:
         m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
@@ -105,16 +112,21 @@ Material:
     - _ClearCoatMask: 0
     - _ClearCoatSmoothness: 0
     - _Cull: 2
+    - _CurvatureScale: 1
     - _Cutoff: 0.5
     - _DetailAlbedoMapScale: 1
     - _DetailNormalMapScale: 1
     - _DstBlend: 0
     - _DstBlendAlpha: 0
     - _EnvironmentReflections: 1
+    - _FoamCrestThreshold: 0.74
+    - _FoamIntensity: 0.55
+    - _FoamThreshold: 0.86
     - _GlossMapScale: 0
     - _Glossiness: 0.55
     - _GlossyReflections: 0
     - _Metallic: 0.05
+    - _NormalStrength: 1.35
     - _OcclusionStrength: 1
     - _Parallax: 0.005
     - _QueueOffset: 0
@@ -122,16 +134,32 @@ Material:
     - _Smoothness: 0.55
     - _SmoothnessTextureChannel: 0
     - _SpecularHighlights: 1
+    - _SpecularPower: 260
+    - _SpecularStrength: 2.4
     - _SrcBlend: 1
     - _SrcBlendAlpha: 1
     - _Surface: 0
+    - _TilingA: 0.036
+    - _TilingB: 0.074
+    - _TilingDetail: 0.175
+    - _WaveScale: 0.42
+    - _WaveSpeed: 1
     - _WorkflowMode: 1
     - _XRMotionVectorsPass: 1
     - _ZWrite: 1
     m_Colors:
-    - _BaseColor: {r: 0.32, g: 0.34, b: 0.37, a: 1}
+    - _BaseColor: {r: 0.5, g: 0.53, b: 0.57, a: 1}
     - _Color: {r: 0.31999996, g: 0.33999997, b: 0.36999997, a: 1}
+    - _CrestColor: {r: 0.22, g: 0.68, b: 0.78, a: 1}
+    - _DeepColor: {r: 0.015, g: 0.14, b: 0.27, a: 1}
     - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
+    - _FoamColor: {r: 0.95, g: 0.99, b: 1, a: 1}
+    - _HorizonReflectColor: {r: 0.6, g: 0.83, b: 0.96, a: 1}
+    - _MidColor: {r: 0.04, g: 0.34, b: 0.5, a: 1}
+    - _SSSColor: {r: 0.1, g: 0.72, b: 0.76, a: 1}
+    - _ShallowColor: {r: 0.07, g: 0.49, b: 0.66, a: 1}
+    - _SkyHorizonColor: {r: 0.64, g: 0.84, b: 0.95, a: 1}
+    - _SkyZenithColor: {r: 0.18, g: 0.48, b: 0.8, a: 1}
     - _SpecColor: {r: 0.19999996, g: 0.19999996, b: 0.19999996, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

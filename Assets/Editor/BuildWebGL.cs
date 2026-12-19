@@ -83,6 +83,80 @@ public static class BuildWebGL
             return;
         }
 
+        if (content == "upgrade_ocean_water")
+        {
+            if (EditorApplication.isPlaying || EditorApplication.isPlayingOrWillChangePlaymode)
+            {
+                Debug.Log("[BuildWebGL] Exiting Play Mode before upgrading Persian Gulf water...");
+                EditorApplication.isPlaying = false;
+                File.WriteAllText(TriggerPath, "upgrade_ocean_water");
+                return;
+            }
+            Debug.Log("[BuildWebGL] Running PersianGulfWaterUpgrader.UpgradeOceanWater()...");
+            PersianGulfWaterUpgrader.UpgradeOceanWater();
+            File.WriteAllText(StatusPath, "OCEAN_WATER_UPGRADED");
+            return;
+        }
+
+        if (content == "build_persian_gulf")
+        {
+            if (EditorApplication.isPlaying || EditorApplication.isPlayingOrWillChangePlaymode)
+            {
+                Debug.Log("[BuildWebGL] Exiting Play Mode before running PersianGulfWorldBuilder...");
+                EditorApplication.isPlaying = false;
+                File.WriteAllText(TriggerPath, "build_persian_gulf");
+                return;
+            }
+            Debug.Log("[BuildWebGL] Running PersianGulfWorldBuilder.BuildPersianGulfWorld()...");
+            PersianGulfWorldBuilder.BuildPersianGulfWorld();
+            File.WriteAllText(StatusPath, "PERSIAN_GULF_BUILT");
+            return;
+        }
+
+        if (content == "setup_curved_world")
+        {
+            if (EditorApplication.isPlaying || EditorApplication.isPlayingOrWillChangePlaymode)
+            {
+                Debug.Log("[BuildWebGL] Exiting Play Mode before running CurvedSeaWorldSetup...");
+                EditorApplication.isPlaying = false;
+                File.WriteAllText(TriggerPath, "setup_curved_world");
+                return;
+            }
+            Debug.Log("[BuildWebGL] Running CurvedSeaWorldSetup.Apply()...");
+            CurvedSeaWorldSetup.Apply();
+            File.WriteAllText(StatusPath, "CURVED_WORLD_APPLIED");
+            return;
+        }
+
+        if (content == "build_sea_strait")
+        {
+            if (EditorApplication.isPlaying || EditorApplication.isPlayingOrWillChangePlaymode)
+            {
+                Debug.Log("[BuildWebGL] Exiting Play Mode before running SeaStraitCourseBuilder...");
+                EditorApplication.isPlaying = false;
+                File.WriteAllText(TriggerPath, "build_sea_strait");
+                return;
+            }
+            Debug.Log("[BuildWebGL] Running SeaStraitCourseBuilder.BuildCourse()...");
+            SeaStraitCourseBuilder.BuildCourse();
+            File.WriteAllText(StatusPath, "SEA_STRAIT_BUILT");
+            return;
+        }
+
+        if (content == "build_local_test")
+        {
+            if (EditorApplication.isPlaying || EditorApplication.isPlayingOrWillChangePlaymode)
+            {
+                Debug.Log("[BuildWebGL] Exiting Play Mode before building local WebGL test...");
+                EditorApplication.isPlaying = false;
+                File.WriteAllText(TriggerPath, "build_local_test");
+                return;
+            }
+            Debug.Log("[BuildWebGL] Running PerformLocalTestBuild()...");
+            PerformLocalTestBuild();
+            return;
+        }
+
         if (content == "build_naval_ui")
         {
             if (EditorApplication.isPlaying || EditorApplication.isPlayingOrWillChangePlaymode)
@@ -138,6 +212,118 @@ public static class BuildWebGL
         }
 
         PerformBuild();
+    }
+
+    [MenuItem("Build/Build Local WebGL Test (Endless In Sea)")]
+    public static void PerformLocalTestBuild()
+    {
+        const string localOutputFolder = "Builds/WebGL_LocalTest";
+        try
+        {
+            File.WriteAllText(StatusPath, "BUILDING_LOCAL_TEST");
+            Debug.Log("[BuildWebGL] Configuring Endless In Sea Local WebGL Test Build...");
+
+            PlayerSettings.productName = "Endless In Sea";
+            PlayerSettings.bundleVersion = "0.2." + DateTime.UtcNow.ToString("yyMMddHHmm");
+            PlayerSettings.WebGL.template = "PROJECT:SeaLocal";
+
+            // Fast, zero-friction local WebGL settings (works on any local HTTP server without header errors)
+            PlayerSettings.stripEngineCode = true;
+            PlayerSettings.SetManagedStrippingLevel(UnityEditor.Build.NamedBuildTarget.WebGL, ManagedStrippingLevel.Minimal);
+            PlayerSettings.SetIl2CppCompilerConfiguration(UnityEditor.Build.NamedBuildTarget.WebGL, Il2CppCompilerConfiguration.Release);
+            PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Disabled;
+            PlayerSettings.WebGL.decompressionFallback = false;
+            PlayerSettings.WebGL.nameFilesAsHashes = true;
+            PlayerSettings.WebGL.dataCaching = false;
+            PlayerSettings.WebGL.exceptionSupport = WebGLExceptionSupport.ExplicitlyThrownExceptionsOnly;
+            PlayerSettings.WebGL.memorySize = 256;
+
+            string[] scenes = { "Assets/Scenes/GameScene.unity" };
+            string fullOutputPath = Path.GetFullPath(localOutputFolder);
+            if (Directory.Exists(fullOutputPath))
+            {
+                string buildSub = Path.Combine(fullOutputPath, "Build");
+                if (Directory.Exists(buildSub))
+                {
+                    foreach (string f in Directory.GetFiles(buildSub))
+                        File.Delete(f);
+                }
+            }
+            else
+            {
+                Directory.CreateDirectory(fullOutputPath);
+            }
+
+            BuildPlayerOptions opts = new BuildPlayerOptions
+            {
+                scenes = scenes,
+                locationPathName = fullOutputPath,
+                target = BuildTarget.WebGL,
+                options = BuildOptions.None
+            };
+
+            BuildReport report = BuildPipeline.BuildPlayer(opts);
+            BuildSummary summary = report.summary;
+
+            if (summary.result == BuildResult.Succeeded)
+            {
+                WriteLocalTestRunners(fullOutputPath);
+                string info = $"LOCAL_SUCCESS:{summary.totalSize}:{summary.totalTime.TotalSeconds:F1}:{fullOutputPath}";
+                File.WriteAllText(StatusPath, info);
+                Debug.Log($"[BuildWebGL] LOCAL WEBGL BUILD SUCCEEDED in {summary.totalTime.TotalSeconds:F1}s! Output: {fullOutputPath}");
+            }
+            else
+            {
+                File.WriteAllText(StatusPath, $"LOCAL_FAILED:{summary.totalErrors}");
+                Debug.LogError($"[BuildWebGL] LOCAL WEBGL BUILD FAILED with {summary.totalErrors} errors!");
+            }
+        }
+        catch (Exception ex)
+        {
+            File.WriteAllText(StatusPath, $"LOCAL_ERROR:{ex.Message}");
+            Debug.LogException(ex);
+        }
+    }
+
+    private static void WriteLocalTestRunners(string outputDir)
+    {
+        // Copy root serve_webgl.py as self-contained serve_local.py inside the build folder
+        string rootServer = Path.GetFullPath("serve_webgl.py");
+        string localServer = Path.Combine(outputDir, "serve_local.py");
+        if (File.Exists(rootServer))
+        {
+            File.Copy(rootServer, localServer, true);
+        }
+
+        string batContent =
+            "@echo off\r\n" +
+            "title Endless In Sea - Local Web Test Server\r\n" +
+            "cd /d \"%~dp0\"\r\n" +
+            "echo ===============================================\r\n" +
+            "echo   Endless In Sea - Local WebGL Test Server\r\n" +
+            "echo ===============================================\r\n" +
+            "where python >nul 2>nul\r\n" +
+            "if %errorlevel%==0 (\r\n" +
+            "  python serve_local.py\r\n" +
+            "  goto :end\r\n" +
+            ")\r\n" +
+            "where py >nul 2>nul\r\n" +
+            "if %errorlevel%==0 (\r\n" +
+            "  py -3 serve_local.py\r\n" +
+            "  goto :end\r\n" +
+            ")\r\n" +
+            "where npx >nul 2>nul\r\n" +
+            "if %errorlevel%==0 (\r\n" +
+            "  start \"\" http://localhost:8085\r\n" +
+            "  npx --yes http-server . -p 8085 -c-1 --cors\r\n" +
+            "  goto :end\r\n" +
+            ")\r\n" +
+            "echo [ERROR] Python or Node.js is required to serve WebGL locally.\r\n" +
+            "echo Install Python 3 from https://www.python.org/ or use VS Code Live Server on index.html.\r\n" +
+            "pause\r\n" +
+            ":end\r\n";
+
+        File.WriteAllText(Path.Combine(outputDir, "Run_Local_Test.bat"), batContent);
     }
 
     public static void PerformBuild()

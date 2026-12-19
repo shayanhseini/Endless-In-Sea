@@ -207,18 +207,11 @@ public class ChunkManager : MonoBehaviour
             last.Length;
         
         chunk.MoveTo(position);
-        
-        float currentSpeed = worldMovement != null ? worldMovement.WorldSpeed : 10f;
-        float travelTimeToPlayer = position.z / Mathf.Max(1f, currentSpeed);
 
-        bool shouldActivateFinal = finalGroundPending;
-        if (!shouldActivateFinal && gameManager != null && gameManager.State == GameState.Playing)
-        {
-            if (gameManager.RemainingTime <= travelTimeToPlayer)
-            {
-                shouldActivateFinal = true;
-            }
-        }
+        // Fixed physical course for fair Time-Trial competition:
+        // The 1st recycled chunk always spawns the Final Open Bay & Target Warship (~500m ahead in mist),
+        // so EVERY run covers the exact same physical strait distance and Speed Boosts directly beat the clock!
+        bool shouldActivateFinal = !finalGroundActivated;
 
         if (shouldActivateFinal)
         {

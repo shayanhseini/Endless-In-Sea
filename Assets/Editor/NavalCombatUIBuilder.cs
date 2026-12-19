@@ -847,13 +847,100 @@ public static class NavalCombatUIBuilder
         BuildReferenceGameplayHUD(canvasObj.transform, so, pc);
         BuildMinimalPausePanel(canvasObj.transform, so);
         BuildMinimalEndPanel(canvasObj.transform, so);
+        BuildRecordsPanel(canvasObj.transform, so);
 
         so.ApplyModifiedPropertiesWithoutUndo();
         SetLayerRecursive(canvasObj, 5);
 
+        // Sync Time-Trial mission settings in GameScene.unity
+        ApplyTimeTrialSceneSettings(gm, dm);
+
         EditorSceneManager.MarkSceneDirty(scene);
         EditorSceneManager.SaveScene(scene);
-        Log("Built and saved clean minimal Sea_Canvas in GameScene.unity.");
+        Log("Built and saved clean minimal Time-Trial Sea_Canvas + Leaderboard in GameScene.unity.");
+    }
+
+    private static void ApplyTimeTrialSceneSettings(GameManager gm, DifficultyManager dm)
+    {
+        if (gm != null)
+        {
+            SerializedObject gso = new SerializedObject(gm);
+            gso.FindProperty("gameDuration").floatValue = 75f;
+            SerializedProperty pDist = gso.FindProperty("targetCourseWorldDistance");
+            if (pDist != null) pDist.floatValue = 856f;
+            gso.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        if (dm != null)
+        {
+            SerializedObject dso = new SerializedObject(dm);
+            SerializedProperty pCoins = dso.FindProperty("enableCoins");
+            if (pCoins != null) pCoins.boolValue = false;
+            dso.FindProperty("startWithShield").boolValue = true;
+            dso.FindProperty("startWithSpeedPowerUp").boolValue = true;
+            dso.FindProperty("speedPowerUpEnableScore").intValue = 0;
+            dso.FindProperty("easyBaseSpeed").floatValue = 11.2f;
+            dso.FindProperty("easyMaxSpeed").floatValue = 12.6f;
+            dso.FindProperty("normalBaseSpeed").floatValue = 11.8f;
+            dso.FindProperty("normalMaxSpeed").floatValue = 13.4f;
+            dso.FindProperty("hardBaseSpeed").floatValue = 12.6f;
+            dso.FindProperty("hardMaxSpeed").floatValue = 14.4f;
+            dso.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        SpeedPowerUpController spc = UnityEngine.Object.FindFirstObjectByType<SpeedPowerUpController>();
+        if (spc != null)
+        {
+            SerializedObject sso = new SerializedObject(spc);
+            sso.FindProperty("duration").floatValue = 6f;
+            SerializedProperty pMax = sso.FindProperty("maxDuration");
+            if (pMax != null) pMax.floatValue = 15f;
+            sso.FindProperty("speedMultiplier").floatValue = 1.90f;
+            sso.FindProperty("bonusScore").intValue = 0;
+            sso.FindProperty("speedTransitionDuration").floatValue = 0.35f;
+            sso.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        ShieldController shc = UnityEngine.Object.FindFirstObjectByType<ShieldController>();
+        if (shc != null)
+        {
+            SerializedObject shso = new SerializedObject(shc);
+            shso.FindProperty("shieldDuration").floatValue = 6f;
+            SerializedProperty pMax = shso.FindProperty("maxDuration");
+            if (pMax != null) pMax.floatValue = 15f;
+            shso.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        PlaneCameraController pcc = UnityEngine.Object.FindFirstObjectByType<PlaneCameraController>();
+        if (pcc != null)
+        {
+            SerializedObject cso = new SerializedObject(pcc);
+            cso.FindProperty("speedFOV").floatValue = 74f;
+            cso.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        SeaWorldCurvatureController curve = UnityEngine.Object.FindFirstObjectByType<SeaWorldCurvatureController>();
+        if (curve != null)
+        {
+            SerializedObject cuso = new SerializedObject(curve);
+            SerializedProperty pLen = cuso.FindProperty("curveLength");
+            if (pLen != null) pLen.floatValue = 680f;
+            cuso.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        CameraTransitionController camTrans = UnityEngine.Object.FindFirstObjectByType<CameraTransitionController>();
+        if (camTrans != null)
+        {
+            Sprite logo2 = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/UI/Logo/Logo2.png");
+            SerializedObject ctso = new SerializedObject(camTrans);
+            SerializedProperty pLogo = ctso.FindProperty("transitionLogoSprite");
+            if (pLogo != null && logo2 != null)
+                pLogo.objectReferenceValue = logo2;
+            SerializedProperty pSize = ctso.FindProperty("transitionLogoSize");
+            if (pSize != null)
+                pSize.vector2Value = new Vector2(640f, 250f);
+            ctso.ApplyModifiedPropertiesWithoutUndo();
+        }
     }
 
     // -------------------------------------------------------------------------
@@ -867,27 +954,31 @@ public static class NavalCombatUIBuilder
         so.FindProperty("startPanel").objectReferenceValue = root;
         so.FindProperty("startCanvasGroup").objectReferenceValue = cg;
 
-        // 1. TOP-LEFT: Two matching slanted matte-slate Record Pills (exact mirror of HUD Score pill!)
-        GameObject bestPill = CreateSprite("BestDistancePill", root.transform,
+        // 1. TOP-LEFT: Best Time Pill + Interactive Leaderboard Button (zero meaningless score/distance!)
+        GameObject bestPill = CreateSprite("BestTimePill", root.transform,
             new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
-            new Vector2(30f, -26f), new Vector2(260f, 74f), sprPillSlantRight, MatteSlate, Image.Type.Sliced);
+            new Vector2(30f, -26f), new Vector2(246f, 74f), sprPillSlantRight, MatteSlate, Image.Type.Sliced);
         CreateSprite("TrophyIcon", bestPill.transform,
             new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0.5f, 0.5f),
-            new Vector2(46f, 0f), new Vector2(36f, 36f), sprIconTrophy, SignalYellow, Image.Type.Simple);
-        CreateRTLText(bestPill.transform, "BestLabel", "رکورد مسافت", fontBold, 17f,
-            new Vector2(28f, 17f), new Vector2(160f, 24f), PureWhite, TextAlignmentOptions.Center);
-        TMP_Text bestVal = CreateRTLText(bestPill.transform, "BestVal", "۰ متر", fontBlack, 26f,
-            new Vector2(28f, -15f), new Vector2(165f, 34f), SignalYellow, TextAlignmentOptions.Center);
-        so.FindProperty("startBestDistanceText").objectReferenceValue = bestVal;
+            new Vector2(46f, 0f), new Vector2(34f, 34f), sprIconTrophy, SignalYellow, Image.Type.Simple);
+        CreateRTLText(bestPill.transform, "BestLabel", "بهترین زمان", fontBold, 17f,
+            new Vector2(26f, 17f), new Vector2(150f, 24f), PureWhite, TextAlignmentOptions.Center);
+        TMP_Text bestVal = CreatePlainText(bestPill.transform, "BestVal", "--:--", fontBlack, 26f,
+            new Vector2(26f, -15f), new Vector2(155f, 34f), SignalYellow, TextAlignmentOptions.Center);
+        so.FindProperty("startBestTimeText").objectReferenceValue = bestVal;
 
-        GameObject totalScorePill = CreateSprite("TotalScorePill", root.transform,
+        GameObject lbBtnObj = CreateSprite("LeaderboardButton", root.transform,
             new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
-            new Vector2(302f, -26f), new Vector2(198f, 74f), sprPillSlantRight, MatteSlate, Image.Type.Sliced);
-        CreateRTLText(totalScorePill.transform, "TotalLabel", "امتیاز کل", fontBold, 17f,
-            new Vector2(4f, 17f), new Vector2(140f, 24f), PureWhite, TextAlignmentOptions.Center);
-        TMP_Text totalVal = CreateRTLText(totalScorePill.transform, "TotalVal", "۰", fontBlack, 26f,
-            new Vector2(0f, -15f), new Vector2(145f, 34f), SignalYellow, TextAlignmentOptions.Center);
-        so.FindProperty("startTotalScoreText").objectReferenceValue = totalVal;
+            new Vector2(288f, -26f), new Vector2(226f, 74f), sprPillSlantRight, MatteSlate, Image.Type.Sliced);
+        lbBtnObj.GetComponent<Image>().raycastTarget = true;
+        Button lbBtn = lbBtnObj.AddComponent<Button>();
+        lbBtn.transition = Selectable.Transition.None;
+        CreateSprite("LbAccent", lbBtnObj.transform,
+            new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
+            new Vector2(4f, 3f), new Vector2(160f, 4f), sprWhite, SignalYellow, Image.Type.Simple);
+        CreateRTLText(lbBtnObj.transform, "LbLabel", "جدول رکوردها", fontExtraBold, 21f,
+            new Vector2(4f, 2f), new Vector2(180f, 36f), PureWhite, TextAlignmentOptions.Center);
+        so.FindProperty("startLeaderboardButton").objectReferenceValue = lbBtn;
 
         // 2. TOP-RIGHT: Clean Authoritative Persian Title (no heavy box — soft horizontal fade!)
         GameObject titleZone = CreateSprite("TitleZone", root.transform,
@@ -1033,14 +1124,17 @@ public static class NavalCombatUIBuilder
             Vector2.zero, new Vector2(40f, 40f), sprIconPause, PureWhite, Image.Type.Simple);
         so.FindProperty("pauseButton").objectReferenceValue = pauseBtn;
 
-        GameObject scorePill = CreateSprite("ScorePill", root.transform,
+        GameObject bestTimeHudPill = CreateSprite("BestTimePill", root.transform,
             new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
-            new Vector2(114f, -26f), new Vector2(236f, 76f), sprPillSlantRight, MatteSlate, Image.Type.Sliced);
-        CreateRTLText(scorePill.transform, "ScoreLabel", "امتیاز", fontBold, 20f,
-            new Vector2(10f, 18f), new Vector2(160f, 28f), PureWhite, TextAlignmentOptions.Center);
-        TMP_Text scoreVal = CreateRTLText(scorePill.transform, "ScoreValue", "0", fontBlack, 32f,
-            new Vector2(0f, -16f), new Vector2(180f, 40f), SignalYellow, TextAlignmentOptions.Center);
-        so.FindProperty("hudScoreValue").objectReferenceValue = scoreVal;
+            new Vector2(114f, -26f), new Vector2(246f, 76f), sprPillSlantRight, MatteSlate, Image.Type.Sliced);
+        CreateSprite("TrophyIcon", bestTimeHudPill.transform,
+            new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0.5f, 0.5f),
+            new Vector2(44f, 0f), new Vector2(32f, 32f), sprIconTrophy, SignalYellow, Image.Type.Simple);
+        CreateRTLText(bestTimeHudPill.transform, "BestHudLabel", "بهترین رکورد", fontBold, 17f,
+            new Vector2(24f, 18f), new Vector2(150f, 26f), PureWhite, TextAlignmentOptions.Center);
+        TMP_Text bestHudVal = CreatePlainText(bestTimeHudPill.transform, "BestHudValue", "--:--", fontBlack, 26f,
+            new Vector2(24f, -16f), new Vector2(155f, 36f), SignalYellow, TextAlignmentOptions.Center);
+        so.FindProperty("hudBestTimeValue").objectReferenceValue = bestHudVal;
 
         // 2. TOP-CENTER: Clean Soft-Fade Target Progress Bar (switches smoothly to Missile Alert on fire)
         GameObject topCenterStrip = CreateSprite("MissionBanner", root.transform,
@@ -1107,7 +1201,7 @@ public static class NavalCombatUIBuilder
             new Vector2(56f, 1f), new Vector2(48f, 48f), sprIconStopwatch, PureWhite, Image.Type.Simple);
         CreateRTLText(timePill.transform, "TimeLabel", "زمان باقی‌مانده", fontBold, 19f,
             new Vector2(38f, 18f), new Vector2(170f, 28f), PureWhite, TextAlignmentOptions.Center);
-        TMP_Text timeVal = CreatePlainText(timePill.transform, "TimeValue", "01:05", fontBlack, 30f,
+        TMP_Text timeVal = CreatePlainText(timePill.transform, "TimeValue", "01:15", fontBlack, 30f,
             new Vector2(38f, -16f), new Vector2(160f, 38f), SignalYellow, TextAlignmentOptions.Center);
         so.FindProperty("timerText").objectReferenceValue = timeVal;
 
@@ -1129,7 +1223,7 @@ public static class NavalCombatUIBuilder
 
         so.FindProperty("speedoNeedle").objectReferenceValue = needleObj.GetComponent<RectTransform>();
         so.FindProperty("hudSpeedValue").objectReferenceValue = spdVal;
-        so.FindProperty("speedoMaxKmh").floatValue = 260f;
+        so.FindProperty("speedoMaxKmh").floatValue = 340f;
         so.FindProperty("speedoMinAngle").floatValue = 128f;
         so.FindProperty("speedoMaxAngle").floatValue = -128f;
 
@@ -1247,60 +1341,212 @@ public static class NavalCombatUIBuilder
     {
         GameObject overlay = CreateStretchPanel("EndPanel", parent);
         Image dim = overlay.AddComponent<Image>();
-        dim.color = new Color(0.02f, 0.06f, 0.10f, 0.72f);
+        dim.color = new Color(0.02f, 0.06f, 0.10f, 0.74f);
         overlay.SetActive(false);
         so.FindProperty("endPanel").objectReferenceValue = overlay;
 
         GameObject card = CreateSprite("EndCard", overlay.transform,
             new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            Vector2.zero, new Vector2(640f, 444f), sprModalCard, PureWhite, Image.Type.Sliced);
+            Vector2.zero, new Vector2(720f, 520f), sprModalCard, PureWhite, Image.Type.Sliced);
 
         GameObject topAcc = CreateSprite("EndTopAccent", card.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
             new Vector2(0f, -18f), new Vector2(96f, 4f), sprWhite, SignalYellow, Image.Type.Simple);
         so.FindProperty("endTopAccent").objectReferenceValue = topAcc.GetComponent<Image>();
 
-        TMP_Text title = CreateRTLText(card.transform, "EndTitle", "شناور منهدم شد", fontBlack, 38f, new Vector2(0f, 150f), new Vector2(540f, 52f), SignalYellow, TextAlignmentOptions.Center);
-        TMP_Text sub = CreateRTLText(card.transform, "EndSub", "ارتباط با شناور قطع شد", fontBold, 19f, new Vector2(0f, 102f), new Vector2(480f, 30f), SoftWhite, TextAlignmentOptions.Center);
-        TMP_Text vessel = CreateRTLText(card.transform, "EndVessel", "شناور: قایق تندرو", fontExtraBold, 18f, new Vector2(0f, 68f), new Vector2(320f, 28f), new Color(0.75f, 0.85f, 0.92f, 0.9f), TextAlignmentOptions.Center);
+        TMP_Text title = CreateRTLText(card.transform, "EndTitle", "ماموریت موفق!", fontBlack, 38f, new Vector2(0f, 192f), new Vector2(580f, 52f), SignalYellow, TextAlignmentOptions.Center);
+        TMP_Text sub = CreateRTLText(card.transform, "EndSub", "با موفقیت به ناو هدف رسیدید", fontBold, 19f, new Vector2(0f, 144f), new Vector2(520f, 30f), SoftWhite, TextAlignmentOptions.Center);
+        TMP_Text vessel = CreateRTLText(card.transform, "EndVessel", "شناور: قایق تندرو", fontExtraBold, 18f, new Vector2(0f, 110f), new Vector2(360f, 28f), new Color(0.75f, 0.85f, 0.92f, 0.9f), TextAlignmentOptions.Center);
 
         so.FindProperty("endTitleText").objectReferenceValue = title;
         so.FindProperty("endSubtitleText").objectReferenceValue = sub;
         so.FindProperty("endVesselText").objectReferenceValue = vessel;
 
-        // Clean unified horizontal stat strip with thin hairlines (no noisy sub-boxes!)
+        // Clean 3-column Time-Trial Stat Strip (Elapsed Time | Remaining Time | Rank/Best)
         GameObject statStrip = CreateSprite("StatStrip", card.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            new Vector2(0f, -10f), new Vector2(540f, 96f), sprRoundedRect, MatteSlate, Image.Type.Sliced);
+            new Vector2(0f, 36f), new Vector2(610f, 96f), sprRoundedRect, MatteSlate, Image.Type.Sliced);
         CreateSprite("Div1", statStrip.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            new Vector2(90f, 0f), new Vector2(1.5f, 54f), sprWhite, new Color(1f, 1f, 1f, 0.14f), Image.Type.Simple);
+            new Vector2(102f, 0f), new Vector2(1.5f, 54f), sprWhite, new Color(1f, 1f, 1f, 0.14f), Image.Type.Simple);
         CreateSprite("Div2", statStrip.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            new Vector2(-90f, 0f), new Vector2(1.5f, 54f), sprWhite, new Color(1f, 1f, 1f, 0.14f), Image.Type.Simple);
+            new Vector2(-102f, 0f), new Vector2(1.5f, 54f), sprWhite, new Color(1f, 1f, 1f, 0.14f), Image.Type.Simple);
 
-        TMP_Text distVal = CreateEndStatColumn(statStrip.transform, "ColDist", "مسافت", "۰ متر", new Vector2(180f, 0f));
-        TMP_Text scoreVal = CreateEndStatColumn(statStrip.transform, "ColScore", "امتیاز", "۰", new Vector2(0f, 0f));
-        TMP_Text bestVal = CreateEndStatColumn(statStrip.transform, "ColBest", "بهترین رکورد", "۰ متر", new Vector2(-180f, 0f));
+        TMP_Text elapsedVal = CreateEndStatColumn(statStrip.transform, "ColElapsed", "زمان مسیر", "00:00.0", new Vector2(204f, 0f), plainValue: true);
+        TMP_Text remainVal = CreateEndStatColumn(statStrip.transform, "ColRemaining", "زمان باقی‌مانده", "00:00.0", new Vector2(0f, 0f), plainValue: true);
+        TMP_Text rankVal = CreateEndStatColumn(statStrip.transform, "ColRank", "رتبه / رکورد", "--:--", new Vector2(-204f, 0f), plainValue: false);
 
-        so.FindProperty("endDistanceText").objectReferenceValue = distVal;
-        so.FindProperty("endScoreText").objectReferenceValue = scoreVal;
-        so.FindProperty("endBestText").objectReferenceValue = bestVal;
+        so.FindProperty("endElapsedTimeText").objectReferenceValue = elapsedVal;
+        so.FindProperty("endRemainingTimeText").objectReferenceValue = remainVal;
+        so.FindProperty("endRankText").objectReferenceValue = rankVal;
 
-        CreatePillButton(card.transform, "PlayAgainBtn", "تلاش مجدد", fontBlack, 24f, new Vector2(142f, -134f), new Vector2(256f, 62f), sprPillSlantRight, SignalYellow, DarkSlateInk, out Button playAgainBtn, out _, out _);
-        CreatePillButton(card.transform, "ChangeVesselBtn", "تغییر شناور", fontExtraBold, 23f, new Vector2(-142f, -134f), new Vector2(256f, 62f), sprPillSlantLeft, MatteSlate, PureWhite, out Button changeBtn, out _, out _);
+        // Victory Winner Name Input Strip (clean optional kiosk name registration!)
+        GameObject nameGroup = new GameObject("NameEntryGroup", typeof(RectTransform));
+        nameGroup.transform.SetParent(card.transform, false);
+        RectTransform ngRt = nameGroup.GetComponent<RectTransform>();
+        ngRt.anchorMin = ngRt.anchorMax = ngRt.pivot = new Vector2(0.5f, 0.5f);
+        ngRt.anchoredPosition = new Vector2(0f, -66f);
+        ngRt.sizeDelta = new Vector2(610f, 82f);
+
+        GameObject inputBg = CreateSprite("PlayerNameInput", nameGroup.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+            new Vector2(82f, 12f), new Vector2(436f, 50f), sprRoundedRect, new Color(0.05f, 0.11f, 0.18f, 0.94f), Image.Type.Sliced);
+        inputBg.GetComponent<Image>().raycastTarget = true;
+
+        GameObject viewport = CreateStretchPanel("TextArea", inputBg.transform);
+        RectTransform vpRt = viewport.GetComponent<RectTransform>();
+        vpRt.offsetMin = new Vector2(16f, 4f);
+        vpRt.offsetMax = new Vector2(-16f, -4f);
+        viewport.AddComponent<RectMask2D>();
+
+        GameObject textGo = CreateStretchPanel("Text", viewport.transform);
+        TextMeshProUGUI inputText = textGo.AddComponent<TextMeshProUGUI>();
+        inputText.font = fontBold;
+        inputText.fontSize = 22f;
+        inputText.color = PureWhite;
+        inputText.alignment = TextAlignmentOptions.Center;
+
+        GameObject phGo = CreateStretchPanel("Placeholder", viewport.transform);
+        TextMeshProUGUI phText = phGo.AddComponent<TextMeshProUGUI>();
+        phText.font = fontBold;
+        phText.fontSize = 19f;
+        phText.color = new Color(0.75f, 0.84f, 0.90f, 0.45f);
+        phText.alignment = TextAlignmentOptions.Center;
+        phText.text = "Player Name";
+
+        TMP_InputField nameInput = inputBg.AddComponent<TMP_InputField>();
+        nameInput.textViewport = vpRt;
+        nameInput.textComponent = inputText;
+        nameInput.placeholder = phText;
+        nameInput.characterLimit = 18;
+        nameInput.caretColor = SignalYellow;
+
+        CreatePillButton(nameGroup.transform, "SaveNameBtn", "ثبت نام", fontExtraBold, 19f,
+            new Vector2(-224f, 12f), new Vector2(158f, 50f), sprPillSlantLeft, SignalYellow, DarkSlateInk,
+            out Button saveNameBtn, out _, out _);
+
+        TMP_Text saveFeedback = CreateRTLText(nameGroup.transform, "SaveFeedback", "نام خود را وارد کنید (اختیاری)", fontBold, 15f,
+            new Vector2(0f, -28f), new Vector2(560f, 24f), new Color(0.76f, 0.84f, 0.90f, 0.85f), TextAlignmentOptions.Center);
+
+        so.FindProperty("endNameEntryGroup").objectReferenceValue = nameGroup;
+        so.FindProperty("endPlayerNameInput").objectReferenceValue = nameInput;
+        so.FindProperty("endSaveNameButton").objectReferenceValue = saveNameBtn;
+        so.FindProperty("endSaveNameFeedback").objectReferenceValue = saveFeedback;
+
+        // Bottom 3-Button Action Row: Play Again | Leaderboard | Menu
+        CreatePillButton(card.transform, "PlayAgainBtn", "تلاش مجدد", fontBlack, 22f, new Vector2(204f, -184f), new Vector2(198f, 60f), sprPillSlantRight, SignalYellow, DarkSlateInk, out Button playAgainBtn, out _, out _);
+        CreatePillButton(card.transform, "EndLeaderboardBtn", "جدول رکوردها", fontExtraBold, 20f, new Vector2(0f, -184f), new Vector2(198f, 60f), sprPillSlantRight, MatteSlate, SignalYellow, out Button endLbBtn, out _, out _);
+        CreatePillButton(card.transform, "ChangeVesselBtn", "منوی اصلی", fontExtraBold, 21f, new Vector2(-204f, -184f), new Vector2(198f, 60f), sprPillSlantLeft, MatteSlate, PureWhite, out Button changeBtn, out _, out _);
 
         so.FindProperty("playAgainButton").objectReferenceValue = playAgainBtn;
+        so.FindProperty("endLeaderboardButton").objectReferenceValue = endLbBtn;
         so.FindProperty("changeVesselButton").objectReferenceValue = changeBtn;
     }
 
-    private static TMP_Text CreateEndStatColumn(Transform parent, string name, string label, string value, Vector2 pos)
+    private static TMP_Text CreateEndStatColumn(Transform parent, string name, string label, string value, Vector2 pos, bool plainValue)
     {
         GameObject col = new GameObject(name, typeof(RectTransform));
         col.transform.SetParent(parent, false);
         RectTransform rt = col.GetComponent<RectTransform>();
         rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0.5f);
         rt.anchoredPosition = pos;
-        rt.sizeDelta = new Vector2(170f, 84f);
+        rt.sizeDelta = new Vector2(192f, 84f);
 
-        CreateRTLText(col.transform, "Label", label, fontBold, 16f, new Vector2(0f, 20f), new Vector2(156f, 24f), SoftWhite, TextAlignmentOptions.Center);
-        return CreateRTLText(col.transform, "Value", value, fontBlack, 26f, new Vector2(0f, -16f), new Vector2(162f, 36f), SignalYellow, TextAlignmentOptions.Center);
+        CreateRTLText(col.transform, "Label", label, fontBold, 16f, new Vector2(0f, 20f), new Vector2(180f, 24f), SoftWhite, TextAlignmentOptions.Center);
+        return plainValue
+            ? CreatePlainText(col.transform, "Value", value, fontBlack, 26f, new Vector2(0f, -16f), new Vector2(182f, 36f), SignalYellow, TextAlignmentOptions.Center)
+            : CreateRTLText(col.transform, "Value", value, fontBlack, 24f, new Vector2(0f, -16f), new Vector2(182f, 36f), SignalYellow, TextAlignmentOptions.Center);
+    }
+
+    // -------------------------------------------------------------------------
+    // Time-Trial Leaderboard Page (Top 8 Fastest Runs across Strait of Hormuz)
+    // -------------------------------------------------------------------------
+
+    private static void BuildRecordsPanel(Transform parent, SerializedObject so)
+    {
+        GameObject overlay = CreateStretchPanel("RecordsPanel", parent);
+        Image dim = overlay.AddComponent<Image>();
+        dim.color = new Color(0.02f, 0.05f, 0.09f, 0.82f);
+        dim.raycastTarget = true;
+        overlay.SetActive(false);
+        so.FindProperty("recordsPanel").objectReferenceValue = overlay;
+
+        GameObject card = CreateSprite("RecordsCard", overlay.transform,
+            new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+            Vector2.zero, new Vector2(880f, 670f), sprModalCard, PureWhite, Image.Type.Sliced);
+
+        CreateSprite("TopAccent", card.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
+            new Vector2(0f, -16f), new Vector2(120f, 4f), sprWhite, SignalYellow, Image.Type.Simple);
+
+        CreateSprite("HeaderTrophy", card.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
+            new Vector2(186f, -34f), new Vector2(40f, 40f), sprIconTrophy, SignalYellow, Image.Type.Simple);
+        CreateRTLText(card.transform, "RecordsTitle", "جدول رکوردهای برتر", fontBlack, 34f,
+            new Vector2(-14f, 278f), new Vector2(420f, 46f), PureWhite, TextAlignmentOptions.Center);
+        CreateRTLText(card.transform, "RecordsSub", "سریع‌ترین عبور از تنگه هرمز بر اساس زمان باقی‌مانده", fontBold, 17f,
+            new Vector2(0f, 236f), new Vector2(560f, 26f), SoftWhite, TextAlignmentOptions.Center);
+
+        // Table Header Bar (RTL right-to-left: Rank | Name | Vessel | Elapsed | Remaining)
+        GameObject hdr = CreateSprite("TableHeader", card.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+            new Vector2(0f, 186f), new Vector2(790f, 40f), sprRoundedRect, new Color(0.05f, 0.11f, 0.18f, 0.90f), Image.Type.Sliced);
+        CreateRTLText(hdr.transform, "H_Rank", "رتبه", fontExtraBold, 16f, new Vector2(342f, 0f), new Vector2(80f, 28f), SignalYellow, TextAlignmentOptions.Center);
+        CreateRTLText(hdr.transform, "H_Name", "نام بازیکن", fontExtraBold, 16f, new Vector2(168f, 0f), new Vector2(220f, 28f), SignalYellow, TextAlignmentOptions.Right);
+        CreateRTLText(hdr.transform, "H_Vessel", "شناور", fontExtraBold, 16f, new Vector2(-36f, 0f), new Vector2(140f, 28f), SignalYellow, TextAlignmentOptions.Center);
+        CreateRTLText(hdr.transform, "H_Elapsed", "زمان مسیر", fontExtraBold, 16f, new Vector2(-188f, 0f), new Vector2(140f, 28f), SignalYellow, TextAlignmentOptions.Center);
+        CreateRTLText(hdr.transform, "H_Remain", "زمان باقی‌مانده", fontExtraBold, 16f, new Vector2(-326f, 0f), new Vector2(140f, 28f), SignalYellow, TextAlignmentOptions.Center);
+
+        // Empty State Message
+        TMP_Text emptyTxt = CreateRTLText(card.transform, "EmptyStateText", "هنوز رکوردی ثبت نشده است — ماموریت را با موفقیت به پایان برسانید!", fontBold, 21f,
+            new Vector2(0f, 10f), new Vector2(680f, 46f), SoftWhite, TextAlignmentOptions.Center);
+        so.FindProperty("recordsEmptyState").objectReferenceValue = emptyTxt.gameObject;
+
+        // 8 Pre-Built Leaderboard Row Slots
+        const int maxRows = SeaLeaderboardManager.MaxEntries;
+        SerializedProperty pRows = so.FindProperty("recordRows");
+        SerializedProperty pBgs = so.FindProperty("recordRowBgs");
+        SerializedProperty pRanks = so.FindProperty("recordRankTexts");
+        SerializedProperty pNames = so.FindProperty("recordNameTexts");
+        SerializedProperty pVessels = so.FindProperty("recordVesselTexts");
+        SerializedProperty pElapsed = so.FindProperty("recordElapsedTexts");
+        SerializedProperty pRemain = so.FindProperty("recordRemainingTexts");
+
+        pRows.arraySize = maxRows;
+        pBgs.arraySize = maxRows;
+        pRanks.arraySize = maxRows;
+        pNames.arraySize = maxRows;
+        pVessels.arraySize = maxRows;
+        pElapsed.arraySize = maxRows;
+        pRemain.arraySize = maxRows;
+
+        for (int i = 0; i < maxRows; i++)
+        {
+            float y = 136f - i * 48f;
+            GameObject row = CreateSprite($"RecordRow_{i:00}", card.transform,
+                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                new Vector2(0f, y), new Vector2(790f, 42f), sprRoundedRect, new Color(0.10f, 0.20f, 0.30f, 0.68f), Image.Type.Sliced);
+
+            TMP_Text tRank = CreatePlainText(row.transform, "Rank", $"#{i + 1}", fontBlack, 20f, new Vector2(342f, 0f), new Vector2(80f, 30f), SignalYellow, TextAlignmentOptions.Center);
+            TMP_Text tName = CreateRTLText(row.transform, "Name", "بازیکن", fontExtraBold, 19f, new Vector2(168f, 0f), new Vector2(220f, 30f), PureWhite, TextAlignmentOptions.Right);
+            TMP_Text tVessel = CreateRTLText(row.transform, "Vessel", "قایق تندرو", fontBold, 17f, new Vector2(-36f, 0f), new Vector2(140f, 28f), SoftWhite, TextAlignmentOptions.Center);
+            TMP_Text tElapsed = CreatePlainText(row.transform, "Elapsed", "00:00.0", fontBold, 19f, new Vector2(-188f, 0f), new Vector2(140f, 30f), PureWhite, TextAlignmentOptions.Center);
+            TMP_Text tRemain = CreatePlainText(row.transform, "Remaining", "+00:00.0", fontBlack, 20f, new Vector2(-326f, 0f), new Vector2(140f, 30f), SignalYellow, TextAlignmentOptions.Center);
+
+            row.SetActive(false);
+
+            pRows.GetArrayElementAtIndex(i).objectReferenceValue = row;
+            pBgs.GetArrayElementAtIndex(i).objectReferenceValue = row.GetComponent<Image>();
+            pRanks.GetArrayElementAtIndex(i).objectReferenceValue = tRank;
+            pNames.GetArrayElementAtIndex(i).objectReferenceValue = tName;
+            pVessels.GetArrayElementAtIndex(i).objectReferenceValue = tVessel;
+            pElapsed.GetArrayElementAtIndex(i).objectReferenceValue = tElapsed;
+            pRemain.GetArrayElementAtIndex(i).objectReferenceValue = tRemain;
+        }
+
+        // Bottom Buttons: Back (Yellow) + Clear Records (Subtle Slate)
+        CreatePillButton(card.transform, "RecordsCloseBtn", "بازگشت", fontBlack, 23f,
+            new Vector2(128f, -276f), new Vector2(236f, 58f), sprPillSlantRight, SignalYellow, DarkSlateInk,
+            out Button closeBtn, out _, out _);
+        CreatePillButton(card.transform, "RecordsClearBtn", "پاک‌سازی رکوردها", fontBold, 18f,
+            new Vector2(-148f, -276f), new Vector2(216f, 54f), sprPillSlantLeft, new Color(0.28f, 0.12f, 0.14f, 0.82f), SoftWhite,
+            out Button clearBtn, out _, out _);
+
+        so.FindProperty("recordsCloseButton").objectReferenceValue = closeBtn;
+        so.FindProperty("recordsClearButton").objectReferenceValue = clearBtn;
     }
 
     // =========================================================================

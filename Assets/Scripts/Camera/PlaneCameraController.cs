@@ -7,10 +7,12 @@ public class PlaneCameraController : MonoBehaviour
     [SerializeField] private PlaneController planeController;
 
     [Header("Naval Follow & Horizon Feel")]
-    [SerializeField] private float horizontalFollowWeight = 0.38f;
-    [SerializeField] private float horizontalFollowSmoothness = 6f;
+    [SerializeField] private float horizontalFollowWeight = 0.56f;
+    [SerializeField] private float horizontalFollowSmoothness = 6.5f;
     [SerializeField] private float rollAmount = 3.2f;
     [SerializeField] private float yawLeadAmount = 2.5f;
+    [SerializeField] private float worldCurveYawAmount = 1.0f;
+    [SerializeField] private float worldCurveRollAmount = 0.5f;
     [SerializeField] private float rotationSmoothness = 5f;
 
     [Header("Sea Swell Bob")]
@@ -20,7 +22,7 @@ public class PlaneCameraController : MonoBehaviour
     [Header("FOV")]
     [SerializeField] private Camera targetCamera;
     [SerializeField] private float normalFOV = 62f;
-    [SerializeField] private float speedFOV = 70f;
+    [SerializeField] private float speedFOV = 74f;
     [SerializeField] private float fovTransitionDuration = 0.25f;
 
     [Header("Cinematic Follow")]
@@ -83,8 +85,12 @@ public class PlaneCameraController : MonoBehaviour
             : 1f;
 
         // No vertical pitch from player input (no up/down in sea mode)
-        float targetRoll = -horizontalInput * rollAmount * vesselRollMult;
-        float targetYaw = horizontalInput * yawLeadAmount;
+        float worldCurveNorm = SeaWorldCurvatureController.Instance != null
+            ? SeaWorldCurvatureController.Instance.NormalizedCurve
+            : 0f;
+
+        float targetRoll = -horizontalInput * rollAmount * vesselRollMult - worldCurveNorm * worldCurveRollAmount;
+        float targetYaw = horizontalInput * yawLeadAmount + worldCurveNorm * worldCurveYawAmount;
 
         Quaternion targetRotation =
             initialRotation *
