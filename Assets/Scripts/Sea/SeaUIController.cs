@@ -66,13 +66,14 @@ public class SeaUIController : MonoBehaviour
     [SerializeField] private Button pauseButton;
     [SerializeField] private TMP_Text hudBestTimeValue;
     [SerializeField] private TMP_Text timerText;
+    [SerializeField] private Image timerEdgeAccent;
 
     [Header("HUD — Top-Center Digital Tactical Map & Missile Alert")]
     [SerializeField] private Image missionBannerBg;
     [SerializeField] private GameObject progressGroup;
     [SerializeField] private Image progressFill;
     [SerializeField] private RectTransform progressMarker;
-    [SerializeField] private float progressTrackWidth = 380f;
+    [SerializeField] private float progressTrackWidth = 304f;
     [SerializeField] private TMP_Text progressPercentText;
     [SerializeField] private RectTransform mapSweepBar;
     [SerializeField] private RectTransform mapRedPingA;
@@ -83,27 +84,23 @@ public class SeaUIController : MonoBehaviour
     [SerializeField] private Image mapTargetPopupBg;
     [SerializeField] private TMP_Text mapTargetPopupLabel;
     [SerializeField] private GameObject alertGroup;
+    [SerializeField] private Image alertBgImage;
     [SerializeField] private Image alertIcon;
     [SerializeField] private TMP_Text alertTitleText;
     [SerializeField] private TMP_Text alertBodyText;
 
-    [Header("HUD — Bottom-Right Speedometer & Badges")]
-    [SerializeField] private RectTransform speedoNeedle;
-    [SerializeField] private TMP_Text hudSpeedValue;
-    [SerializeField] private float speedoMaxKmh = 340f;
-    [SerializeField] private float speedoMinAngle = 128f;
-    [SerializeField] private float speedoMaxAngle = -128f;
-
+    [Header("HUD — Floating Bottom-Center Active Ability Dock (Shown only while active)")]
     [SerializeField] private GameObject shieldBadge;
     [SerializeField] private Image shieldBadgeBg;
     [SerializeField] private Image shieldBadgeIcon;
+    [SerializeField] private TMP_Text shieldTimerLabel;
+    [SerializeField] private Image shieldTimerBarFill;
+
     [SerializeField] private GameObject boostBadge;
     [SerializeField] private Image boostBadgeBg;
     [SerializeField] private Image boostBadgeIcon;
-
-    [Header("HUD — Bottom-Left Steering Pad")]
-    [SerializeField] private Image steerLeftHighlight;
-    [SerializeField] private Image steerRightHighlight;
+    [SerializeField] private TMP_Text boostTimerLabel;
+    [SerializeField] private Image boostTimerBarFill;
 
     [Header("Pause Panel")]
     [SerializeField] private Button resumeButton;
@@ -143,26 +140,26 @@ public class SeaUIController : MonoBehaviour
     [SerializeField] private bool enableHandsFreeCvAutoStart = true;
     [SerializeField] private float cvAutoStartHoldSeconds = 2.2f;
 
-    // Unified Maritime Reference Palette (Matte Sea-Slate + Pure White + Warm Signal Yellow)
-    private static readonly Color SlateIdle = new Color(0.09f, 0.18f, 0.27f, 0.80f);
-    private static readonly Color SlateSelected = new Color(0.14f, 0.27f, 0.40f, 0.94f);
-    private static readonly Color SignalYellow = new Color(0.97f, 0.79f, 0.19f, 1f);
-    private static readonly Color AlertRed = new Color(0.90f, 0.22f, 0.20f, 1f);
+    // Unified Hormuz Naval Tactical Glass Palette
+    private static readonly Color SlateIdle = new Color(0.84f, 0.90f, 0.96f, 0.88f);
+    private static readonly Color SlateSelected = Color.white;
+    private static readonly Color DiffIdleBg = new Color(1f, 1f, 1f, 0.01f);
+    private static readonly Color SignalYellow = new Color(0.97f, 0.78f, 0.20f, 1f);
+    private static readonly Color IceCyan = new Color(0.24f, 0.80f, 0.98f, 1f);
+    private static readonly Color AlertRed = new Color(0.96f, 0.25f, 0.31f, 1f);
     private static readonly Color PureWhite = Color.white;
-    private static readonly Color MutedWhite = new Color(0.76f, 0.84f, 0.90f, 0.88f);
-    private static readonly Color SoftWhite = new Color(0.88f, 0.93f, 0.97f, 0.92f);
-    private static readonly Color DarkSlateInk = new Color(0.07f, 0.13f, 0.19f, 1f);
-    private static readonly Color AccentOff = new Color(1f, 1f, 1f, 0.10f);
+    private static readonly Color MutedWhite = new Color(0.74f, 0.84f, 0.92f, 0.85f);
+    private static readonly Color SoftWhite = new Color(0.88f, 0.94f, 0.98f, 0.92f);
+    private static readonly Color DarkSlateInk = new Color(0.05f, 0.11f, 0.18f, 1f);
+    private static readonly Color AccentOff = new Color(0.32f, 0.58f, 0.74f, 0.30f);
     private static readonly Color SilverRank = new Color(0.84f, 0.90f, 0.95f, 1f);
     private static readonly Color BronzeRank = new Color(0.89f, 0.62f, 0.36f, 1f);
-    private static readonly Color RowNormalBg = new Color(0.10f, 0.20f, 0.30f, 0.68f);
-    private static readonly Color RowHighlightBg = new Color(0.28f, 0.24f, 0.08f, 0.88f);
+    private static readonly Color RowNormalBg = new Color(0.09f, 0.19f, 0.29f, 0.66f);
+    private static readonly Color RowHighlightBg = new Color(0.28f, 0.23f, 0.08f, 0.88f);
 
     private bool isPaused;
     private bool isLaunching;
     private bool isReturningToMenu;
-    private float currentNeedleAngle;
-    private long lastSpeedShown = long.MinValue;
     private int lastSecShown = int.MinValue;
     private int lastPctShown = int.MinValue;
     private int lastMetersShown = int.MinValue;
@@ -173,8 +170,6 @@ public class SeaUIController : MonoBehaviour
 
     private ShieldController shieldController;
     private SpeedPowerUpController speedPowerUpController;
-    private TMP_Text shieldTimerLabel;
-    private TMP_Text boostTimerLabel;
 
     // Runtime RTL Display Mirror for EndPanel PlayerNameInput (prevents reversed Persian text in TMP_InputField)
     private RTLTextMeshPro rtlNameDisplay;
@@ -200,7 +195,6 @@ public class SeaUIController : MonoBehaviour
         isLaunching = false;
         isReturningToMenu = false;
         latestSavedRecordId = null;
-        currentNeedleAngle = speedoMinAngle;
         Time.timeScale = 1f;
 
         if (pausePanel != null) pausePanel.SetActive(false);
@@ -289,20 +283,24 @@ public class SeaUIController : MonoBehaviour
         if (speedPowerUpController == null) speedPowerUpController = FindFirstObjectByType<SpeedPowerUpController>();
     }
 
+    private TMP_FontAsset GetSharedFont()
+    {
+        if (timerText != null && timerText.font != null) return timerText.font;
+        if (hudBestTimeValue != null && hudBestTimeValue.font != null) return hudBestTimeValue.font;
+        if (startBestTimeText != null && startBestTimeText.font != null) return startBestTimeText.font;
+        return null;
+    }
+
     private void EnsureBadgeTimerLabels()
     {
-        TMP_FontAsset sharedFont = hudSpeedValue != null ? hudSpeedValue.font : null;
+        TMP_FontAsset sharedFont = GetSharedFont();
         if (shieldBadge != null && shieldTimerLabel == null)
         {
-            shieldTimerLabel = CreateBadgeTimerLabel(shieldBadge.transform, "ShieldTimer", sharedFont, new Color(0.22f, 0.90f, 1f, 1f));
-            if (shieldBadgeIcon != null)
-                shieldBadgeIcon.rectTransform.anchoredPosition = new Vector2(0f, 9f);
+            shieldTimerLabel = CreateBadgeTimerLabel(shieldBadge.transform, "ShieldTimer", sharedFont, IceCyan);
         }
         if (boostBadge != null && boostTimerLabel == null)
         {
             boostTimerLabel = CreateBadgeTimerLabel(boostBadge.transform, "BoostTimer", sharedFont, SignalYellow);
-            if (boostBadgeIcon != null)
-                boostBadgeIcon.rectTransform.anchoredPosition = new Vector2(0f, 9f);
         }
     }
 
@@ -347,7 +345,7 @@ public class SeaUIController : MonoBehaviour
 
         TMP_FontAsset sharedFont = endPlayerNameInput.textComponent != null && endPlayerNameInput.textComponent.font != null
             ? endPlayerNameInput.textComponent.font
-            : (hudSpeedValue != null ? hudSpeedValue.font : null);
+            : GetSharedFont();
 
         // Hide the raw unshaped text & LTR caret visually (input buffer still receives all keystrokes)
         if (endPlayerNameInput.textComponent != null)
@@ -456,7 +454,7 @@ public class SeaUIController : MonoBehaviour
         Transform parent = launchButton.transform.parent;
         if (parent == null) return;
 
-        TMP_FontAsset sharedFont = hudSpeedValue != null ? hudSpeedValue.font : null;
+        TMP_FontAsset sharedFont = GetSharedFont();
         RectTransform lrt = launchButton.GetComponent<RectTransform>();
 
         cvAutoStartPill = new GameObject("CvAutoStartPill", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
@@ -465,11 +463,11 @@ public class SeaUIController : MonoBehaviour
         rt.anchorMin = lrt.anchorMin;
         rt.anchorMax = lrt.anchorMax;
         rt.pivot = lrt.pivot;
-        rt.anchoredPosition = lrt.anchoredPosition + new Vector2(0f, lrt.sizeDelta.y + 10f);
-        rt.sizeDelta = new Vector2(Mathf.Max(260f, lrt.sizeDelta.x), 38f);
+        rt.anchoredPosition = lrt.anchoredPosition + new Vector2(0f, lrt.sizeDelta.y + 12f);
+        rt.sizeDelta = new Vector2(Mathf.Max(260f, lrt.sizeDelta.x), 42f);
 
         Image bg = cvAutoStartPill.GetComponent<Image>();
-        bg.color = new Color(0.06f, 0.15f, 0.24f, 0.88f);
+        bg.color = new Color(0.05f, 0.14f, 0.22f, 0.92f);
         bg.raycastTarget = false;
 
         GameObject track = new GameObject("FillTrack", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
@@ -1056,7 +1054,7 @@ public class SeaUIController : MonoBehaviour
     {
         if (progressGroup != null) progressGroup.SetActive(false);
         if (alertGroup != null) alertGroup.SetActive(true);
-        if (missionBannerBg != null) missionBannerBg.color = new Color(0.10f, 0.24f, 0.36f, 0.88f);
+        if (alertBgImage != null) alertBgImage.color = new Color(0.14f, 0.34f, 0.48f, 0.96f);
         if (alertIcon != null) alertIcon.color = SignalYellow;
         if (alertTitleText != null)
         {
@@ -1089,10 +1087,10 @@ public class SeaUIController : MonoBehaviour
         while (elapsed < 2.2f)
         {
             flash = !flash;
-            if (missionBannerBg != null)
-                missionBannerBg.color = flash
-                    ? new Color(0.75f, 0.12f, 0.12f, 0.88f)
-                    : new Color(0.28f, 0.08f, 0.10f, 0.80f);
+            if (alertBgImage != null)
+                alertBgImage.color = flash
+                    ? new Color(0.76f, 0.14f, 0.18f, 0.96f)
+                    : new Color(0.36f, 0.08f, 0.12f, 0.92f);
             if (alertIcon != null)
                 alertIcon.color = flash ? PureWhite : SignalYellow;
             if (alertTitleText != null)
@@ -1213,31 +1211,12 @@ public class SeaUIController : MonoBehaviour
 
     private void StyleDiffPill(Image bg, TMP_Text label, bool active)
     {
-        if (bg != null) bg.color = active ? SignalYellow : SlateIdle;
-        if (label != null) label.color = active ? DarkSlateInk : PureWhite;
+        if (bg != null) bg.color = active ? SignalYellow : DiffIdleBg;
+        if (label != null) label.color = active ? DarkSlateInk : SoftWhite;
     }
 
     private void UpdateHudLive()
     {
-        if (worldMovement != null)
-        {
-            float spd = Mathf.Max(0f, worldMovement.RealSpeed);
-            long shown = (long)System.Math.Round(spd, System.MidpointRounding.AwayFromZero);
-            if (shown != lastSpeedShown && hudSpeedValue != null)
-            {
-                lastSpeedShown = shown;
-                hudSpeedValue.text = shown.ToString();
-            }
-
-            if (speedoNeedle != null)
-            {
-                float norm = Mathf.Clamp01(spd / Mathf.Max(1f, speedoMaxKmh));
-                float targetAngle = Mathf.Lerp(speedoMinAngle, speedoMaxAngle, norm);
-                currentNeedleAngle = Mathf.Lerp(currentNeedleAngle, targetAngle, 1f - Mathf.Exp(-8f * Time.deltaTime));
-                speedoNeedle.localRotation = Quaternion.Euler(0f, 0f, currentNeedleAngle);
-            }
-        }
-
         if (gameManager != null)
         {
             if (timerText != null)
@@ -1247,7 +1226,10 @@ public class SeaUIController : MonoBehaviour
                 {
                     lastSecShown = sec;
                     timerText.text = $"{sec / 60:00}:{sec % 60:00}";
-                    timerText.color = sec <= 10 ? AlertRed : SignalYellow;
+                    bool urgentTime = sec <= 10;
+                    timerText.color = urgentTime ? AlertRed : SignalYellow;
+                    if (timerEdgeAccent != null)
+                        timerEdgeAccent.color = urgentTime ? AlertRed : SignalYellow;
                 }
             }
 
@@ -1288,7 +1270,7 @@ public class SeaUIController : MonoBehaviour
             if (mapSweepBar != null)
             {
                 float sweepU = Mathf.Repeat(Time.time * 0.32f, 1f);
-                mapSweepBar.anchoredPosition = new Vector2(Mathf.Lerp(-200f, 145f, sweepU), -11f);
+                mapSweepBar.anchoredPosition = new Vector2(Mathf.Lerp(-208f, 148f, sweepU), -11f);
             }
 
             // Dual Expanding Red Radar Shockwave Ping Rings around the Target
@@ -1321,32 +1303,44 @@ public class SeaUIController : MonoBehaviour
             }
         }
 
-        if (playerController != null)
+        // Live draining progress bars & countdowns on Bottom-Center Floating Active-Ability Chips
+        if (shieldController != null && shieldController.IsActive)
         {
-            float hx = playerController.Input.x;
-            if (steerLeftHighlight != null)
-                steerLeftHighlight.color = hx < -0.15f ? SignalYellow : SoftWhite;
-            if (steerRightHighlight != null)
-                steerRightHighlight.color = hx > 0.15f ? SignalYellow : SoftWhite;
-        }
-
-        if (shieldController != null && shieldController.IsActive && shieldTimerLabel != null)
-        {
-            int sec = Mathf.Max(1, Mathf.CeilToInt(shieldController.RemainingTime));
-            if (sec != lastShieldSecShown)
+            float rem = shieldController.RemainingTime;
+            int sec = Mathf.Max(1, Mathf.CeilToInt(rem));
+            if (sec != lastShieldSecShown && shieldTimerLabel != null)
             {
                 lastShieldSecShown = sec;
                 shieldTimerLabel.text = $"{sec}s";
             }
+            if (shieldTimerBarFill != null)
+            {
+                float ratio = Mathf.Clamp01(rem / Mathf.Max(0.1f, shieldController.Duration));
+                RectTransform brt = shieldTimerBarFill.rectTransform;
+                brt.anchorMin = Vector2.zero;
+                brt.anchorMax = new Vector2(ratio, 1f);
+                brt.offsetMin = Vector2.zero;
+                brt.offsetMax = Vector2.zero;
+            }
         }
 
-        if (speedPowerUpController != null && speedPowerUpController.IsActive && boostTimerLabel != null)
+        if (speedPowerUpController != null && speedPowerUpController.IsActive)
         {
-            int sec = Mathf.Max(1, Mathf.CeilToInt(speedPowerUpController.RemainingTime));
-            if (sec != lastBoostSecShown)
+            float rem = speedPowerUpController.RemainingTime;
+            int sec = Mathf.Max(1, Mathf.CeilToInt(rem));
+            if (sec != lastBoostSecShown && boostTimerLabel != null)
             {
                 lastBoostSecShown = sec;
                 boostTimerLabel.text = $"{sec}s";
+            }
+            if (boostTimerBarFill != null)
+            {
+                float ratio = Mathf.Clamp01(rem / Mathf.Max(0.1f, speedPowerUpController.Duration));
+                RectTransform brt = boostTimerBarFill.rectTransform;
+                brt.anchorMin = Vector2.zero;
+                brt.anchorMax = new Vector2(ratio, 1f);
+                brt.offsetMin = Vector2.zero;
+                brt.offsetMax = Vector2.zero;
             }
         }
     }
@@ -1364,18 +1358,42 @@ public class SeaUIController : MonoBehaviour
     {
         lastShieldSecShown = int.MinValue;
         if (shieldBadge != null) shieldBadge.SetActive(active);
-        if (shieldBadgeBg != null) shieldBadgeBg.color = active ? new Color(0.08f, 0.25f, 0.36f, 0.90f) : SlateIdle;
-        if (shieldBadgeIcon != null) shieldBadgeIcon.color = active ? new Color(0.32f, 0.92f, 1f, 1f) : SoftWhite;
+        if (shieldBadgeBg != null) shieldBadgeBg.color = Color.white;
+        if (shieldBadgeIcon != null) shieldBadgeIcon.color = active ? IceCyan : SoftWhite;
         if (!active && shieldTimerLabel != null) shieldTimerLabel.text = "";
+        LayoutActiveAbilityDock();
     }
 
     private void UpdateBoostVisual(bool active)
     {
         lastBoostSecShown = int.MinValue;
         if (boostBadge != null) boostBadge.SetActive(active);
-        if (boostBadgeBg != null) boostBadgeBg.color = active ? new Color(0.30f, 0.20f, 0.06f, 0.90f) : SlateIdle;
+        if (boostBadgeBg != null) boostBadgeBg.color = Color.white;
         if (boostBadgeIcon != null) boostBadgeIcon.color = active ? SignalYellow : SoftWhite;
         if (!active && boostTimerLabel != null) boostTimerLabel.text = "";
+        LayoutActiveAbilityDock();
+    }
+
+    /// <summary>Keeps bottom-center floating power-up chips symmetrically centered (1 chip dead-center, 2 chips side-by-side).</summary>
+    private void LayoutActiveAbilityDock()
+    {
+        bool shieldOn = shieldBadge != null && shieldBadge.activeSelf;
+        bool boostOn = boostBadge != null && boostBadge.activeSelf;
+        const float yPos = 30f;
+
+        if (shieldOn && boostOn)
+        {
+            shieldBadge.GetComponent<RectTransform>().anchoredPosition = new Vector2(114f, yPos);
+            boostBadge.GetComponent<RectTransform>().anchoredPosition = new Vector2(-114f, yPos);
+        }
+        else if (shieldOn)
+        {
+            shieldBadge.GetComponent<RectTransform>().anchoredPosition = new Vector2(0f, yPos);
+        }
+        else if (boostOn)
+        {
+            boostBadge.GetComponent<RectTransform>().anchoredPosition = new Vector2(0f, yPos);
+        }
     }
 
     private static void SetText(TMP_Text target, string value)

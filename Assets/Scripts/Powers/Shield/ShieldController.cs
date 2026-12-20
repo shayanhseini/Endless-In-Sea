@@ -56,6 +56,7 @@ public class ShieldController : MonoBehaviour
 
     public bool IsActive => remainingTime > 0f;
     public float RemainingTime => Mathf.Max(0f, remainingTime);
+    public float Duration => shieldDuration;
 
     private void Awake()
     {

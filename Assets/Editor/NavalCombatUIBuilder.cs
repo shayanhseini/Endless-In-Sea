@@ -37,18 +37,22 @@ public static class NavalCombatUIBuilder
 
     private static Sprite sprRoundedRect;
     private static Sprite sprModalCard;
-    private static Sprite sprPillSlantRight;
-    private static Sprite sprPillSlantLeft;
+    private static Sprite sprGlassSquare;
+    private static Sprite sprHudWingLeft;
+    private static Sprite sprHudWingRight;
+    private static Sprite sprBtnGold;
+    private static Sprite sprBtnGlass;
+    private static Sprite sprVesselCard;
+    private static Sprite sprSegmentRail;
+    private static Sprite sprSegmentPill;
+    private static Sprite sprPowerChipShield;
+    private static Sprite sprPowerChipBoost;
+    private static Sprite sprAlertVisor;
     private static Sprite sprBannerFade;
-    private static Sprite sprCircleGlass;
-    private static Sprite sprSpeedoDial;
-    private static Sprite sprSpeedoNeedle;
     private static Sprite sprWhite;
     private static Sprite sprIconPause;
     private static Sprite sprIconStopwatch;
     private static Sprite sprIconWarningTri;
-    private static Sprite sprIconChevronLeft;
-    private static Sprite sprIconChevronRight;
     private static Sprite sprIconShield;
     private static Sprite sprIconBoost;
     private static Sprite sprIconPlay;
@@ -200,19 +204,39 @@ public static class NavalCombatUIBuilder
     {
         sprWhite = SaveSprite($"{SpriteFolder}/White.png", MakeSolidWhiteTex(8, 8), Vector4.zero);
         sprRoundedRect = SaveSprite($"{SpriteFolder}/RoundedRect.png", MakeRoundedRectTex(128, 128, 18f), new Vector4(24, 24, 24, 24));
-        sprModalCard = SaveSprite($"{SpriteFolder}/ModalCard.png", MakeModalCardTex(256, 256, 22f), new Vector4(30, 30, 30, 30));
-        sprPillSlantRight = SaveSprite($"{SpriteFolder}/Pill_SlantRight.png", MakeSlantedPillTex(256, 96, 16f, 18f), new Vector4(42, 20, 42, 20));
-        sprPillSlantLeft = SaveSprite($"{SpriteFolder}/Pill_SlantLeft.png", MakeSlantedPillTex(256, 96, 16f, -18f), new Vector4(42, 20, 42, 20));
+        sprModalCard = SaveSprite($"{SpriteFolder}/ModalCard.png", MakeModalCardTex(512, 512, 28f), new Vector4(56, 56, 56, 56));
+        sprGlassSquare = SaveSprite($"{SpriteFolder}/GlassSquare_Pause.png", MakeNavalGlassPanelTex(128, 128, 16f, 0f, 0f,
+            new Color(0.095f, 0.195f, 0.290f, 0.88f), new Color(0.055f, 0.125f, 0.195f, 0.90f),
+            new Color(0.55f, 0.85f, 0.98f, 0.36f)), Vector4.zero);
+        sprHudWingLeft = SaveSprite($"{SpriteFolder}/HudWing_Left.png", MakeNavalGlassPanelTex(440, 144, 18f, 0f, 22f,
+            new Color(0.105f, 0.210f, 0.305f, 0.88f), new Color(0.060f, 0.130f, 0.205f, 0.91f),
+            new Color(0.58f, 0.86f, 0.98f, 0.38f)), Vector4.zero);
+        sprHudWingRight = SaveSprite($"{SpriteFolder}/HudWing_Right.png", MakeNavalGlassPanelTex(504, 144, 18f, 22f, 0f,
+            new Color(0.105f, 0.210f, 0.305f, 0.88f), new Color(0.060f, 0.130f, 0.205f, 0.91f),
+            new Color(0.58f, 0.86f, 0.98f, 0.38f)), Vector4.zero);
+        sprBtnGold = SaveSprite($"{SpriteFolder}/Btn_GoldPrimary.png", MakeNavalGlassPanelTex(512, 128, 18f, 0f, 0f,
+            new Color(0.99f, 0.85f, 0.29f, 1.0f), new Color(0.91f, 0.65f, 0.08f, 1.0f),
+            new Color(1.0f, 0.96f, 0.72f, 0.65f)), new Vector4(36, 22, 36, 22));
+        sprBtnGlass = SaveSprite($"{SpriteFolder}/Btn_GlassSecondary.png", MakeNavalGlassPanelTex(512, 128, 18f, 0f, 0f,
+            new Color(0.105f, 0.215f, 0.315f, 0.88f), new Color(0.060f, 0.135f, 0.210f, 0.90f),
+            new Color(0.56f, 0.85f, 0.98f, 0.34f)), new Vector4(36, 22, 36, 22));
+        sprVesselCard = SaveSprite($"{SpriteFolder}/VesselCard_Glass.png", MakeVesselCardGlassTex(672, 232), Vector4.zero);
+        sprSegmentRail = SaveSprite($"{SpriteFolder}/SegmentedRail_Glass.png", MakeNavalGlassPanelTex(944, 96, 16f, 0f, 0f,
+            new Color(0.055f, 0.125f, 0.200f, 0.88f), new Color(0.040f, 0.095f, 0.160f, 0.90f),
+            new Color(0.52f, 0.82f, 0.96f, 0.26f)), new Vector4(28, 16, 28, 16));
+        sprSegmentPill = SaveSprite($"{SpriteFolder}/SegmentPill_Active.png", MakeRoundedRectTex(128, 80, 12f), new Vector4(20, 16, 20, 16));
+        sprPowerChipShield = SaveSprite($"{SpriteFolder}/PowerChip_Shield.png", MakeNavalGlassPanelTex(416, 104, 16f, 0f, 0f,
+            new Color(0.050f, 0.195f, 0.285f, 0.92f), new Color(0.030f, 0.115f, 0.185f, 0.94f),
+            new Color(0.24f, 0.84f, 1.0f, 0.88f)), Vector4.zero);
+        sprPowerChipBoost = SaveSprite($"{SpriteFolder}/PowerChip_Boost.png", MakeNavalGlassPanelTex(416, 104, 16f, 0f, 0f,
+            new Color(0.235f, 0.165f, 0.045f, 0.92f), new Color(0.135f, 0.095f, 0.025f, 0.94f),
+            new Color(0.98f, 0.78f, 0.20f, 0.88f)), Vector4.zero);
+        sprAlertVisor = SaveSprite($"{SpriteFolder}/TacticalAlert_Visor.png", MakeAlertVisorTex(1080, 152), Vector4.zero);
         sprBannerFade = SaveSprite($"{SpriteFolder}/Banner_FadeCenter.png", MakeHorizontalFadeBannerTex(256, 64), Vector4.zero);
-        sprCircleGlass = SaveSprite($"{SpriteFolder}/Circle_Glass.png", MakeGlassCircleTex(256, 3.2f), Vector4.zero);
-        sprSpeedoDial = SaveSprite($"{SpriteFolder}/Speedo_Dial.png", MakeSpeedometerDialTex(256), Vector4.zero);
-        sprSpeedoNeedle = SaveSprite($"{SpriteFolder}/Speedo_Needle.png", MakeSpeedoNeedleTex(256), Vector4.zero);
 
         sprIconPause = SaveSprite($"{SpriteFolder}/Icon_Pause.png", MakePauseIconTex(64), Vector4.zero);
         sprIconStopwatch = SaveSprite($"{SpriteFolder}/Icon_Stopwatch.png", MakeStopwatchIconTex(96), Vector4.zero);
         sprIconWarningTri = SaveSprite($"{SpriteFolder}/Icon_WarningTri.png", MakeFilledWarningTriTex(96), Vector4.zero);
-        sprIconChevronLeft = SaveSprite($"{SpriteFolder}/Icon_ChevronLeft.png", MakeChevronTex(96, true), Vector4.zero);
-        sprIconChevronRight = SaveSprite($"{SpriteFolder}/Icon_ChevronRight.png", MakeChevronTex(96, false), Vector4.zero);
         sprIconShield = SaveSprite($"{SpriteFolder}/Icon_Shield.png", MakeCleanShieldTex(96), Vector4.zero);
         sprIconBoost = SaveSprite($"{SpriteFolder}/Icon_Boost.png", MakeCleanBoostTex(96), Vector4.zero);
         sprIconPlay = SaveSprite($"{SpriteFolder}/Icon_Play.png", MakePlayIconTex(96), Vector4.zero);
@@ -223,7 +247,7 @@ public static class NavalCombatUIBuilder
         sprDot = SaveSprite($"{SpriteFolder}/ProgressDot.png", MakeSolidCircleTex(48), Vector4.zero);
 
         // Sleek HUD-Matched Tactical Naval Chart Visor Sprites (2x crisp supersampled textures)
-        sprTacticalMapBg = SaveSprite($"{SpriteFolder}/TacticalMap_GreenBg.png", MakeTacticalGreenMapTex(1040, 152), Vector4.zero);
+        sprTacticalMapBg = SaveSprite($"{SpriteFolder}/TacticalMap_GreenBg.png", MakeTacticalGreenMapTex(1080, 152), Vector4.zero);
         sprMapBlueLine = SaveSprite($"{SpriteFolder}/TacticalMap_BlueLine.png", MakeBlueGlowLineTex(256, 20), Vector4.zero);
         sprMapBlueDashed = SaveSprite($"{SpriteFolder}/TacticalMap_BlueDashed.png", MakeBlueDashedLineTex(320, 10), Vector4.zero);
         sprMapVesselArrow = SaveSprite($"{SpriteFolder}/TacticalMap_VesselArrow.png", MakeVesselChevronTex(64), Vector4.zero);
@@ -231,7 +255,148 @@ public static class NavalCombatUIBuilder
         sprMapSweepBar = SaveSprite($"{SpriteFolder}/TacticalMap_SweepBar.png", MakeRadarSweepTex(96, 48), Vector4.zero);
         sprMapRedTag = SaveSprite($"{SpriteFolder}/TacticalMap_RedTag.png", MakeRedTargetTagTex(132, 48), Vector4.zero);
 
-        Log("Generated 29 clean sea UI & HUD-matched digital tactical naval map sprites.");
+        Log("Generated 33 unified Hormuz Naval Tactical Glass UI sprites.");
+    }
+
+    // Precision translucent marine-glass panel with optional asymmetric bottom taper (left/right HUD wings) & top specular glint
+    private static Texture2D MakeNavalGlassPanelTex(
+        int w, int h, float radius, float leftBottomTaper, float rightBottomTaper,
+        Color fillTop, Color fillBot, Color rimCol)
+    {
+        Texture2D tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
+        Color[] px = new Color[w * h];
+        float cy = h * 0.5f;
+        float halfH = h * 0.5f - 3f;
+
+        for (int y = 0; y < h; y++)
+        {
+            float v = y / (float)(h - 1); // 0 bottom .. 1 top
+            float tBot = 1f - v;
+            float leftX = 3f + tBot * leftBottomTaper;
+            float rightX = (w - 3f) - tBot * rightBottomTaper;
+            float midX = (leftX + rightX) * 0.5f;
+            float localHalfW = Mathf.Max(radius + 2f, (rightX - leftX) * 0.5f);
+
+            for (int x = 0; x < w; x++)
+            {
+                Vector2 p = new Vector2(x + 0.5f - midX, y + 0.5f - cy);
+                float d = RoundedBoxSDF(p, new Vector2(localHalfW, halfH), radius);
+                float mask = Mathf.Clamp01(0.75f - d);
+                if (mask <= 0.001f)
+                {
+                    px[y * w + x] = Color.clear;
+                    continue;
+                }
+
+                Color col = Color.Lerp(fillBot, fillTop, v);
+                // Subtle glass sheen across upper third
+                float upperSheen = Mathf.SmoothStep(0.58f, 1.0f, v) * 0.07f;
+                col = Color.Lerp(col, new Color(0.86f, 0.96f, 1.0f, col.a), upperSheen);
+
+                // Razor-sharp glass perimeter border (brighter on top edge like real bevelled glass)
+                float rim = Mathf.Clamp01(1f - Mathf.Abs(d + 1.6f) / 1.8f);
+                if (rim > 0.01f)
+                {
+                    float topBoost = Mathf.Lerp(0.75f, 1.35f, Mathf.SmoothStep(0.45f, 1f, v));
+                    float blend = Mathf.Clamp01(rim * rimCol.a * topBoost);
+                    col = Color.Lerp(col, new Color(rimCol.r, rimCol.g, rimCol.b, Mathf.Max(col.a, 0.94f)), blend);
+                }
+
+                col.a *= mask;
+                px[y * w + x] = col;
+            }
+        }
+        tex.SetPixels(px);
+        tex.Apply();
+        return tex;
+    }
+
+    // AAA Showcase Vessel Card: translucent dark marine glass + subtle diagonal micro-tech texture + inner stat-bay recess
+    private static Texture2D MakeVesselCardGlassTex(int w, int h)
+    {
+        Texture2D tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
+        Color[] px = new Color[w * h];
+        Vector2 center = new Vector2(w * 0.5f, h * 0.5f);
+        Vector2 half = new Vector2(w * 0.5f - 3f, h * 0.5f - 3f);
+        float radius = 20f;
+
+        Color fillTop = new Color(0.110f, 0.220f, 0.320f, 0.90f);
+        Color fillBot = new Color(0.055f, 0.125f, 0.200f, 0.93f);
+        Color rimCol = new Color(0.56f, 0.85f, 0.98f, 0.42f);
+
+        for (int y = 0; y < h; y++)
+        {
+            float v = y / (float)(h - 1);
+            for (int x = 0; x < w; x++)
+            {
+                float u = x / (float)(w - 1);
+                float d = RoundedBoxSDF(new Vector2(x + 0.5f, y + 0.5f) - center, half, radius);
+                float mask = Mathf.Clamp01(0.75f - d);
+                if (mask <= 0.001f) { px[y * w + x] = Color.clear; continue; }
+
+                Color col = Color.Lerp(fillBot, fillTop, v);
+                // Delicate naval blueprint micro-grid inside upper body
+                if (v > 0.34f && (((x % 36) == 0) || ((y % 36) == 0)))
+                    col = Color.Lerp(col, new Color(0.45f, 0.84f, 0.98f, col.a), 0.045f);
+
+                // Subtle darker recessed stat tray at bottom 34%
+                if (v < 0.34f)
+                    col = Color.Lerp(col, new Color(0.030f, 0.078f, 0.132f, 0.95f), 0.52f);
+                if (Mathf.Abs(v - 0.34f) < 0.008f)
+                    col = Color.Lerp(col, new Color(0.55f, 0.86f, 0.98f, 1f), 0.18f);
+
+                // Subtle corner specular border
+                float rim = Mathf.Clamp01(1f - Mathf.Abs(d + 1.8f) / 1.9f);
+                if (rim > 0.01f)
+                {
+                    float topSpec = Mathf.Lerp(0.72f, 1.35f, Mathf.SmoothStep(0.5f, 1f, v));
+                    col = Color.Lerp(col, new Color(rimCol.r, rimCol.g, rimCol.b, 0.96f), Mathf.Clamp01(rim * rimCol.a * topSpec));
+                }
+
+                col.a *= mask;
+                px[y * w + x] = col;
+            }
+        }
+        tex.SetPixels(px);
+        tex.Apply();
+        return tex;
+    }
+
+    // Matching Tapered Visor Glass Background for Missile / Target-In-Sight Alerts (tinted via Image.color at runtime)
+    private static Texture2D MakeAlertVisorTex(int w, int h)
+    {
+        Texture2D tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
+        Color[] px = new Color[w * h];
+        Vector2 center = new Vector2(w * 0.5f, h * 0.5f);
+        float scale = w / 540f;
+        float topHalfW = w * 0.5f - 4f * scale;
+        float halfH = h * 0.5f - 2f * scale;
+        float bottomTaper = 16f * scale;
+        float cornerR = 13f * scale;
+
+        for (int y = 0; y < h; y++)
+        {
+            float v = y / (float)(h - 1);
+            for (int x = 0; x < w; x++)
+            {
+                Vector2 p = new Vector2(x + 0.5f, y + 0.5f) - center;
+                float d = TaperedVisorSDF(p, topHalfW, bottomTaper, halfH, cornerR);
+                float mask = Mathf.Clamp01(0.75f - d);
+                if (mask <= 0.001f) { px[y * w + x] = Color.clear; continue; }
+
+                float shade = Mathf.Lerp(0.72f, 1.0f, v);
+                Color col = new Color(shade, shade, shade, 0.92f);
+                float rim = Mathf.Clamp01(1f - Mathf.Abs(d + 1.4f * scale) / (1.5f * scale));
+                if (rim > 0.01f)
+                    col = Color.Lerp(col, Color.white, rim * 0.55f);
+
+                col.a *= mask;
+                px[y * w + x] = col;
+            }
+        }
+        tex.SetPixels(px);
+        tex.Apply();
+        return tex;
     }
 
     // Symmetric tapered visor SDF matching the exact stealth chamfer aesthetic of the outer HUD pills
@@ -250,8 +415,8 @@ public static class NavalCombatUIBuilder
         Color[] px = new Color[w * h];
         Vector2 center = new Vector2(w * 0.5f, h * 0.5f);
 
-        // Supersampled 2x coordinates (1040x152 -> displayed at 520x76)
-        float scale = w / 520f;
+        // Supersampled 2x coordinates (1080x152 -> displayed at 540x76)
+        float scale = w / 540f;
         float topHalfW = w * 0.5f - 4f * scale;
         float halfH = h * 0.5f - 2f * scale;
         float bottomTaper = 16f * scale;
@@ -260,8 +425,8 @@ public static class NavalCombatUIBuilder
         float innerInset = 3.5f * scale;
         float innerCornerR = 10f * scale;
 
-        // Target center in pixel space (aligned with x=+134, y=-11 in 520x76 UI space)
-        float targetPxX = (260f + 134f) * scale;
+        // Target center in pixel space (aligned with x=+140, y=-11 in 540x76 UI space)
+        float targetPxX = (270f + 140f) * scale;
         float targetPxY = (38f - 11f) * scale;
         // Divider line between header telemetry row and lower chart route lane
         float headerDividerY = (38f + 5f) * scale;
@@ -593,17 +758,18 @@ public static class NavalCombatUIBuilder
         return tex;
     }
 
-    // Refined matte sea-slate modal card with ultra-subtle 1.5px soft-white glass edge
+    // Refined Naval Command Bridge Glass Modal Card (deep marine glass + crisp specular rim + subtle corner brackets)
     private static Texture2D MakeModalCardTex(int w, int h, float radius)
     {
         Texture2D tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
         Color[] px = new Color[w * h];
         Vector2 center = new Vector2(w * 0.5f, h * 0.5f);
-        Vector2 half = new Vector2(w * 0.5f - 2f, h * 0.5f - 2f);
+        Vector2 half = new Vector2(w * 0.5f - 3f, h * 0.5f - 3f);
 
-        Color fillBottom = new Color(0.065f, 0.135f, 0.210f, 0.93f);
-        Color fillTop = new Color(0.095f, 0.185f, 0.275f, 0.93f);
-        Color rim = new Color(0.86f, 0.93f, 0.98f, 0.24f);
+        Color fillBottom = new Color(0.045f, 0.105f, 0.175f, 0.94f);
+        Color fillTop = new Color(0.085f, 0.180f, 0.275f, 0.94f);
+        Color rimCool = new Color(0.56f, 0.85f, 0.98f, 0.42f);
+        Color cornerBracket = new Color(0.38f, 0.84f, 0.98f, 0.72f);
 
         for (int y = 0; y < h; y++)
         {
@@ -611,15 +777,25 @@ public static class NavalCombatUIBuilder
             for (int x = 0; x < w; x++)
             {
                 float d = RoundedBoxSDF(new Vector2(x + 0.5f, y + 0.5f) - center, half, radius);
-                float a = Mathf.Clamp01(0.6f - d);
+                float a = Mathf.Clamp01(0.75f - d);
                 if (a <= 0.001f) { px[y * w + x] = Color.clear; continue; }
 
                 Color col = Color.Lerp(fillBottom, fillTop, v);
-                if (d > -2.0f)
+                // Ultra-faint radial center lift
+                float rad = Mathf.Sqrt(Mathf.Pow((x / (float)w - 0.5f) * 1.6f, 2f) + Mathf.Pow((v - 0.65f) * 1.6f, 2f));
+                col = Color.Lerp(col, new Color(0.11f, 0.23f, 0.34f, 0.95f), Mathf.Clamp01(1f - rad) * 0.22f);
+
+                // Crisp perimeter glass rim (brighter across top edge + subtle corner accents)
+                float rimMask = Mathf.Clamp01(1f - Mathf.Abs(d + 1.8f) / 1.9f);
+                if (rimMask > 0.01f)
                 {
-                    float rimT = Mathf.Clamp01((d + 2.0f) / 1.5f);
-                    col = Color.Lerp(col, new Color(rim.r, rim.g, rim.b, Mathf.Max(col.a, rim.a)), rimT * 0.35f);
+                    bool nearCorner = (x < 44 || x > w - 45) && (y < 44 || y > h - 45);
+                    float topSpec = Mathf.Lerp(0.72f, 1.38f, Mathf.SmoothStep(0.6f, 1f, v));
+                    Color targetRim = nearCorner ? cornerBracket : rimCool;
+                    float strength = nearCorner ? 0.82f : Mathf.Clamp01(rimCool.a * topSpec);
+                    col = Color.Lerp(col, new Color(targetRim.r, targetRim.g, targetRim.b, 0.98f), rimMask * strength);
                 }
+
                 col.a *= a;
                 px[y * w + x] = col;
             }
@@ -1272,7 +1448,7 @@ public static class NavalCombatUIBuilder
     }
 
     // -------------------------------------------------------------------------
-    // Start Screen — Simple, Professional, Perimeter-Framed (Exact HUD Style!)
+    // Start Screen — AAA Naval Port Showcase (Open-Ocean Center, Glass Perimeter)
     // -------------------------------------------------------------------------
 
     private static void BuildMinimalStartPanel(Transform parent, SerializedObject so)
@@ -1282,59 +1458,72 @@ public static class NavalCombatUIBuilder
         so.FindProperty("startPanel").objectReferenceValue = root;
         so.FindProperty("startCanvasGroup").objectReferenceValue = cg;
 
-        // 1. TOP-LEFT: Best Time Pill + Interactive Leaderboard Button (zero meaningless score/distance!)
+        Color IceCyan = new Color(0.24f, 0.80f, 0.98f, 1f);
+
+        // 1. TOP-LEFT: Unified Glass Best Time Wing + Leaderboard Button (exact HUD language)
         GameObject bestPill = CreateSprite("BestTimePill", root.transform,
             new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
-            new Vector2(30f, -26f), new Vector2(246f, 74f), sprPillSlantRight, MatteSlate, Image.Type.Sliced);
+            new Vector2(28f, -24f), new Vector2(226f, 72f), sprHudWingLeft, PureWhite, Image.Type.Simple);
+        CreateSprite("LeftGoldTick", bestPill.transform,
+            new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0.5f, 0.5f),
+            new Vector2(10f, 0f), new Vector2(3.5f, 38f), sprWhite, SignalYellow, Image.Type.Simple);
         CreateSprite("TrophyIcon", bestPill.transform,
             new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0.5f, 0.5f),
-            new Vector2(46f, 0f), new Vector2(34f, 34f), sprIconTrophy, SignalYellow, Image.Type.Simple);
-        CreateRTLText(bestPill.transform, "BestLabel", "بهترین زمان", fontBold, 17f,
-            new Vector2(26f, 17f), new Vector2(150f, 24f), PureWhite, TextAlignmentOptions.Center);
-        TMP_Text bestVal = CreatePlainText(bestPill.transform, "BestVal", "--:--", fontBlack, 26f,
-            new Vector2(26f, -15f), new Vector2(155f, 34f), SignalYellow, TextAlignmentOptions.Center);
+            new Vector2(40f, 0f), new Vector2(30f, 30f), sprIconTrophy, SignalYellow, Image.Type.Simple);
+        CreateRTLText(bestPill.transform, "BestLabel", "بهترین رکورد", fontBold, 15.5f,
+            new Vector2(20f, 16f), new Vector2(142f, 22f), SoftWhite, TextAlignmentOptions.Center);
+        TMP_Text bestVal = CreatePlainText(bestPill.transform, "BestVal", "--:--", fontBlack, 25f,
+            new Vector2(20f, -15f), new Vector2(148f, 32f), SignalYellow, TextAlignmentOptions.Center);
         so.FindProperty("startBestTimeText").objectReferenceValue = bestVal;
 
         GameObject lbBtnObj = CreateSprite("LeaderboardButton", root.transform,
             new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
-            new Vector2(288f, -26f), new Vector2(226f, 74f), sprPillSlantRight, MatteSlate, Image.Type.Sliced);
+            new Vector2(264f, -24f), new Vector2(208f, 72f), sprBtnGlass, PureWhite, Image.Type.Sliced);
         lbBtnObj.GetComponent<Image>().raycastTarget = true;
         Button lbBtn = lbBtnObj.AddComponent<Button>();
         lbBtn.transition = Selectable.Transition.None;
         CreateSprite("LbAccent", lbBtnObj.transform,
             new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-            new Vector2(4f, 3f), new Vector2(160f, 4f), sprWhite, SignalYellow, Image.Type.Simple);
-        CreateRTLText(lbBtnObj.transform, "LbLabel", "جدول رکوردها", fontExtraBold, 21f,
-            new Vector2(4f, 2f), new Vector2(180f, 36f), PureWhite, TextAlignmentOptions.Center);
+            new Vector2(0f, 5f), new Vector2(118f, 3f), sprWhite, SignalYellow, Image.Type.Simple);
+        CreateRTLText(lbBtnObj.transform, "LbLabel", "جدول رکوردها", fontExtraBold, 19.5f,
+            new Vector2(0f, 2f), new Vector2(180f, 34f), PureWhite, TextAlignmentOptions.Center);
         so.FindProperty("startLeaderboardButton").objectReferenceValue = lbBtn;
 
-        // 2. TOP-RIGHT: Clean Authoritative Persian Title (no heavy box — soft horizontal fade!)
+        // 2. TOP-RIGHT: Authoritative Naval Title Lockup (soft horizon vignette, zero heavy box)
         GameObject titleZone = CreateSprite("TitleZone", root.transform,
             new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f),
-            new Vector2(-24f, -22f), new Vector2(460f, 108f), sprBannerFade, new Color(0.08f, 0.16f, 0.24f, 0.68f), Image.Type.Simple);
-        CreateRTLText(titleZone.transform, "GameTitle", "نبرد در دریا", fontBlack, 48f,
-            new Vector2(-24f, 14f), new Vector2(390f, 58f), PureWhite, TextAlignmentOptions.Right);
-        CreateSprite("TitleYellowRule", titleZone.transform,
+            new Vector2(-24f, -18f), new Vector2(490f, 114f), sprBannerFade, new Color(0.04f, 0.11f, 0.19f, 0.64f), Image.Type.Simple);
+        CreateRTLText(titleZone.transform, "GameTitle", "نبرد در دریا", fontBlack, 50f,
+            new Vector2(-24f, 16f), new Vector2(410f, 60f), PureWhite, TextAlignmentOptions.Right);
+        // Dual-tone tactical gold + ice-cyan rule
+        CreateSprite("TitleGoldRule", titleZone.transform,
             new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f),
-            new Vector2(-46f, -18f), new Vector2(130f, 4f), sprWhite, SignalYellow, Image.Type.Simple);
-        CreateRTLText(titleZone.transform, "GameSub", "عملیات شناورهای دریایی", fontBold, 19f,
-            new Vector2(-24f, -38f), new Vector2(380f, 28f), SoftWhite, TextAlignmentOptions.Right);
+            new Vector2(-46f, -16f), new Vector2(96f, 3.5f), sprWhite, SignalYellow, Image.Type.Simple);
+        CreateSprite("TitleCyanRule", titleZone.transform,
+            new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f),
+            new Vector2(-148f, -16f), new Vector2(38f, 3.5f), sprWhite, IceCyan, Image.Type.Simple);
+        CreateRTLText(titleZone.transform, "GameSub", "عملیات شناورهای تندرو · تنگه هرمز", fontBold, 18f,
+            new Vector2(-24f, -38f), new Vector2(410f, 26f), SoftWhite, TextAlignmentOptions.Right);
 
-        // 3. BOTTOM-RIGHT: Clean Vessel Selector Cards (شهپاد / قایق تندرو) + Difficulty Row
+        // 3. BOTTOM-RIGHT: AAA Vessel Showcase Deck + Unified Segmented Glass Difficulty Rail
         GameObject rightPanel = new GameObject("BottomRightSelector", typeof(RectTransform));
         rightPanel.transform.SetParent(root.transform, false);
         RectTransform rrt = rightPanel.GetComponent<RectTransform>();
         rrt.anchorMin = rrt.anchorMax = rrt.pivot = new Vector2(1f, 0f);
-        rrt.anchoredPosition = new Vector2(-36f, 32f);
-        rrt.sizeDelta = new Vector2(670f, 204f);
+        rrt.anchoredPosition = new Vector2(-32f, 30f);
+        rrt.sizeDelta = new Vector2(700f, 240f);
 
-        // Subtle section caption
-        CreateRTLText(rightPanel.transform, "VesselCaption", "انتخاب شناور", fontBold, 18f,
-            new Vector2(0f, 84f), new Vector2(650f, 26f), SoftWhite, TextAlignmentOptions.Right);
+        // Clean section header with glowing cyan indicator pip
+        CreateSprite("VesselPip", rightPanel.transform,
+            new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 0.5f),
+            new Vector2(-10f, -12f), new Vector2(8f, 8f), sprDot, IceCyan, Image.Type.Simple);
+        CreateRTLText(rightPanel.transform, "VesselCaption", "انتخاب شناور عملیاتی", fontExtraBold, 17f,
+            new Vector2(-24f, 108f), new Vector2(640f, 24f), SoftWhite, TextAlignmentOptions.Right);
 
-        // Vessel Card 1 (Right): شهپاد
+        // Vessel Card 1 (Right): شهپاد (USV) with real Stability & Speed stat bars
         CreateMenuVesselCard(rightPanel.transform, "Card_USV", "شهپاد", "موج‌شکن و پایدار", sprIconUSV,
-            new Vector2(168f, 20f), new Vector2(322f, 92f),
+            "پایداری", 0.92f, "سرعت", 0.82f,
+            new Vector2(174f, 30f), new Vector2(336f, 116f),
             out Button usvBtn, out Image usvBg, out Image usvAcc, out Image usvIcon, out TMP_Text usvTitle, out TMP_Text usvSub);
         so.FindProperty("usvCardButton").objectReferenceValue = usvBtn;
         so.FindProperty("usvCardBg").objectReferenceValue = usvBg;
@@ -1343,9 +1532,10 @@ public static class NavalCombatUIBuilder
         so.FindProperty("usvCardTitle").objectReferenceValue = usvTitle;
         so.FindProperty("usvCardSub").objectReferenceValue = usvSub;
 
-        // Vessel Card 2 (Left): قایق تندرو
+        // Vessel Card 2 (Left): قایق تندرو (Speedboat) with Agility & Speed stat bars
         CreateMenuVesselCard(rightPanel.transform, "Card_Speedboat", "قایق تندرو", "سریع، چابک و دریفت", sprIconSpeedboat,
-            new Vector2(-168f, 20f), new Vector2(322f, 92f),
+            "چابکی", 0.95f, "سرعت", 0.96f,
+            new Vector2(-174f, 30f), new Vector2(336f, 116f),
             out Button boatBtn, out Image boatBg, out Image boatAcc, out Image boatIcon, out TMP_Text boatTitle, out TMP_Text boatSub);
         so.FindProperty("speedboatCardButton").objectReferenceValue = boatBtn;
         so.FindProperty("speedboatCardBg").objectReferenceValue = boatBg;
@@ -1354,18 +1544,22 @@ public static class NavalCombatUIBuilder
         so.FindProperty("speedboatCardTitle").objectReferenceValue = boatTitle;
         so.FindProperty("speedboatCardSub").objectReferenceValue = boatSub;
 
-        // Compact Difficulty Row right underneath vessel cards
-        CreateRTLText(rightPanel.transform, "DiffCaption", "درجه سختی:", fontBold, 18f,
-            new Vector2(265f, -58f), new Vector2(130f, 34f), SoftWhite, TextAlignmentOptions.Right);
+        // Unified Segmented Glass Difficulty Selector Rail (modern console aesthetic)
+        CreateRTLText(rightPanel.transform, "DiffCaption", "درجه سختی:", fontBold, 17f,
+            new Vector2(280f, -66f), new Vector2(124f, 32f), SoftWhite, TextAlignmentOptions.Right);
 
-        CreatePillButton(rightPanel.transform, "Diff_Easy", "آسان", fontExtraBold, 20f,
-            new Vector2(106f, -58f), new Vector2(154f, 48f), sprPillSlantLeft, MatteSlate, PureWhite,
+        GameObject diffRail = CreateSprite("DifficultyRail", rightPanel.transform,
+            new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+            new Vector2(-68f, -66f), new Vector2(548f, 50f), sprSegmentRail, PureWhite, Image.Type.Sliced);
+
+        CreatePillButton(diffRail.transform, "Diff_Easy", "آسان", fontExtraBold, 19f,
+            new Vector2(178f, 0f), new Vector2(174f, 40f), sprSegmentPill, new Color(1f, 1f, 1f, 0.01f), SoftWhite,
             out Button easyBtn, out Image easyBg, out TMP_Text easyLbl);
-        CreatePillButton(rightPanel.transform, "Diff_Normal", "متوسط", fontExtraBold, 20f,
-            new Vector2(-60f, -58f), new Vector2(154f, 48f), sprPillSlantLeft, SignalYellow, DarkSlateInk,
+        CreatePillButton(diffRail.transform, "Diff_Normal", "متوسط", fontExtraBold, 19f,
+            new Vector2(0f, 0f), new Vector2(174f, 40f), sprSegmentPill, SignalYellow, DarkSlateInk,
             out Button normBtn, out Image normBg, out TMP_Text normLbl);
-        CreatePillButton(rightPanel.transform, "Diff_Hard", "سخت", fontExtraBold, 20f,
-            new Vector2(-226f, -58f), new Vector2(154f, 48f), sprPillSlantLeft, MatteSlate, PureWhite,
+        CreatePillButton(diffRail.transform, "Diff_Hard", "سخت", fontExtraBold, 19f,
+            new Vector2(-178f, 0f), new Vector2(174f, 40f), sprSegmentPill, new Color(1f, 1f, 1f, 0.01f), SoftWhite,
             out Button hardBtn, out Image hardBg, out TMP_Text hardLbl);
 
         so.FindProperty("easyButton").objectReferenceValue = easyBtn;
@@ -1378,59 +1572,98 @@ public static class NavalCombatUIBuilder
         so.FindProperty("normalLabel").objectReferenceValue = normLbl;
         so.FindProperty("hardLabel").objectReferenceValue = hardLbl;
 
-        // 4. BOTTOM-LEFT: Confident Slanted Warm-Yellow Start Button (matches HUD aesthetic!)
+        // 4. BOTTOM-LEFT: Confident Metallic-Gold Beveled Launch Button + CV Wheel Hint Glass Chip
         GameObject launchObj = CreateSprite("StartButton", root.transform,
             new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f),
-            new Vector2(36f, 54f), new Vector2(340f, 82f), sprPillSlantRight, SignalYellow, Image.Type.Sliced);
+            new Vector2(32f, 66f), new Vector2(336f, 78f), sprBtnGold, PureWhite, Image.Type.Sliced);
         launchObj.GetComponent<Image>().raycastTarget = true;
         Button launchBtn = launchObj.AddComponent<Button>();
         launchBtn.transition = Selectable.Transition.None;
 
         CreateSprite("PlayIcon", launchObj.transform,
             new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0.5f, 0.5f),
-            new Vector2(56f, 0f), new Vector2(32f, 32f), sprIconPlay, DarkSlateInk, Image.Type.Simple);
-        CreateRTLText(launchObj.transform, "Label", "شروع ماموریت", fontBlack, 30f,
-            new Vector2(22f, 0f), new Vector2(230f, 48f), DarkSlateInk, TextAlignmentOptions.Center);
+            new Vector2(48f, 0f), new Vector2(28f, 28f), sprIconPlay, DarkSlateInk, Image.Type.Simple);
+        CreateRTLText(launchObj.transform, "Label", "شروع ماموریت", fontBlack, 29f,
+            new Vector2(18f, 0f), new Vector2(236f, 46f), DarkSlateInk, TextAlignmentOptions.Center);
         so.FindProperty("launchButton").objectReferenceValue = launchBtn;
 
-        // Subtle control hint anchored directly beneath Start button (responsive on every aspect ratio)
-        CreateRTLText(launchObj.transform, "ControlsHint", "هدایت: A / D یا جهت‌ها   •   شروع: Space", fontBold, 16f,
-            new Vector2(6f, -58f), new Vector2(360f, 26f), new Color(0.90f, 0.94f, 0.98f, 0.80f), TextAlignmentOptions.Center);
+        // Subtle glass CV steering hint strip tucked right beneath Launch Button
+        GameObject hintPill = CreateSprite("ControlsHintPill", root.transform,
+            new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f),
+            new Vector2(32f, 26f), new Vector2(336f, 32f), sprBtnGlass, PureWhite, Image.Type.Sliced);
+        CreateRTLText(hintPill.transform, "ControlsHint", "هدایت با فرمون دست (دوربین)  •  شروع: Space", fontBold, 14f,
+            Vector2.zero, new Vector2(322f, 24f), SoftWhite, TextAlignmentOptions.Center);
     }
 
     private static void CreateMenuVesselCard(
         Transform parent, string name, string titleText, string subText, Sprite iconSprite,
+        string statALabel, float statAVal, string statBLabel, float statBVal,
         Vector2 pos, Vector2 size,
         out Button button, out Image bg, out Image accentBar, out Image icon, out TMP_Text title, out TMP_Text sub)
     {
+        Color IceCyan = new Color(0.24f, 0.80f, 0.98f, 1f);
+
         GameObject obj = CreateSprite(name, parent, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            pos, size, sprPillSlantLeft, MatteSlate, Image.Type.Sliced);
+            pos, size, sprVesselCard, PureWhite, Image.Type.Simple);
         bg = obj.GetComponent<Image>();
         bg.raycastTarget = true;
 
         button = obj.AddComponent<Button>();
         button.transition = Selectable.Transition.None;
 
-        // Crisp 4px bottom accent bar (lights up SignalYellow when selected!)
+        // Sleek 4px vertical glowing selection edge on the right side (RTL primary edge)
         GameObject accObj = CreateSprite("AccentBar", obj.transform,
-            new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-            new Vector2(-8f, 3f), new Vector2(size.x - 64f, 4f), sprWhite, SignalYellow, Image.Type.Simple);
+            new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f),
+            new Vector2(-4f, 14f), new Vector2(4.5f, 56f), sprWhite, SignalYellow, Image.Type.Simple);
         accentBar = accObj.GetComponent<Image>();
 
-        // Clean flat vessel silhouette icon on left
+        // Clean vessel silhouette icon in upper-left showcase area
         GameObject iconObj = CreateSprite("VesselIcon", obj.transform,
             new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0.5f, 0.5f),
-            new Vector2(58f, 2f), new Vector2(54f, 54f), iconSprite, PureWhite, Image.Type.Simple);
+            new Vector2(48f, 18f), new Vector2(52f, 52f), iconSprite, PureWhite, Image.Type.Simple);
         icon = iconObj.GetComponent<Image>();
 
-        title = CreateRTLText(obj.transform, "Title", titleText, fontBlack, 26f,
-            new Vector2(34f, 16f), new Vector2(180f, 34f), PureWhite, TextAlignmentOptions.Right);
-        sub = CreateRTLText(obj.transform, "Sub", subText, fontBold, 16f,
-            new Vector2(34f, -18f), new Vector2(190f, 26f), SoftWhite, TextAlignmentOptions.Right);
+        // Title & role descriptor on upper-right
+        title = CreateRTLText(obj.transform, "Title", titleText, fontBlack, 24f,
+            new Vector2(28f, 30f), new Vector2(210f, 32f), PureWhite, TextAlignmentOptions.Right);
+        sub = CreateRTLText(obj.transform, "Sub", subText, fontBold, 14.5f,
+            new Vector2(28f, 4f), new Vector2(210f, 22f), SoftWhite, TextAlignmentOptions.Right);
+
+        // Bottom recessed tray: 2 sleek tactical performance micro-bars (Modern Warships / Hydro Thunder touch!)
+        CreateCardMiniStat(obj.transform, "StatA", statALabel, statAVal, IceCyan, new Vector2(78f, -38f));
+        CreateCardMiniStat(obj.transform, "StatB", statBLabel, statBVal, SignalYellow, new Vector2(-84f, -38f));
+    }
+
+    private static void CreateCardMiniStat(Transform parent, string name, string label, float fillRatio, Color barColor, Vector2 pos)
+    {
+        GameObject grp = new GameObject(name, typeof(RectTransform));
+        grp.transform.SetParent(parent, false);
+        RectTransform rt = grp.GetComponent<RectTransform>();
+        rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0.5f);
+        rt.anchoredPosition = pos;
+        rt.sizeDelta = new Vector2(142f, 24f);
+
+        CreateRTLText(grp.transform, "Lbl", label, fontBold, 12.5f,
+            new Vector2(44f, 0f), new Vector2(52f, 20f), SoftWhite, TextAlignmentOptions.Right);
+
+        GameObject track = CreateSprite("Track", grp.transform,
+            new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+            new Vector2(-24f, 0f), new Vector2(78f, 6f), sprWhite, new Color(1f, 1f, 1f, 0.14f), Image.Type.Simple);
+
+        GameObject fill = CreateStretchPanel("Fill", track.transform);
+        Image fillImg = fill.AddComponent<Image>();
+        fillImg.sprite = sprWhite;
+        fillImg.color = barColor;
+        fillImg.raycastTarget = false;
+        RectTransform frt = fill.GetComponent<RectTransform>();
+        frt.anchorMin = new Vector2(1f - Mathf.Clamp01(fillRatio), 0f);
+        frt.anchorMax = Vector2.one;
+        frt.offsetMin = Vector2.zero;
+        frt.offsetMax = Vector2.zero;
     }
 
     // -------------------------------------------------------------------------
-    // Gameplay HUD (Matches user's reference image layout & simplicity!)
+    // Gameplay HUD — Clean Open-Ocean CV Edition (NO Speedometer / NO Steer Pad!)
     // -------------------------------------------------------------------------
 
     private static void BuildReferenceGameplayHUD(Transform parent, SerializedObject so, PlaneController pc)
@@ -1441,66 +1674,70 @@ public static class NavalCombatUIBuilder
         so.FindProperty("hudPanel").objectReferenceValue = root;
         so.FindProperty("hudCanvasGroup").objectReferenceValue = cg;
 
-        // 1. TOP-LEFT: Pause Button + Slanted Score Pill
+        Color IceCyan = new Color(0.24f, 0.80f, 0.98f, 1f);
+
+        // 1. TOP-LEFT: Chamfered Glass Pause Square + Best Record Wing (aligned cleanly at y=-24)
         GameObject pauseObj = CreateSprite("PauseButton", root.transform,
             new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
-            new Vector2(30f, -26f), new Vector2(72f, 72f), sprRoundedRect, MatteSlate, Image.Type.Sliced);
+            new Vector2(28f, -28f), new Vector2(64f, 64f), sprGlassSquare, PureWhite, Image.Type.Simple);
         pauseObj.GetComponent<Image>().raycastTarget = true;
         Button pauseBtn = pauseObj.AddComponent<Button>();
         pauseBtn.transition = Selectable.Transition.None;
         CreateSprite("PauseIcon", pauseObj.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            Vector2.zero, new Vector2(40f, 40f), sprIconPause, PureWhite, Image.Type.Simple);
+            Vector2.zero, new Vector2(32f, 32f), sprIconPause, PureWhite, Image.Type.Simple);
         so.FindProperty("pauseButton").objectReferenceValue = pauseBtn;
 
         GameObject bestTimeHudPill = CreateSprite("BestTimePill", root.transform,
             new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
-            new Vector2(114f, -26f), new Vector2(246f, 76f), sprPillSlantRight, MatteSlate, Image.Type.Sliced);
+            new Vector2(102f, -24f), new Vector2(220f, 72f), sprHudWingLeft, PureWhite, Image.Type.Simple);
+        CreateSprite("BestGoldTick", bestTimeHudPill.transform,
+            new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0.5f, 0.5f),
+            new Vector2(10f, 0f), new Vector2(3.5f, 38f), sprWhite, SignalYellow, Image.Type.Simple);
         CreateSprite("TrophyIcon", bestTimeHudPill.transform,
             new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0.5f, 0.5f),
-            new Vector2(44f, 0f), new Vector2(32f, 32f), sprIconTrophy, SignalYellow, Image.Type.Simple);
-        CreateRTLText(bestTimeHudPill.transform, "BestHudLabel", "بهترین رکورد", fontBold, 17f,
-            new Vector2(24f, 18f), new Vector2(150f, 26f), PureWhite, TextAlignmentOptions.Center);
-        TMP_Text bestHudVal = CreatePlainText(bestTimeHudPill.transform, "BestHudValue", "--:--", fontBlack, 26f,
-            new Vector2(24f, -16f), new Vector2(155f, 36f), SignalYellow, TextAlignmentOptions.Center);
+            new Vector2(38f, 0f), new Vector2(28f, 28f), sprIconTrophy, SignalYellow, Image.Type.Simple);
+        CreateRTLText(bestTimeHudPill.transform, "BestHudLabel", "بهترین رکورد", fontBold, 15f,
+            new Vector2(18f, 16f), new Vector2(138f, 22f), SoftWhite, TextAlignmentOptions.Center);
+        TMP_Text bestHudVal = CreatePlainText(bestTimeHudPill.transform, "BestHudValue", "--:--", fontBlack, 25f,
+            new Vector2(18f, -15f), new Vector2(142f, 32f), SignalYellow, TextAlignmentOptions.Center);
         so.FindProperty("hudBestTimeValue").objectReferenceValue = bestHudVal;
 
-        // 2. TOP-CENTER: Sleek HUD-Matched Tapered Tactical Naval Chart Visor (exact 76px height & y=-26 baseline!)
+        // 2. TOP-CENTER: Hero Digital Tactical Naval Chart Visor (540x76 at y=-24, exact architectural family!)
         GameObject topCenterStrip = CreateSprite("MissionBanner", root.transform,
             new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-            new Vector2(0f, -26f), new Vector2(520f, 76f), sprBannerFade, Color.clear, Image.Type.Simple);
+            new Vector2(0f, -24f), new Vector2(540f, 76f), sprBannerFade, Color.clear, Image.Type.Simple);
         so.FindProperty("missionBannerBg").objectReferenceValue = topCenterStrip.GetComponent<Image>();
 
         // 2a. Progress Group — Matte-Slate Glass Visor + Deep Emerald-Teal ECDIS Chart + Azure Route + Crimson Target
         GameObject progressGroup = CreateStretchPanel("ProgressGroup", topCenterStrip.transform);
 
-        // Tapered Visor Screen (clipped cleanly with RectMask2D so shimmer & red pings never overflow bezel)
         GameObject mapScreen = CreateSprite("TacticalMapBg", progressGroup.transform,
             new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            Vector2.zero, new Vector2(520f, 76f), sprTacticalMapBg, PureWhite, Image.Type.Simple);
+            Vector2.zero, new Vector2(540f, 76f), sprTacticalMapBg, PureWhite, Image.Type.Simple);
         mapScreen.AddComponent<RectMask2D>();
 
-        // Whisper-subtle feathered radar shimmer strictly inside the lower chart lane (never slashes over header text!)
+        // Whisper-subtle feathered radar shimmer strictly inside the lower chart lane
         GameObject sweepObj = CreateSprite("MapSweepBar", mapScreen.transform,
             new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            new Vector2(-200f, -11f), new Vector2(72f, 34f), sprMapSweepBar, PureWhite, Image.Type.Simple);
+            new Vector2(-208f, -11f), new Vector2(72f, 34f), sprMapSweepBar, PureWhite, Image.Type.Simple);
 
-        // Clean Top Telemetry Row (y=+18, crisp breathing room above hairline divider)
+        // Clean Top Telemetry Row (y=+18)
         CreateRTLText(mapScreen.transform, "ProgressLabel", "مسیر تا هدف", fontBold, 14.5f,
-            new Vector2(114f, 18f), new Vector2(210f, 22f), new Color(0.88f, 0.96f, 0.95f, 0.92f), TextAlignmentOptions.Right);
+            new Vector2(122f, 18f), new Vector2(210f, 22f), new Color(0.88f, 0.96f, 0.95f, 0.92f), TextAlignmentOptions.Right);
         TMP_Text pctTxt = CreatePlainText(mapScreen.transform, "ProgressPercent", "856m  ·  0%", fontExtraBold, 15f,
-            new Vector2(-122f, 18f), new Vector2(190f, 22f), new Color(0.49f, 0.83f, 0.99f, 1f), TextAlignmentOptions.Left);
+            new Vector2(-130f, 18f), new Vector2(190f, 22f), new Color(0.49f, 0.83f, 0.99f, 1f), TextAlignmentOptions.Left);
 
-        // Origin Waypoint Dot (Start of Blue Navigation Route)
+        // Origin Waypoint Dot
         CreateSprite("StartWaypointDot", mapScreen.transform,
             new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            new Vector2(-182f, -11f), new Vector2(7f, 7f), sprDot, new Color(0.32f, 0.82f, 1.0f, 0.92f), Image.Type.Simple);
+            new Vector2(-190f, -11f), new Vector2(7f, 7f), sprDot, new Color(0.32f, 0.82f, 1.0f, 0.92f), Image.Type.Simple);
 
-        // Planned Dashed Blue Navigation Track (Left -> Target on Right, spans [-178, +126])
+        // Planned Dashed Blue Navigation Track (Left -> Target on Right, width=316)
         GameObject trackBg = CreateSprite("ProgressTrack", mapScreen.transform,
             new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            new Vector2(-26f, -11f), new Vector2(304f, 10f), sprMapBlueDashed, PureWhite, Image.Type.Simple);
+            new Vector2(-26f, -11f), new Vector2(316f, 10f), sprMapBlueDashed, PureWhite, Image.Type.Simple);
 
-        // Glowing Electric-Blue Traveled Route Line (stretched dynamically via anchorMax.x = progress!)
+        // Glowing Electric-Blue Traveled Route Line
         GameObject fillObj = CreateStretchPanel("ProgressFill", trackBg.transform);
         Image fillImg = fillObj.AddComponent<Image>();
         fillImg.sprite = sprMapBlueLine;
@@ -1516,10 +1753,10 @@ public static class NavalCombatUIBuilder
         // Moving Crisp Cyan-White Naval Vessel Chevron along the Blue Route
         GameObject markerObj = CreateSprite("ProgressMarker", trackBg.transform,
             new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            new Vector2(-152f, 0f), new Vector2(22f, 22f), sprMapVesselArrow, PureWhite, Image.Type.Simple);
+            new Vector2(-158f, 0f), new Vector2(22f, 22f), sprMapVesselArrow, PureWhite, Image.Type.Simple);
 
-        // Target Node at Right End: Delicate Expanding Crimson Radar Ping Rings + Sharp Target Reticle
-        Vector2 targetAnchorPos = new Vector2(134f, -11f);
+        // Target Node at Right End: Expanding Crimson Radar Ping Rings + Sharp Target Reticle
+        Vector2 targetAnchorPos = new Vector2(140f, -11f);
         GameObject pingA = CreateSprite("MapRedPingA", mapScreen.transform,
             new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
             targetAnchorPos, new Vector2(32f, 32f), sprMapRedPingRing, new Color(1f, 0.24f, 0.30f, 0.78f), Image.Type.Simple);
@@ -1534,14 +1771,14 @@ public static class NavalCombatUIBuilder
         // Sleek Translucent Dark-Crimson Bordered Glass Target Tag ("هدف" / "حمله!")
         GameObject targetPopup = CreateSprite("TargetRedPopup", mapScreen.transform,
             new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            new Vector2(193f, -11f), new Vector2(64f, 24f), sprMapRedTag, PureWhite, Image.Type.Simple);
+            new Vector2(200f, -11f), new Vector2(64f, 24f), sprMapRedTag, PureWhite, Image.Type.Simple);
         TMP_Text targetPopLbl = CreateRTLText(targetPopup.transform, "TargetPopupText", "هدف", fontExtraBold, 13.5f,
             Vector2.zero, new Vector2(58f, 20f), PureWhite, TextAlignmentOptions.Center);
 
         so.FindProperty("progressGroup").objectReferenceValue = progressGroup;
         so.FindProperty("progressFill").objectReferenceValue = fillImg;
         so.FindProperty("progressMarker").objectReferenceValue = markerObj.GetComponent<RectTransform>();
-        so.FindProperty("progressTrackWidth").floatValue = 304f;
+        so.FindProperty("progressTrackWidth").floatValue = 316f;
         so.FindProperty("progressPercentText").objectReferenceValue = pctTxt;
         so.FindProperty("mapSweepBar").objectReferenceValue = sweepObj.GetComponent<RectTransform>();
         so.FindProperty("mapRedPingA").objectReferenceValue = pingA.GetComponent<RectTransform>();
@@ -1552,126 +1789,98 @@ public static class NavalCombatUIBuilder
         so.FindProperty("mapTargetPopupBg").objectReferenceValue = targetPopup.GetComponent<Image>();
         so.FindProperty("mapTargetPopupLabel").objectReferenceValue = targetPopLbl;
 
-        // 2b. Alert Group (Activates briefly when enemy fires missile or target enters sight)
+        // 2b. Alert Group — Matching Tapered Visor Alert Housing for Missile / Target-In-Sight
         GameObject alertGroup = CreateStretchPanel("AlertGroup", topCenterStrip.transform);
+        GameObject alertBg = CreateSprite("AlertVisorBg", alertGroup.transform,
+            new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+            Vector2.zero, new Vector2(540f, 76f), sprAlertVisor, new Color(0.76f, 0.14f, 0.18f, 0.96f), Image.Type.Simple);
         GameObject warnIcon = CreateSprite("AlertIcon", alertGroup.transform,
             new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0.5f, 0.5f),
             new Vector2(88f, 0f), new Vector2(36f, 36f), sprIconWarningTri, SignalYellow, Image.Type.Simple);
         TMP_Text aTitle = CreateRTLText(alertGroup.transform, "AlertTitle", "هشدار:", fontExtraBold, 19f,
-            new Vector2(54f, 14f), new Vector2(300f, 24f), SignalYellow, TextAlignmentOptions.Right);
+            new Vector2(54f, 14f), new Vector2(320f, 24f), SignalYellow, TextAlignmentOptions.Right);
         TMP_Text aBody = CreateRTLText(alertGroup.transform, "AlertBody", "موشک دشمن شلیک شد!", fontBold, 18f,
-            new Vector2(54f, -14f), new Vector2(330f, 26f), PureWhite, TextAlignmentOptions.Right);
+            new Vector2(54f, -14f), new Vector2(340f, 26f), PureWhite, TextAlignmentOptions.Right);
         alertGroup.SetActive(false);
 
         so.FindProperty("alertGroup").objectReferenceValue = alertGroup;
+        so.FindProperty("alertBgImage").objectReferenceValue = alertBg.GetComponent<Image>();
         so.FindProperty("alertIcon").objectReferenceValue = warnIcon.GetComponent<Image>();
         so.FindProperty("alertTitleText").objectReferenceValue = aTitle;
         so.FindProperty("alertBodyText").objectReferenceValue = aBody;
 
-        // 3. TOP-RIGHT: Slanted Remaining Time Pill + Stopwatch Icon
+        // 3. TOP-RIGHT: Mirror-Symmetric Remaining Time Wing (y=-24, exact 72px height)
         GameObject timePill = CreateSprite("TimePill", root.transform,
             new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f),
-            new Vector2(-30f, -26f), new Vector2(290f, 76f), sprPillSlantLeft, MatteSlate, Image.Type.Sliced);
+            new Vector2(-28f, -24f), new Vector2(252f, 72f), sprHudWingRight, PureWhite, Image.Type.Simple);
+        GameObject timeTick = CreateSprite("TimeEdgeTick", timePill.transform,
+            new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(0.5f, 0.5f),
+            new Vector2(-10f, 0f), new Vector2(3.5f, 38f), sprWhite, SignalYellow, Image.Type.Simple);
         CreateSprite("StopwatchIcon", timePill.transform,
             new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0.5f, 0.5f),
-            new Vector2(56f, 1f), new Vector2(48f, 48f), sprIconStopwatch, PureWhite, Image.Type.Simple);
-        CreateRTLText(timePill.transform, "TimeLabel", "زمان باقی‌مانده", fontBold, 19f,
-            new Vector2(38f, 18f), new Vector2(170f, 28f), PureWhite, TextAlignmentOptions.Center);
-        TMP_Text timeVal = CreatePlainText(timePill.transform, "TimeValue", "01:15", fontBlack, 30f,
-            new Vector2(38f, -16f), new Vector2(160f, 38f), SignalYellow, TextAlignmentOptions.Center);
+            new Vector2(46f, 0f), new Vector2(38f, 38f), sprIconStopwatch, PureWhite, Image.Type.Simple);
+        CreateRTLText(timePill.transform, "TimeLabel", "زمان باقی‌مانده", fontBold, 15.5f,
+            new Vector2(20f, 16f), new Vector2(150f, 22f), SoftWhite, TextAlignmentOptions.Center);
+        TMP_Text timeVal = CreatePlainText(timePill.transform, "TimeValue", "01:15", fontBlack, 29f,
+            new Vector2(20f, -15f), new Vector2(146f, 36f), SignalYellow, TextAlignmentOptions.Center);
         so.FindProperty("timerText").objectReferenceValue = timeVal;
+        so.FindProperty("timerEdgeAccent").objectReferenceValue = timeTick.GetComponent<Image>();
 
-        // 4. BOTTOM-RIGHT: Clean Circular Analog + Digital Speedometer Dial
-        GameObject speedo = CreateSprite("Speedometer", root.transform,
-            new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0f),
-            new Vector2(-36f, 32f), new Vector2(236f, 236f), sprSpeedoDial, PureWhite, Image.Type.Simple);
-
-        // Rotating red needle
-        GameObject needleObj = CreateSprite("Needle", speedo.transform,
-            new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            Vector2.zero, new Vector2(210f, 210f), sprSpeedoNeedle, PureWhite, Image.Type.Simple);
-        needleObj.GetComponent<RectTransform>().localRotation = Quaternion.Euler(0f, 0f, 128f);
-
-        TMP_Text spdVal = CreatePlainText(speedo.transform, "SpeedNumber", "0", fontBlack, 48f,
-            new Vector2(0f, -44f), new Vector2(150f, 54f), PureWhite, TextAlignmentOptions.Center);
-        CreatePlainText(speedo.transform, "SpeedUnit", "KM/H", fontBold, 17f,
-            new Vector2(0f, -82f), new Vector2(110f, 24f), SoftWhite, TextAlignmentOptions.Center);
-
-        so.FindProperty("speedoNeedle").objectReferenceValue = needleObj.GetComponent<RectTransform>();
-        so.FindProperty("hudSpeedValue").objectReferenceValue = spdVal;
-        so.FindProperty("speedoMaxKmh").floatValue = 340f;
-        so.FindProperty("speedoMinAngle").floatValue = 128f;
-        so.FindProperty("speedoMaxAngle").floatValue = -128f;
-
-        // Compact circular PowerUp Badges next to speedometer (exact spot of circular weapon badge in reference!)
-        GameObject shieldBadge = CreateSprite("ShieldBadge", root.transform,
-            new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0f),
-            new Vector2(-286f, 44f), new Vector2(88f, 88f), sprCircleGlass, PureWhite, Image.Type.Simple);
-        GameObject shIcon = CreateSprite("Icon", shieldBadge.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            Vector2.zero, new Vector2(44f, 44f), sprIconShield, PureWhite, Image.Type.Simple);
-        shieldBadge.SetActive(false);
-
-        GameObject boostBadge = CreateSprite("BoostBadge", root.transform,
-            new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0f),
-            new Vector2(-286f, 146f), new Vector2(88f, 88f), sprCircleGlass, PureWhite, Image.Type.Simple);
-        GameObject bsIcon = CreateSprite("Icon", boostBadge.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            Vector2.zero, new Vector2(44f, 44f), sprIconBoost, SignalYellow, Image.Type.Simple);
-        boostBadge.SetActive(false);
+        // 4. BOTTOM-CENTER: Floating Active-Ability Tactical Chips (ONLY visible while Shield or Boost is active!)
+        // Bottom-left & bottom-right stay 100% open ocean for Computer Vision gameplay!
+        CreateActivePowerChip(root.transform, "ShieldBadge", "سپر دفاعی", sprPowerChipShield, sprIconShield, IceCyan,
+            out GameObject shieldBadge, out Image shieldBg, out Image shieldIcon, out TMP_Text shieldSecTxt, out Image shieldBarFill);
+        CreateActivePowerChip(root.transform, "BoostBadge", "افزایش سرعت", sprPowerChipBoost, sprIconBoost, SignalYellow,
+            out GameObject boostBadge, out Image boostBg, out Image boostIcon, out TMP_Text boostSecTxt, out Image boostBarFill);
 
         so.FindProperty("shieldBadge").objectReferenceValue = shieldBadge;
-        so.FindProperty("shieldBadgeBg").objectReferenceValue = shieldBadge.GetComponent<Image>();
-        so.FindProperty("shieldBadgeIcon").objectReferenceValue = shIcon.GetComponent<Image>();
+        so.FindProperty("shieldBadgeBg").objectReferenceValue = shieldBg;
+        so.FindProperty("shieldBadgeIcon").objectReferenceValue = shieldIcon;
+        so.FindProperty("shieldTimerLabel").objectReferenceValue = shieldSecTxt;
+        so.FindProperty("shieldTimerBarFill").objectReferenceValue = shieldBarFill;
+
         so.FindProperty("boostBadge").objectReferenceValue = boostBadge;
-        so.FindProperty("boostBadgeBg").objectReferenceValue = boostBadge.GetComponent<Image>();
-        so.FindProperty("boostBadgeIcon").objectReferenceValue = bsIcon.GetComponent<Image>();
+        so.FindProperty("boostBadgeBg").objectReferenceValue = boostBg;
+        so.FindProperty("boostBadgeIcon").objectReferenceValue = boostIcon;
+        so.FindProperty("boostTimerLabel").objectReferenceValue = boostSecTxt;
+        so.FindProperty("boostTimerBarFill").objectReferenceValue = boostBarFill;
+    }
 
-        // 5. BOTTOM-LEFT: Clean Translucent Left/Right Steering Circle (interactive + keyboard feedback)
-        GameObject steerPad = CreateSprite("SteerPad", root.transform,
-            new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f),
-            new Vector2(44f, 36f), new Vector2(216f, 216f), sprCircleGlass, PureWhite, Image.Type.Simple);
+    private static void CreateActivePowerChip(
+        Transform parent, string name, string titleText, Sprite bgSprite, Sprite iconSprite, Color accentColor,
+        out GameObject chipObj, out Image bgImg, out Image iconImg, out TMP_Text secLabel, out Image barFillImg)
+    {
+        chipObj = CreateSprite(name, parent,
+            new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
+            new Vector2(0f, 30f), new Vector2(208f, 52f), bgSprite, PureWhite, Image.Type.Simple);
+        bgImg = chipObj.GetComponent<Image>();
 
-        // Left interactive half
-        GameObject leftZone = new GameObject("SteerLeft", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
-        leftZone.transform.SetParent(steerPad.transform, false);
-        RectTransform lrt = leftZone.GetComponent<RectTransform>();
-        lrt.anchorMin = new Vector2(0f, 0f);
-        lrt.anchorMax = new Vector2(0.5f, 1f);
-        lrt.offsetMin = Vector2.zero;
-        lrt.offsetMax = Vector2.zero;
-        Image lTouch = leftZone.GetComponent<Image>();
-        lTouch.color = new Color(1f, 1f, 1f, 0f);
-        lTouch.raycastTarget = true;
-        SeaSteerButton sbLeft = leftZone.AddComponent<SeaSteerButton>();
-        SerializedObject sblSo = new SerializedObject(sbLeft);
-        sblSo.FindProperty("direction").floatValue = -1f;
-        sblSo.FindProperty("playerController").objectReferenceValue = pc;
-        sblSo.ApplyModifiedPropertiesWithoutUndo();
+        GameObject icObj = CreateSprite("Icon", chipObj.transform,
+            new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+            new Vector2(-76f, 4f), new Vector2(26f, 26f), iconSprite, accentColor, Image.Type.Simple);
+        iconImg = icObj.GetComponent<Image>();
 
-        GameObject leftChev = CreateSprite("ChevronLeft", leftZone.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            new Vector2(-6f, 0f), new Vector2(64f, 64f), sprIconChevronLeft, SoftWhite, Image.Type.Simple);
+        secLabel = CreatePlainText(chipObj.transform, "TimerText", "6s", fontBlack, 18f,
+            new Vector2(-36f, 4f), new Vector2(48f, 24f), accentColor, TextAlignmentOptions.Left);
 
-        // Right interactive half
-        GameObject rightZone = new GameObject("SteerRight", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
-        rightZone.transform.SetParent(steerPad.transform, false);
-        RectTransform rrt = rightZone.GetComponent<RectTransform>();
-        rrt.anchorMin = new Vector2(0.5f, 0f);
-        rrt.anchorMax = new Vector2(1f, 1f);
-        rrt.offsetMin = Vector2.zero;
-        rrt.offsetMax = Vector2.zero;
-        Image rTouch = rightZone.GetComponent<Image>();
-        rTouch.color = new Color(1f, 1f, 1f, 0f);
-        rTouch.raycastTarget = true;
-        SeaSteerButton sbRight = rightZone.AddComponent<SeaSteerButton>();
-        SerializedObject sbrSo = new SerializedObject(sbRight);
-        sbrSo.FindProperty("direction").floatValue = 1f;
-        sbrSo.FindProperty("playerController").objectReferenceValue = pc;
-        sbrSo.ApplyModifiedPropertiesWithoutUndo();
+        CreateRTLText(chipObj.transform, "Title", titleText, fontExtraBold, 15f,
+            new Vector2(40f, 4f), new Vector2(100f, 22f), PureWhite, TextAlignmentOptions.Right);
 
-        GameObject rightChev = CreateSprite("ChevronRight", rightZone.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            new Vector2(6f, 0f), new Vector2(64f, 64f), sprIconChevronRight, SoftWhite, Image.Type.Simple);
+        // Live smooth draining duration progress bar along bottom edge of chip
+        GameObject track = CreateSprite("BarTrack", chipObj.transform,
+            new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f),
+            Vector2.zero, Vector2.zero, sprWhite, new Color(1f, 1f, 1f, 0.14f), Image.Type.Simple);
+        RectTransform trt = track.GetComponent<RectTransform>();
+        trt.offsetMin = new Vector2(12f, 6f);
+        trt.offsetMax = new Vector2(-12f, 10f);
 
-        so.FindProperty("steerLeftHighlight").objectReferenceValue = leftChev.GetComponent<Image>();
-        so.FindProperty("steerRightHighlight").objectReferenceValue = rightChev.GetComponent<Image>();
+        GameObject fill = CreateStretchPanel("BarFill", track.transform);
+        barFillImg = fill.AddComponent<Image>();
+        barFillImg.sprite = sprWhite;
+        barFillImg.color = accentColor;
+        barFillImg.raycastTarget = false;
+
+        chipObj.SetActive(false);
     }
 
     // -------------------------------------------------------------------------
@@ -1695,18 +1904,18 @@ public static class NavalCombatUIBuilder
 
         CreateRTLText(card.transform, "Title", "توقف بازی", fontBlack, 34f, new Vector2(0f, 120f), new Vector2(360f, 46f), PureWhite, TextAlignmentOptions.Center);
 
-        // Resume (warm yellow slanted pill + play icon)
+        // Resume (metallic gold primary glass button + play icon)
         GameObject resObj = CreateSprite("ResumeBtn", card.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            new Vector2(0f, 36f), new Vector2(330f, 60f), sprPillSlantRight, SignalYellow, Image.Type.Sliced);
+            new Vector2(0f, 36f), new Vector2(336f, 60f), sprBtnGold, PureWhite, Image.Type.Sliced);
         resObj.GetComponent<Image>().raycastTarget = true;
         Button resumeBtn = resObj.AddComponent<Button>();
         resumeBtn.transition = Selectable.Transition.None;
         CreateSprite("Icon", resObj.transform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0.5f, 0.5f),
-            new Vector2(56f, 0f), new Vector2(24f, 24f), sprIconPlay, DarkSlateInk, Image.Type.Simple);
+            new Vector2(54f, 0f), new Vector2(24f, 24f), sprIconPlay, DarkSlateInk, Image.Type.Simple);
         CreateRTLText(resObj.transform, "Label", "ادامه", fontBlack, 25f, new Vector2(14f, 0f), new Vector2(220f, 40f), DarkSlateInk, TextAlignmentOptions.Center);
 
-        CreatePillButton(card.transform, "RestartBtn", "شروع مجدد", fontExtraBold, 22f, new Vector2(0f, -38f), new Vector2(330f, 56f), sprPillSlantRight, MatteSlate, PureWhite, out Button restartBtn, out _, out _);
-        CreatePillButton(card.transform, "MenuBtn", "منوی اصلی", fontExtraBold, 22f, new Vector2(0f, -110f), new Vector2(330f, 56f), sprPillSlantRight, MatteSlate, SoftWhite, out Button menuBtn, out _, out _);
+        CreatePillButton(card.transform, "RestartBtn", "شروع مجدد", fontExtraBold, 21f, new Vector2(0f, -38f), new Vector2(336f, 56f), sprBtnGlass, PureWhite, PureWhite, out Button restartBtn, out _, out _);
+        CreatePillButton(card.transform, "MenuBtn", "منوی اصلی", fontExtraBold, 21f, new Vector2(0f, -110f), new Vector2(336f, 56f), sprBtnGlass, PureWhite, SoftWhite, out Button menuBtn, out _, out _);
 
         so.FindProperty("resumeButton").objectReferenceValue = resumeBtn;
         so.FindProperty("pauseRestartButton").objectReferenceValue = restartBtn;
@@ -1799,7 +2008,7 @@ public static class NavalCombatUIBuilder
         nameInput.caretColor = SignalYellow;
 
         CreatePillButton(nameGroup.transform, "SaveNameBtn", "ثبت نام", fontExtraBold, 19f,
-            new Vector2(-224f, 12f), new Vector2(158f, 50f), sprPillSlantLeft, SignalYellow, DarkSlateInk,
+            new Vector2(-224f, 12f), new Vector2(158f, 50f), sprBtnGold, PureWhite, DarkSlateInk,
             out Button saveNameBtn, out _, out _);
 
         TMP_Text saveFeedback = CreateRTLText(nameGroup.transform, "SaveFeedback", "نام خود را وارد کنید (اختیاری)", fontBold, 15f,
@@ -1810,10 +2019,10 @@ public static class NavalCombatUIBuilder
         so.FindProperty("endSaveNameButton").objectReferenceValue = saveNameBtn;
         so.FindProperty("endSaveNameFeedback").objectReferenceValue = saveFeedback;
 
-        // Bottom 3-Button Action Row: Play Again | Leaderboard | Menu
-        CreatePillButton(card.transform, "PlayAgainBtn", "تلاش مجدد", fontBlack, 22f, new Vector2(204f, -184f), new Vector2(198f, 60f), sprPillSlantRight, SignalYellow, DarkSlateInk, out Button playAgainBtn, out _, out _);
-        CreatePillButton(card.transform, "EndLeaderboardBtn", "جدول رکوردها", fontExtraBold, 20f, new Vector2(0f, -184f), new Vector2(198f, 60f), sprPillSlantRight, MatteSlate, SignalYellow, out Button endLbBtn, out _, out _);
-        CreatePillButton(card.transform, "ChangeVesselBtn", "منوی اصلی", fontExtraBold, 21f, new Vector2(-204f, -184f), new Vector2(198f, 60f), sprPillSlantLeft, MatteSlate, PureWhite, out Button changeBtn, out _, out _);
+        // Bottom 3-Button Action Row: Play Again (Gold) | Leaderboard (Glass) | Menu (Glass)
+        CreatePillButton(card.transform, "PlayAgainBtn", "تلاش مجدد", fontBlack, 22f, new Vector2(204f, -184f), new Vector2(198f, 60f), sprBtnGold, PureWhite, DarkSlateInk, out Button playAgainBtn, out _, out _);
+        CreatePillButton(card.transform, "EndLeaderboardBtn", "جدول رکوردها", fontExtraBold, 19.5f, new Vector2(0f, -184f), new Vector2(198f, 60f), sprBtnGlass, PureWhite, SignalYellow, out Button endLbBtn, out _, out _);
+        CreatePillButton(card.transform, "ChangeVesselBtn", "منوی اصلی", fontExtraBold, 20f, new Vector2(-204f, -184f), new Vector2(198f, 60f), sprBtnGlass, PureWhite, PureWhite, out Button changeBtn, out _, out _);
 
         so.FindProperty("playAgainButton").objectReferenceValue = playAgainBtn;
         so.FindProperty("endLeaderboardButton").objectReferenceValue = endLbBtn;
@@ -1918,12 +2127,12 @@ public static class NavalCombatUIBuilder
             pRemain.GetArrayElementAtIndex(i).objectReferenceValue = tRemain;
         }
 
-        // Bottom Buttons: Back (Yellow) + Clear Records (Subtle Slate)
-        CreatePillButton(card.transform, "RecordsCloseBtn", "بازگشت", fontBlack, 23f,
-            new Vector2(128f, -276f), new Vector2(236f, 58f), sprPillSlantRight, SignalYellow, DarkSlateInk,
+        // Bottom Buttons: Back (Metallic Gold) + Clear Records (Dark Crimson Glass)
+        CreatePillButton(card.transform, "RecordsCloseBtn", "بازگشت", fontBlack, 22f,
+            new Vector2(128f, -276f), new Vector2(236f, 58f), sprBtnGold, PureWhite, DarkSlateInk,
             out Button closeBtn, out _, out _);
         CreatePillButton(card.transform, "RecordsClearBtn", "پاک‌سازی رکوردها", fontBold, 18f,
-            new Vector2(-148f, -276f), new Vector2(216f, 54f), sprPillSlantLeft, new Color(0.28f, 0.12f, 0.14f, 0.82f), SoftWhite,
+            new Vector2(-148f, -276f), new Vector2(216f, 54f), sprBtnGlass, new Color(1.0f, 0.62f, 0.64f, 0.92f), SoftWhite,
             out Button clearBtn, out _, out _);
 
         so.FindProperty("recordsCloseButton").objectReferenceValue = closeBtn;

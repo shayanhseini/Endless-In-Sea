@@ -172,6 +172,8 @@ public class SeaCombatHUDFeedback : MonoBehaviour
         Sprite diamondSprite = CreateDiamondSprite(64);
         Sprite reticleSprite = CreateTargetBracketSprite(128);
         Sprite dotSprite = CreateCircleSprite(32);
+        Sprite alertPillSprite = CreateGlassPillSprite(256, 56, new Color(1.0f, 0.32f, 0.38f, 0.95f));
+        Sprite slatePillSprite = CreateGlassPillSprite(256, 48, new Color(0.55f, 0.85f, 1.0f, 0.42f));
 
         // 1. Edge Flash Vignette + Speed Boost Shimmer Rim
         edgeVignetteImg = CreateFullscreenImage("EdgeFlashVignette", vignetteSprite, Color.clear);
@@ -184,7 +186,8 @@ public class SeaCombatHUDFeedback : MonoBehaviour
         missileSidePillRt.anchorMin = missileSidePillRt.anchorMax = missileSidePillRt.pivot = new Vector2(0.5f, 0.5f);
         missileSidePillRt.sizeDelta = new Vector2(236f, 44f);
         missileSidePillBg = missileSidePillObj.GetComponent<Image>();
-        missileSidePillBg.color = new Color(0.65f, 0.10f, 0.10f, 0.88f);
+        missileSidePillBg.sprite = alertPillSprite;
+        missileSidePillBg.color = new Color(0.65f, 0.10f, 0.14f, 0.94f);
         missileSidePillBg.raycastTarget = false;
         missileSideText = CreateRtlText(missileSidePillObj.transform, "Lbl", "موشک از راست", 19f, Color.white,
             Vector2.zero, new Vector2(220f, 36f), TextAlignmentOptions.Center);
@@ -239,9 +242,11 @@ public class SeaCombatHUDFeedback : MonoBehaviour
         RectTransform pRt = pillBgObj.GetComponent<RectTransform>();
         pRt.anchorMin = pRt.anchorMax = pRt.pivot = new Vector2(0.5f, 0.5f);
         pRt.anchoredPosition = new Vector2(0f, -72f);
-        pRt.sizeDelta = new Vector2(198f, 30f);
-        pillBgObj.GetComponent<Image>().color = SlateBg;
-        pillBgObj.GetComponent<Image>().raycastTarget = false;
+        pRt.sizeDelta = new Vector2(204f, 32f);
+        Image pillImg = pillBgObj.GetComponent<Image>();
+        pillImg.sprite = slatePillSprite;
+        pillImg.color = Color.white;
+        pillImg.raycastTarget = false;
 
         targetStatusLabel = CreateRtlText(pillBgObj.transform, "StatusTxt", "هدف را نشانه بگیرید", 15f, GoldBoost,
             Vector2.zero, new Vector2(188f, 26f), TextAlignmentOptions.Center);
@@ -656,5 +661,40 @@ public class SeaCombatHUDFeedback : MonoBehaviour
         tex.SetPixels(px);
         tex.Apply();
         return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);
+    }
+
+    private static Sprite CreateGlassPillSprite(int w, int h, Color borderCol)
+    {
+        Texture2D tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
+        tex.wrapMode = TextureWrapMode.Clamp;
+        Color[] px = new Color[w * h];
+        Vector2 center = new Vector2(w * 0.5f, h * 0.5f);
+        Vector2 half = new Vector2(w * 0.5f - 2f, h * 0.5f - 2f);
+        float radius = h * 0.24f;
+        Color fillBot = new Color(0.05f, 0.12f, 0.20f, 0.88f);
+        Color fillTop = new Color(0.09f, 0.19f, 0.29f, 0.88f);
+
+        for (int y = 0; y < h; y++)
+        {
+            float v = y / (float)(h - 1);
+            for (int x = 0; x < w; x++)
+            {
+                Vector2 p = new Vector2(x + 0.5f, y + 0.5f) - center;
+                Vector2 q = new Vector2(Mathf.Abs(p.x), Mathf.Abs(p.y)) - half + new Vector2(radius, radius);
+                float d = Mathf.Min(Mathf.Max(q.x, q.y), 0f) + new Vector2(Mathf.Max(q.x, 0f), Mathf.Max(q.y, 0f)).magnitude - radius;
+                float mask = Mathf.Clamp01(0.75f - d);
+                if (mask <= 0.001f) { px[y * w + x] = Color.clear; continue; }
+
+                Color col = Color.Lerp(fillBot, fillTop, v);
+                float rim = Mathf.Clamp01(1f - Mathf.Abs(d + 1.5f) / 1.6f);
+                if (rim > 0.01f)
+                    col = Color.Lerp(col, borderCol, rim * borderCol.a);
+                col.a *= mask;
+                px[y * w + x] = col;
+            }
+        }
+        tex.SetPixels(px);
+        tex.Apply();
+        return Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f);
     }
 }
