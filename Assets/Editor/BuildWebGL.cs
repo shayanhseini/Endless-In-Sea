@@ -83,6 +83,21 @@ public static class BuildWebGL
             return;
         }
 
+        if (content == "clean_legacy_audio")
+        {
+            if (EditorApplication.isPlaying || EditorApplication.isPlayingOrWillChangePlaymode)
+            {
+                Debug.Log("[BuildWebGL] Exiting Play Mode before cleaning legacy aircraft audio...");
+                EditorApplication.isPlaying = false;
+                File.WriteAllText(TriggerPath, "clean_legacy_audio");
+                return;
+            }
+            Debug.Log("[BuildWebGL] Running SeaAudioAndShieldUpgrader.CleanLegacyAudioOnly()...");
+            SeaAudioAndShieldUpgrader.CleanLegacyAudioOnly();
+            File.WriteAllText(StatusPath, "LEGACY_AUDIO_CLEANED");
+            return;
+        }
+
         if (content == "upgrade_audio_and_shield")
         {
             if (EditorApplication.isPlaying || EditorApplication.isPlayingOrWillChangePlaymode)

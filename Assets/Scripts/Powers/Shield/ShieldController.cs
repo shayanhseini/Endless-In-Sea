@@ -124,7 +124,9 @@ public class ShieldController : MonoBehaviour
         Shader tacticalShader = Shader.Find("EndlessInSea/URP Tactical Energy Shield");
         if (tacticalShader != null)
         {
-            domeMatInstance = new Material(domeRenderer.sharedMaterial != null ? domeRenderer.sharedMaterial : new Material(tacticalShader));
+            domeMatInstance = domeRenderer.sharedMaterial != null
+                ? new Material(domeRenderer.sharedMaterial)
+                : new Material(tacticalShader);
             if (domeMatInstance.shader != tacticalShader)
                 domeMatInstance.shader = tacticalShader;
             domeRenderer.material = domeMatInstance;
@@ -157,8 +159,10 @@ public class ShieldController : MonoBehaviour
         }
 
         haloRingTransform = ringObj.transform;
-        MeshFilter ringMf = ringObj.GetComponent<MeshFilter>() ?? ringObj.AddComponent<MeshFilter>();
-        MeshRenderer ringMr = ringObj.GetComponent<MeshRenderer>() ?? ringObj.AddComponent<MeshRenderer>();
+        MeshFilter ringMf = ringObj.GetComponent<MeshFilter>();
+        if (ringMf == null) ringMf = ringObj.AddComponent<MeshFilter>();
+        MeshRenderer ringMr = ringObj.GetComponent<MeshRenderer>();
+        if (ringMr == null) ringMr = ringObj.AddComponent<MeshRenderer>();
 
         proceduralRingMesh = BuildSegmentedHaloRingMesh(64, 0.94f, 1.05f);
         ringMf.sharedMesh = proceduralRingMesh;
@@ -171,7 +175,8 @@ public class ShieldController : MonoBehaviour
         }
         else
         {
-            Shader ringShader = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Sprites/Default");
+            Shader ringShader = Shader.Find("Universal Render Pipeline/Unlit");
+            if (ringShader == null) ringShader = Shader.Find("Sprites/Default");
             haloMatInstance = new Material(ringShader);
         }
         ConfigureTransparentUnlit(haloMatInstance, new Color(0.22f, 0.95f, 1.0f, 0.52f));

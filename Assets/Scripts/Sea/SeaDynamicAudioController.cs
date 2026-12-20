@@ -190,8 +190,16 @@ public class SeaDynamicAudioController : MonoBehaviour
     private void HandleVesselChanged(VesselType type)
     {
         if (!initialized) return;
+        bool changed = currentAudioVessel != type;
         currentAudioVessel = type;
         ApplyVesselEngineClip(type);
+
+        // Subtle instant rev-up kick when switching vessels on Start Menu so player immediately hears the difference
+        if (changed && engineSource != null)
+        {
+            engineSource.pitch = type == VesselType.USV ? 1.04f : 1.12f;
+            engineSource.volume = 0.34f;
+        }
     }
 
     private void ApplyVesselEngineClip(VesselType type)
@@ -250,32 +258,37 @@ public class SeaDynamicAudioController : MonoBehaviour
         float dt = Time.deltaTime;
         float smooth = 1f - Mathf.Exp(-6.5f * dt);
 
-        // 1. Vessel engine pitch & mix (warm idle on Start Menu, rich real outboard / USV turbine at sea)
+        // 1. Distinct Vessel Engine Acoustics:
+        //    - Speedboat (قایق تندرو): aggressive, sporty twin-outboard RPM sweep + rev flare when carving + high-RPM Boost roar
+        //    - USV (شهپاد): deep, steady stealth waterjet/turbine hum + crisp pressurized jet thrust on turns & Boost
         float targetEnginePitch;
         float targetEngineVol;
         if (!isPlaying)
         {
-            targetEnginePitch = isUsv ? 0.80f : 0.78f;
-            targetEngineVol = isUsv ? 0.11f : 0.13f;
+            targetEnginePitch = isUsv ? 0.86f : 0.78f;
+            targetEngineVol = isUsv ? 0.19f : 0.22f;
+        }
+        else if (isUsv)
+        {
+            targetEnginePitch = Mathf.Lerp(0.90f, 1.20f, speedNorm) + steerLoad * 0.055f + (isBoosting ? 0.15f : 0f);
+            targetEngineVol = 0.30f + speedNorm * 0.12f + steerLoad * 0.04f + (isBoosting ? 0.09f : 0f);
         }
         else
         {
-            float basePitch = isUsv
-                ? Mathf.Lerp(0.88f, 1.24f, speedNorm)
-                : Mathf.Lerp(0.86f, 1.32f, speedNorm);
-            targetEnginePitch = basePitch + steerLoad * (isUsv ? 0.05f : 0.09f) + (isBoosting ? 0.16f : 0f);
-            targetEngineVol = (isUsv ? 0.25f : 0.30f) + speedNorm * 0.11f + (isBoosting ? 0.08f : 0f);
+            targetEnginePitch = Mathf.Lerp(0.84f, 1.44f, speedNorm) + steerLoad * 0.16f + (isBoosting ? 0.24f : 0f);
+            targetEngineVol = 0.35f + speedNorm * 0.14f + steerLoad * 0.07f + (isBoosting ? 0.10f : 0f);
         }
 
-        engineSource.pitch = Mathf.Lerp(engineSource.pitch, targetEnginePitch, smooth);
+        float engineSmooth = 1f - Mathf.Exp((isUsv ? -5.0f : -8.5f) * dt);
+        engineSource.pitch = Mathf.Lerp(engineSource.pitch, targetEnginePitch, engineSmooth);
         engineSource.volume = Mathf.Lerp(engineSource.volume, targetEngineVol, smooth);
 
-        // 2. Real ocean surf & hull-rush ambience (calibrated for natural dynamic-range ocean recordings)
+        // 2. Real ocean surf & hull-rush ambience (Speedboat slaps wider spray; USV cuts sleeker waterjet stream)
         float targetSeaVol = isPlaying
-            ? (0.28f + speedNorm * 0.24f + steerLoad * (isUsv ? 0.06f : 0.11f) + (isBoosting ? 0.08f : 0f))
-            : 0.20f;
+            ? ((isUsv ? 0.20f : 0.26f) + speedNorm * (isUsv ? 0.18f : 0.24f) + steerLoad * (isUsv ? 0.04f : 0.12f) + (isBoosting ? 0.08f : 0f))
+            : 0.16f;
         float targetSeaPitch = isPlaying
-            ? (0.90f + speedNorm * 0.24f + steerLoad * 0.08f)
+            ? ((isUsv ? 0.96f : 0.88f) + speedNorm * 0.26f + steerLoad * (isUsv ? 0.06f : 0.12f))
             : 0.86f;
 
         seaRushSource.volume = Mathf.Lerp(seaRushSource.volume, targetSeaVol, smooth);

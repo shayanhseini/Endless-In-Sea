@@ -605,7 +605,10 @@ public static class SeaAudioAndShieldUpgrader
             sb.AppendLine("Raised GameAudioController Shield & SpeedBoost source volumes to 0.68.");
         }
 
-        // 3c. Configure ShieldController & GreyscaleShieldBubble in GameScene
+        // 3c. Remove legacy Shahed-136 airplane propeller ("Engine Sound") & blizzard ("Wind Sound") from GameScene
+        RemoveLegacyAircraftAudio(scene, sb);
+
+        // 3d. Configure ShieldController & GreyscaleShieldBubble in GameScene
         ShieldController shieldCtrl = UnityEngine.Object.FindFirstObjectByType<ShieldController>();
         if (shieldCtrl != null)
         {
@@ -651,6 +654,95 @@ public static class SeaAudioAndShieldUpgrader
         EditorSceneManager.MarkSceneDirty(scene);
         EditorSceneManager.SaveScene(scene);
         sb.AppendLine("Saved GameScene.unity.");
+    }
+
+    [MenuItem("Tools/Sea/Remove Legacy Aircraft Audio & Reimport Sea Audio")]
+    public static void CleanLegacyAudioOnly()
+    {
+        StringBuilder sb = new StringBuilder();
+        sb.AppendLine("=== Cleaning Legacy Aircraft Audio & Reimporting Mastered Vessel Engines ===");
+        try
+        {
+            // Reimport all mastered WAVs in Assets/Sounds/Sea with WebGL-safe Vorbis + DecompressOnLoad
+            string[] seaClips = Directory.GetFiles(Path.GetFullPath(SeaSoundFolder), "*.wav");
+            foreach (string fullPath in seaClips)
+            {
+                string relPath = SeaSoundFolder + "/" + Path.GetFileName(fullPath);
+                AssetDatabase.ImportAsset(relPath, ImportAssetOptions.ForceUpdate);
+                AudioImporter imp = AssetImporter.GetAtPath(relPath) as AudioImporter;
+                if (imp != null)
+                {
+                    AudioImporterSampleSettings ss = imp.defaultSampleSettings;
+                    ss.loadType = AudioClipLoadType.DecompressOnLoad;
+                    ss.compressionFormat = AudioCompressionFormat.Vorbis;
+                    ss.quality = 0.68f;
+                    ss.preloadAudioData = true;
+                    imp.defaultSampleSettings = ss;
+                    imp.SaveAndReimport();
+                }
+            }
+
+            Scene scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            RemoveLegacyAircraftAudio(scene, sb);
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+
+            // Delete obsolete airplane propeller & blizzard wind audio assets so they can never play or bloat WebGL
+            string[] legacyAssets =
+            {
+                "Assets/Enviroment/Sounds/Firefly_audio_Ultra-realistic_Shahed-136___Geran-2_UAV_engine_id_variation1.wav",
+                "Assets/Enviroment/Sounds/dragon-studio-heavy-blizzard-wind-gust-515271.mp3",
+                "Assets/Sounds/SFX/Carier-Drone-Sound.wav"
+            };
+            foreach (string asset in legacyAssets)
+            {
+                if (AssetDatabase.LoadAssetAtPath<UnityEngine.Object>(asset) != null)
+                {
+                    AssetDatabase.DeleteAsset(asset);
+                    sb.AppendLine("Deleted legacy aircraft audio asset: " + asset);
+                }
+            }
+
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+            sb.AppendLine("STATUS: SUCCESS");
+            Debug.Log("[SeaAudioAndShieldUpgrader] Legacy aircraft audio removed & mastered vessel engines reimported!");
+        }
+        catch (Exception ex)
+        {
+            sb.AppendLine("STATUS: ERROR - " + ex.Message);
+            Debug.LogException(ex);
+        }
+        finally
+        {
+            Directory.CreateDirectory("Temp");
+            File.WriteAllText(ReportPath, sb.ToString());
+        }
+    }
+
+    private static void RemoveLegacyAircraftAudio(Scene scene, StringBuilder sb)
+    {
+        AudioSource[] allSources = UnityEngine.Object.FindObjectsByType<AudioSource>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        int removed = 0;
+        foreach (AudioSource src in allSources)
+        {
+            if (src == null) continue;
+            string goName = src.gameObject.name;
+            string clipName = src.clip != null ? src.clip.name : "";
+            bool isLegacyPropOrWind =
+                string.Equals(goName, "Engine Sound", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(goName, "Wind Sound", StringComparison.OrdinalIgnoreCase) ||
+                clipName.IndexOf("Shahed", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                clipName.IndexOf("blizzard", StringComparison.OrdinalIgnoreCase) >= 0;
+
+            if (isLegacyPropOrWind)
+            {
+                sb.AppendLine($"Removed legacy aircraft AudioSource GO '{goName}' (clip='{clipName}') from GameScene.");
+                UnityEngine.Object.DestroyImmediate(src.gameObject);
+                removed++;
+            }
+        }
+        sb.AppendLine($"Total legacy aircraft AudioSources removed: {removed}");
     }
 
     private static AudioClip LoadSeaClip(string fileName)
