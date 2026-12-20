@@ -83,6 +83,24 @@ public static class BuildWebGL
             return;
         }
 
+        if (content == "polish_map_and_clean_trails")
+        {
+            if (EditorApplication.isPlaying || EditorApplication.isPlayingOrWillChangePlaymode)
+            {
+                Debug.Log("[BuildWebGL] Exiting Play Mode before polishing Tactical Map & cleaning trails...");
+                EditorApplication.isPlaying = false;
+                File.WriteAllText(TriggerPath, "polish_map_and_clean_trails");
+                return;
+            }
+            Debug.Log("[BuildWebGL] Polishing Top-Center Tactical Naval Map + Removing Sky Wind Lines & Sideways Boat TrailRenderers...");
+            CleanLegacySkyLinesAndBoatTrailsInScene();
+            NavalCombatUIBuilder.BuildAll();
+            EnsureDroneVisionInScene();
+            AssetDatabase.SaveAssets();
+            File.WriteAllText(StatusPath, "MAP_AND_TRAILS_POLISHED");
+            return;
+        }
+
         if (content == "apply_visual_lane_and_map")
         {
             if (EditorApplication.isPlaying || EditorApplication.isPlayingOrWillChangePlaymode)
@@ -618,6 +636,87 @@ public static class BuildWebGL
         catch (Exception ex)
         {
             Debug.LogError("[BuildWebGL] Error setting up DroneVision: " + ex.Message);
+        }
+    }
+
+    private static void CleanLegacySkyLinesAndBoatTrailsInScene()
+    {
+        try
+        {
+            string scenePath = "Assets/Scenes/GameScene.unity";
+            var scene = UnityEditor.SceneManagement.EditorSceneManager.OpenScene(scenePath, UnityEditor.SceneManagement.OpenSceneMode.Single);
+
+            int cleaned = 0;
+
+            // 1. Permanently disable/remove legacy aircraft sky wind-line ParticleSystem ("Speed Lines Particle")
+            var allTransforms = UnityEngine.Object.FindObjectsByType<Transform>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            foreach (var tr in allTransforms)
+            {
+                if (tr == null) continue;
+                string n = tr.name;
+                if (n == "Speed Lines Particle" || n == "Boat_WakeL" || n == "Boat_WakeR" || n == "USV_WakeL" || n == "USV_WakeR")
+                {
+                    var ps = tr.GetComponent<ParticleSystem>();
+                    if (ps != null)
+                    {
+                        ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+                        var em = ps.emission;
+                        em.enabled = false;
+                    }
+                    var trComp = tr.GetComponent<TrailRenderer>();
+                    if (trComp != null)
+                    {
+                        trComp.Clear();
+                        trComp.emitting = false;
+                        trComp.enabled = false;
+                    }
+                    tr.gameObject.SetActive(false);
+                    EditorUtility.SetDirty(tr.gameObject);
+                    cleaned++;
+                }
+            }
+
+            // 2. Clear serialized refs on SpeedLineController & SpeedPowerUpController & PlaneController
+            var speedLineCtrl = UnityEngine.Object.FindFirstObjectByType<SpeedLineController>(FindObjectsInactive.Include);
+            if (speedLineCtrl != null)
+            {
+                var so = new SerializedObject(speedLineCtrl);
+                var prop = so.FindProperty("speedLine");
+                if (prop != null) prop.objectReferenceValue = null;
+                so.ApplyModifiedPropertiesWithoutUndo();
+                speedLineCtrl.enabled = false;
+                EditorUtility.SetDirty(speedLineCtrl);
+            }
+
+            var speedPower = UnityEngine.Object.FindFirstObjectByType<SpeedPowerUpController>(FindObjectsInactive.Include);
+            if (speedPower != null)
+            {
+                var so = new SerializedObject(speedPower);
+                var prop = so.FindProperty("speedParticle");
+                if (prop != null) prop.objectReferenceValue = null;
+                so.ApplyModifiedPropertiesWithoutUndo();
+                EditorUtility.SetDirty(speedPower);
+            }
+
+            var pc = UnityEngine.Object.FindFirstObjectByType<PlaneController>(FindObjectsInactive.Include);
+            if (pc != null)
+            {
+                var so = new SerializedObject(pc);
+                var usvProp = so.FindProperty("usvWakeTrails");
+                if (usvProp != null) usvProp.ClearArray();
+                var boatProp = so.FindProperty("speedboatWakeTrails");
+                if (boatProp != null) boatProp.ClearArray();
+                so.ApplyModifiedPropertiesWithoutUndo();
+                EditorUtility.SetDirty(pc);
+            }
+
+            UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(scene);
+            UnityEditor.SceneManagement.EditorSceneManager.SaveScene(scene);
+            Debug.Log($"[BuildWebGL] Cleaned {cleaned} legacy sky wind-line / sideways boat TrailRenderer objects in GameScene.unity.");
+        }
+        catch (Exception ex)
+        {
+            Debug.LogError("[BuildWebGL] Error cleaning legacy sky lines & trails: " + ex.Message);
         }
     }
 }

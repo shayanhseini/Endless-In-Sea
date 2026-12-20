@@ -153,13 +153,16 @@ public class PlaneController : MonoBehaviour
         if (trails == null)
             return;
 
+        // Legacy world-space TrailRenderers smear sideways when the boat steers while the sea scrolls in -Z.
+        // Realistic aft Kelvin V-wake (water shader) + 3D SeaBoatSprayVFX replace them cleanly.
         for (int i = 0; i < trails.Length; i++)
         {
             if (trails[i] == null)
                 continue;
 
             trails[i].Clear();
-            trails[i].emitting = active && canControl;
+            trails[i].emitting = false;
+            trails[i].enabled = false;
         }
     }
 
@@ -221,15 +224,8 @@ public class PlaneController : MonoBehaviour
 
     private void SetActiveWakeEmission(bool emitting)
     {
-        TrailRenderer[] activeTrails = ActiveVesselType == VesselType.USV ? usvWakeTrails : speedboatWakeTrails;
-        if (activeTrails == null)
-            return;
-
-        for (int i = 0; i < activeTrails.Length; i++)
-        {
-            if (activeTrails[i] != null)
-                activeTrails[i].emitting = emitting;
-        }
+        ResetTrailArray(usvWakeTrails, false);
+        ResetTrailArray(speedboatWakeTrails, false);
     }
 
     public void StartFinalAutoPilot(Transform target)
@@ -518,23 +514,6 @@ public class PlaneController : MonoBehaviour
 
     private void UpdateWakeTrails()
     {
-        TrailRenderer[] activeTrails = ActiveVesselType == VesselType.USV ? usvWakeTrails : speedboatWakeTrails;
-        if (activeTrails == null)
-            return;
-
-        float speedRatio = (worldMovement != null && worldMovement.IsMovementEnabled)
-            ? Mathf.Clamp01(worldMovement.WorldSpeed / 16f)
-            : 0f;
-
-        float baseTime = ActiveVesselType == VesselType.USV ? 0.45f : 0.72f;
-        float targetTime = canControl ? Mathf.Lerp(0.18f, baseTime, speedRatio) : 0f;
-
-        for (int i = 0; i < activeTrails.Length; i++)
-        {
-            if (activeTrails[i] != null)
-            {
-                activeTrails[i].time = targetTime;
-            }
-        }
+        // Replaced by shader Kelvin V-wake + 3D SeaBoatSprayVFX (no sideways TrailRenderer ribbons)
     }
 }

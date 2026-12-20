@@ -72,9 +72,9 @@ public class SeaBoatSprayVFX : MonoBehaviour
         sprayMaterial.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
         sprayMaterial.renderQueue = 3000;
 
-        bowSprayLeft = CreateSprayEmitter("BowSpray_L", new Vector3(-0.88f, -0.18f, 0.75f), new Vector3(-2.6f, 1.85f, -4.8f), startSize: 0.42f);
-        bowSprayRight = CreateSprayEmitter("BowSpray_R", new Vector3(0.88f, -0.18f, 0.75f), new Vector3(2.6f, 1.85f, -4.8f), startSize: 0.42f);
-        sternRoosterMist = CreateSprayEmitter("SternRoosterMist", new Vector3(0f, -0.12f, -1.95f), new Vector3(0f, 1.15f, -7.8f), startSize: 0.56f);
+        bowSprayLeft = CreateSprayEmitter("BowSpray_L", new Vector3(-0.88f, -0.22f, 0.75f), new Vector3(-2.1f, 1.15f, -9.5f), startSize: 0.36f);
+        bowSprayRight = CreateSprayEmitter("BowSpray_R", new Vector3(0.88f, -0.22f, 0.75f), new Vector3(2.1f, 1.15f, -9.5f), startSize: 0.36f);
+        sternRoosterMist = CreateSprayEmitter("SternRoosterMist", new Vector3(0f, -0.20f, -2.15f), new Vector3(0f, 0.65f, -13.5f), startSize: 0.44f);
     }
 
     private ParticleSystem CreateSprayEmitter(string emitterName, Vector3 localPos, Vector3 baseVelocity, float startSize)
@@ -108,7 +108,7 @@ public class SeaBoatSprayVFX : MonoBehaviour
 
         var vel = ps.velocityOverLifetime;
         vel.enabled = true;
-        vel.space = ParticleSystemSimulationSpace.Local;
+        vel.space = ParticleSystemSimulationSpace.World;
         vel.x = new ParticleSystem.MinMaxCurve(baseVelocity.x * 0.75f, baseVelocity.x * 1.35f);
         vel.y = new ParticleSystem.MinMaxCurve(baseVelocity.y * 0.65f, baseVelocity.y * 1.35f);
         vel.z = new ParticleSystem.MinMaxCurve(baseVelocity.z * 0.8f, baseVelocity.z * 1.25f);

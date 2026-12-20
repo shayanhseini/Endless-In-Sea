@@ -1269,9 +1269,9 @@ public class SeaUIController : MonoBehaviour
                 float lateralNorm = playerController != null
                     ? Mathf.Clamp(playerController.transform.position.x / 10.5f, -1f, 1f)
                     : 0f;
-                float yOffset = -lateralNorm * 7.5f;
+                float yOffset = -lateralNorm * 4.5f;
                 progressMarker.anchoredPosition = new Vector2(x, yOffset);
-                float headingTilt = playerController != null ? -playerController.Input.x * 16f : 0f;
+                float headingTilt = playerController != null ? -playerController.Input.x * 12f : 0f;
                 progressMarker.localRotation = Quaternion.Euler(0f, 0f, headingTilt);
             }
 
@@ -1284,32 +1284,32 @@ public class SeaUIController : MonoBehaviour
                 progressPercentText.text = $"{metersLeft}m  ·  {pct}%";
             }
 
-            // Live Digital Radar Sweep Bar gliding across the green tactical chart
+            // Whisper-subtle feathered radar shimmer gliding strictly along the lower chart lane (zero overlap with text)
             if (mapSweepBar != null)
             {
-                float sweepU = Mathf.Repeat(Time.time * 0.38f, 1f);
-                mapSweepBar.anchoredPosition = new Vector2(Mathf.Lerp(-265f, 265f, sweepU), 0f);
+                float sweepU = Mathf.Repeat(Time.time * 0.32f, 1f);
+                mapSweepBar.anchoredPosition = new Vector2(Mathf.Lerp(-200f, 145f, sweepU), -11f);
             }
 
             // Dual Expanding Red Radar Shockwave Ping Rings around the Target
-            float pingSpeed = progress >= 0.75f ? 1.45f : 0.85f;
+            float pingSpeed = progress >= 0.75f ? 1.35f : 0.78f;
             AnimateRedPing(mapRedPingA, mapRedPingAImg, Mathf.Repeat(Time.time * pingSpeed, 1f));
             AnimateRedPing(mapRedPingB, mapRedPingBImg, Mathf.Repeat(Time.time * pingSpeed + 0.5f, 1f));
 
-            // Pulsing Red Tactical Target Popup Callout ("هدف" -> urgent "حمله!" on final approach)
+            // Sleek Translucent Crimson Target Tag ("هدف" -> urgent "حمله!" on final approach)
             if (mapTargetPopup != null)
             {
                 bool urgent = progress >= 0.75f;
-                float pulseSpeed = urgent ? 10f : 4.8f;
+                float pulseSpeed = urgent ? 8.5f : 4.0f;
                 float pulse = 0.5f + 0.5f * Mathf.Sin(Time.time * pulseSpeed);
-                float sc = Mathf.Lerp(0.95f, urgent ? 1.12f : 1.05f, pulse);
+                float sc = Mathf.Lerp(0.98f, urgent ? 1.06f : 1.03f, pulse);
                 mapTargetPopup.localScale = new Vector3(sc, sc, 1f);
 
                 if (mapTargetPopupBg != null)
                 {
                     mapTargetPopupBg.color = Color.Lerp(
-                        new Color(0.55f, 0.08f, 0.11f, 0.90f),
-                        new Color(0.96f, 0.16f, 0.20f, 0.98f),
+                        new Color(0.86f, 0.86f, 0.88f, 0.94f),
+                        new Color(1.0f, 1.0f, 1.0f, 1.0f),
                         pulse * (urgent ? 1.0f : 0.65f));
                 }
 
@@ -1354,10 +1354,10 @@ public class SeaUIController : MonoBehaviour
     private static void AnimateRedPing(RectTransform rt, Image img, float phase)
     {
         if (rt == null || img == null) return;
-        float sc = Mathf.Lerp(0.45f, 2.15f, phase);
+        float sc = Mathf.Lerp(0.45f, 1.55f, phase);
         rt.localScale = new Vector3(sc, sc, 1f);
-        float a = Mathf.Pow(1f - phase, 1.55f) * 0.92f;
-        img.color = new Color(1.0f, 0.16f, 0.22f, a);
+        float a = Mathf.Pow(1f - phase, 1.65f) * 0.82f;
+        img.color = new Color(1.0f, 0.22f, 0.28f, a);
     }
 
     private void UpdateShieldVisual(bool active)

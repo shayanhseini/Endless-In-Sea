@@ -63,6 +63,7 @@ public static class NavalCombatUIBuilder
     private static Sprite sprMapVesselArrow;
     private static Sprite sprMapRedPingRing;
     private static Sprite sprMapSweepBar;
+    private static Sprite sprMapRedTag;
 
     private static StringBuilder report;
 
@@ -221,28 +222,54 @@ public static class NavalCombatUIBuilder
         sprIconTarget = SaveSprite($"{SpriteFolder}/Icon_Target.png", MakeCleanTargetTex(96), Vector4.zero);
         sprDot = SaveSprite($"{SpriteFolder}/ProgressDot.png", MakeSolidCircleTex(48), Vector4.zero);
 
-        // Digital Green Tactical Naval Map / Radar Strip Sprites
-        sprTacticalMapBg = SaveSprite($"{SpriteFolder}/TacticalMap_GreenBg.png", MakeTacticalGreenMapTex(560, 104), Vector4.zero);
-        sprMapBlueLine = SaveSprite($"{SpriteFolder}/TacticalMap_BlueLine.png", MakeBlueGlowLineTex(256, 18), Vector4.zero);
-        sprMapBlueDashed = SaveSprite($"{SpriteFolder}/TacticalMap_BlueDashed.png", MakeBlueDashedLineTex(384, 10), Vector4.zero);
-        sprMapVesselArrow = SaveSprite($"{SpriteFolder}/TacticalMap_VesselArrow.png", MakeVesselChevronTex(48), Vector4.zero);
+        // Sleek HUD-Matched Tactical Naval Chart Visor Sprites (2x crisp supersampled textures)
+        sprTacticalMapBg = SaveSprite($"{SpriteFolder}/TacticalMap_GreenBg.png", MakeTacticalGreenMapTex(1040, 152), Vector4.zero);
+        sprMapBlueLine = SaveSprite($"{SpriteFolder}/TacticalMap_BlueLine.png", MakeBlueGlowLineTex(256, 20), Vector4.zero);
+        sprMapBlueDashed = SaveSprite($"{SpriteFolder}/TacticalMap_BlueDashed.png", MakeBlueDashedLineTex(320, 10), Vector4.zero);
+        sprMapVesselArrow = SaveSprite($"{SpriteFolder}/TacticalMap_VesselArrow.png", MakeVesselChevronTex(64), Vector4.zero);
         sprMapRedPingRing = SaveSprite($"{SpriteFolder}/TacticalMap_RedPingRing.png", MakeRedPingRingTex(96), Vector4.zero);
-        sprMapSweepBar = SaveSprite($"{SpriteFolder}/TacticalMap_SweepBar.png", MakeRadarSweepTex(64, 96), Vector4.zero);
+        sprMapSweepBar = SaveSprite($"{SpriteFolder}/TacticalMap_SweepBar.png", MakeRadarSweepTex(96, 48), Vector4.zero);
+        sprMapRedTag = SaveSprite($"{SpriteFolder}/TacticalMap_RedTag.png", MakeRedTargetTagTex(132, 48), Vector4.zero);
 
-        Log("Generated 28 clean sea UI & digital green tactical naval map sprites.");
+        Log("Generated 29 clean sea UI & HUD-matched digital tactical naval map sprites.");
     }
 
-    // Authentic Military Digital Green Tactical Naval Chartplotter Background (grid + Persian Gulf coast contours + radar rings)
+    // Symmetric tapered visor SDF matching the exact stealth chamfer aesthetic of the outer HUD pills
+    private static float TaperedVisorSDF(Vector2 p, float topHalfW, float bottomTaperX, float halfH, float radius)
+    {
+        float ny = Mathf.Clamp(p.y / Mathf.Max(1f, halfH), -1f, 1f); // -1 bottom .. +1 top
+        float tBottom = (1f - ny) * 0.5f; // 0 at top .. 1 at bottom
+        float localHalfW = topHalfW - tBottom * bottomTaperX;
+        return RoundedBoxSDF(p, new Vector2(localHalfW, halfH), radius);
+    }
+
+    // Refined HUD-Harmonized Digital Maritime ECDIS Chart Visor (Matte-Slate glass bezel + deep emerald-teal tactical chart)
     private static Texture2D MakeTacticalGreenMapTex(int w, int h)
     {
         Texture2D tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
         Color[] px = new Color[w * h];
         Vector2 center = new Vector2(w * 0.5f, h * 0.5f);
-        Vector2 half = new Vector2(w * 0.5f - 2f, h * 0.5f - 2f);
 
-        // Target center in pixel space (right end of route line)
-        float targetPxX = w * 0.855f;
-        float targetPxY = h * 0.42f;
+        // Supersampled 2x coordinates (1040x152 -> displayed at 520x76)
+        float scale = w / 520f;
+        float topHalfW = w * 0.5f - 4f * scale;
+        float halfH = h * 0.5f - 2f * scale;
+        float bottomTaper = 16f * scale;
+        float cornerR = 13f * scale;
+
+        float innerInset = 3.5f * scale;
+        float innerCornerR = 10f * scale;
+
+        // Target center in pixel space (aligned with x=+134, y=-11 in 520x76 UI space)
+        float targetPxX = (260f + 134f) * scale;
+        float targetPxY = (38f - 11f) * scale;
+        // Divider line between header telemetry row and lower chart route lane
+        float headerDividerY = (38f + 5f) * scale;
+
+        Color slateTop = new Color(0.115f, 0.215f, 0.310f, 0.90f);
+        Color slateBot = new Color(0.075f, 0.145f, 0.220f, 0.92f);
+        Color chartCenter = new Color(0.038f, 0.165f, 0.145f, 0.92f);
+        Color chartEdge = new Color(0.025f, 0.098f, 0.115f, 0.94f);
 
         for (int y = 0; y < h; y++)
         {
@@ -250,7 +277,130 @@ public static class NavalCombatUIBuilder
             for (int x = 0; x < w; x++)
             {
                 float u = x / (float)(w - 1);
-                float d = RoundedBoxSDF(new Vector2(x + 0.5f, y + 0.5f) - center, half, 12f);
+                Vector2 p = new Vector2(x + 0.5f, y + 0.5f) - center;
+
+                float dOuter = TaperedVisorSDF(p, topHalfW, bottomTaper, halfH, cornerR);
+                float outerMask = Mathf.Clamp01(0.75f - dOuter);
+                if (outerMask <= 0.001f)
+                {
+                    px[y * w + x] = Color.clear;
+                    continue;
+                }
+
+                // Matte sea-slate outer bezel (exact match to BestTimePill & TimePill)
+                Color bezelCol = Color.Lerp(slateBot, slateTop, v);
+                // Crisp subtle glass edge specular (top brighter, soft cool-cyan tint — zero loud neon!)
+                float outerRim = Mathf.Clamp01(1f - Mathf.Abs(dOuter + 1.0f * scale) / (1.25f * scale));
+                if (outerRim > 0.01f)
+                {
+                    float topSpec = Mathf.SmoothStep(0.35f, 1f, v);
+                    Color rimCol = Color.Lerp(new Color(0.45f, 0.72f, 0.85f, 0.32f), new Color(0.78f, 0.93f, 1.0f, 0.52f), topSpec);
+                    bezelCol = Color.Lerp(bezelCol, new Color(rimCol.r, rimCol.g, rimCol.b, Mathf.Max(bezelCol.a, 0.92f)), outerRim * rimCol.a);
+                }
+
+                float dInner = TaperedVisorSDF(p, topHalfW - innerInset, bottomTaper, halfH - innerInset, innerCornerR);
+                float innerMask = Mathf.Clamp01(0.75f - dInner);
+
+                Color finalCol = bezelCol;
+                if (innerMask > 0.001f)
+                {
+                    // Calm, authoritative deep emerald-teal maritime ECDIS chart background
+                    float radX = (u - 0.50f) * 1.35f;
+                    float radY = (v - 0.45f) * 1.55f;
+                    float rad = Mathf.Clamp01(Mathf.Sqrt(radX * radX + radY * radY));
+                    Color chartCol = Color.Lerp(chartCenter, chartEdge, rad * 0.92f);
+
+                    // Subtle Persian Gulf coastal shelf contour lines strictly hugging extreme top & bottom margins
+                    float northShore = 0.89f + 0.042f * Mathf.Sin(u * 10.5f + 0.6f) + 0.018f * Mathf.Cos(u * 23f);
+                    float southShore = 0.13f + 0.040f * Mathf.Sin(u * 9.2f - 0.9f) + 0.016f * Mathf.Sin(u * 21f + 0.5f);
+                    float distNorth = Mathf.Abs(v - northShore);
+                    float distSouth = Mathf.Abs(v - southShore);
+
+                    if (v > northShore || v < southShore)
+                        chartCol = Color.Lerp(chartCol, new Color(0.065f, 0.255f, 0.205f, 0.94f), 0.32f);
+
+                    float coastLine = Mathf.Max(
+                        Mathf.Exp(-Mathf.Pow(distNorth / 0.011f, 2f)),
+                        Mathf.Exp(-Mathf.Pow(distSouth / 0.011f, 2f)));
+                    if (coastLine > 0.04f)
+                        chartCol = Color.Lerp(chartCol, new Color(0.22f, 0.78f, 0.62f, 1f), coastLine * 0.22f);
+
+                    // Ultra-fine hairline nautical coordinate grid (every 42px X, 24px Y in UI space)
+                    float gx = Mathf.Abs(((x / scale) % 42f) - 21f);
+                    float gy = Mathf.Abs(((y / scale) % 24f) - 12f);
+                    bool onGridX = gx > 20.55f;
+                    bool onGridY = gy > 11.55f;
+                    if (onGridX || onGridY)
+                    {
+                        float gridAlpha = (onGridX && onGridY) ? 0.16f : 0.065f;
+                        chartCol = Color.Lerp(chartCol, new Color(0.32f, 0.88f, 0.72f, 1f), gridAlpha);
+                    }
+
+                    // Hairline telemetry divider separating top header from chart route lane
+                    float divD = Mathf.Abs(y - headerDividerY);
+                    if (divD < 1.2f * scale)
+                    {
+                        float divFade = Mathf.SmoothStep(0.04f, 0.16f, Mathf.Min(u, 1f - u));
+                        chartCol = Color.Lerp(chartCol, new Color(0.45f, 0.85f, 0.82f, 1f), (1f - divD / (1.2f * scale)) * 0.12f * divFade);
+                    }
+
+                    // Subtle concentric range arcs around target node on right
+                    float rTarget = Mathf.Sqrt((x - targetPxX) * (x - targetPxX) + (y - targetPxY) * (y - targetPxY)) / scale;
+                    if (rTarget > 12f && rTarget < 135f)
+                    {
+                        float ringWave = Mathf.Abs((rTarget % 26f) - 13f);
+                        if (ringWave > 12.25f)
+                        {
+                            float ringFade = 1f - Mathf.Clamp01((rTarget - 12f) / 123f);
+                            chartCol = Color.Lerp(chartCol, new Color(0.26f, 0.84f, 0.68f, 1f), 0.16f * ringFade);
+                        }
+                    }
+
+                    // Delicate compass tick marks along bottom inner rim
+                    float yUi = y / scale;
+                    if (yUi >= 5.5f && yUi <= 8.5f)
+                    {
+                        float tx = Mathf.Abs(((x / scale) % 18f) - 9f);
+                        if (tx > 8.45f)
+                            chartCol = Color.Lerp(chartCol, new Color(0.38f, 0.90f, 0.78f, 1f), 0.20f);
+                    }
+
+                    // Soft recessed inner shadow line where chart meets slate bezel
+                    float innerBevel = Mathf.Clamp01(1f - Mathf.Abs(dInner + 1.0f * scale) / (1.4f * scale));
+                    if (innerBevel > 0.01f)
+                        chartCol = Color.Lerp(chartCol, new Color(0.20f, 0.68f, 0.62f, 1f), innerBevel * 0.18f);
+
+                    finalCol = Color.Lerp(bezelCol, chartCol, innerMask);
+                }
+
+                finalCol.a *= outerMask;
+                px[y * w + x] = finalCol;
+            }
+        }
+        tex.SetPixels(px);
+        tex.Apply();
+        return tex;
+    }
+
+    // Sleek Translucent Dark-Crimson Tactical Target Tag ("هدف" / "حمله!") with crisp 1.5px glowing crimson outline
+    private static Texture2D MakeRedTargetTagTex(int w, int h)
+    {
+        Texture2D tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
+        Color[] px = new Color[w * h];
+        Vector2 center = new Vector2(w * 0.5f, h * 0.5f);
+        Vector2 half = new Vector2(w * 0.5f - 2f, h * 0.5f - 2f);
+        float radius = h * 0.28f;
+
+        Color fillBot = new Color(0.30f, 0.05f, 0.09f, 0.92f);
+        Color fillTop = new Color(0.46f, 0.08f, 0.13f, 0.92f);
+        Color borderCol = new Color(1.0f, 0.30f, 0.36f, 1.0f);
+
+        for (int y = 0; y < h; y++)
+        {
+            float v = y / (float)(h - 1);
+            for (int x = 0; x < w; x++)
+            {
+                float d = RoundedBoxSDF(new Vector2(x + 0.5f, y + 0.5f) - center, half, radius);
                 float mask = Mathf.Clamp01(0.75f - d);
                 if (mask <= 0.001f)
                 {
@@ -258,59 +408,10 @@ public static class NavalCombatUIBuilder
                     continue;
                 }
 
-                // Deep phosphor-green military radar chart base with subtle radial glow
-                float radCenter = Mathf.Sqrt(Mathf.Pow((u - 0.52f) * 1.15f, 2f) + Mathf.Pow((v - 0.48f) * 1.6f, 2f));
-                Color col = Color.Lerp(new Color(0.045f, 0.24f, 0.165f, 0.94f), new Color(0.018f, 0.115f, 0.082f, 0.96f), Mathf.Clamp01(radCenter * 1.15f));
-
-                // Authentic Persian Gulf / Strait of Hormuz topographic land silhouettes along north (top) & south (bottom) edges
-                float northCoast = 0.78f + 0.09f * Mathf.Sin(u * 13.5f + 0.4f) + 0.045f * Mathf.Cos(u * 29f);
-                float southCoast = 0.19f + 0.07f * Mathf.Sin(u * 11.2f - 1.1f) + 0.035f * Mathf.Sin(u * 24f + 0.8f);
-                // Small Qeshm / Hormuz island contour islands in the green chart
-                float islandA = Mathf.Exp(-(Mathf.Pow((u - 0.34f) / 0.07f, 2f) + Mathf.Pow((v - 0.72f) / 0.09f, 2f)));
-                float islandB = Mathf.Exp(-(Mathf.Pow((u - 0.62f) / 0.045f, 2f) + Mathf.Pow((v - 0.24f) / 0.075f, 2f)));
-
-                bool isLand = (v > northCoast) || (v < southCoast) || (islandA > 0.46f) || (islandB > 0.48f);
-                bool isCoastEdge = Mathf.Abs(v - northCoast) < 0.016f || Mathf.Abs(v - southCoast) < 0.016f
-                    || (islandA > 0.40f && islandA < 0.52f) || (islandB > 0.42f && islandB < 0.54f);
-                if (isLand)
-                    col = Color.Lerp(col, new Color(0.08f, 0.36f, 0.22f, 0.96f), 0.58f);
-                if (isCoastEdge)
-                    col = Color.Lerp(col, new Color(0.18f, 0.78f, 0.46f, 1f), 0.45f);
-
-                // Crisp digital coordinate grid (every 32px X, 22px Y) + subtle CRT scanlines
-                bool gridX = (x % 32) == 0;
-                bool gridY = (y % 22) == 0;
-                if (gridX || gridY)
-                    col = Color.Lerp(col, new Color(0.16f, 0.88f, 0.52f, 1f), gridX && gridY ? 0.30f : 0.15f);
-
-                if ((y & 1) == 0)
-                {
-                    col.r *= 0.94f;
-                    col.g *= 0.94f;
-                    col.b *= 0.94f;
-                }
-
-                // Subtle concentric radar range rings centered around the target
-                float rt = Mathf.Sqrt((x - targetPxX) * (x - targetPxX) + (y - targetPxY) * (y - targetPxY));
-                float ringWave = Mathf.Abs((rt % 34f) - 17f);
-                if (rt > 14f && rt < 220f && ringWave > 16.05f)
-                    col = Color.Lerp(col, new Color(0.16f, 0.85f, 0.48f, 1f), 0.16f);
-
-                // Ruler coordinate ticks along top & bottom edges
-                if ((y >= h - 7 && y <= h - 3) || (y >= 3 && y <= 7))
-                {
-                    if ((x % 16) == 0)
-                        col = Color.Lerp(col, new Color(0.28f, 0.96f, 0.62f, 1f), 0.42f);
-                }
-
-                // Crisp glowing emerald digital border & bright corner brackets
-                float borderMask = Mathf.Clamp01(1f - Mathf.Abs(d + 1.5f) * 0.85f);
-                bool inCorner = (x < 22 || x > w - 23) && (y < 20 || y > h - 21);
+                Color col = Color.Lerp(fillBot, fillTop, v);
+                float borderMask = Mathf.Clamp01(1f - Mathf.Abs(d + 1.8f) / 1.8f);
                 if (borderMask > 0.01f)
-                {
-                    Color bCol = inCorner ? new Color(0.32f, 1.0f, 0.68f, 1f) : new Color(0.12f, 0.74f, 0.45f, 0.92f);
-                    col = Color.Lerp(col, bCol, borderMask * (inCorner ? 0.95f : 0.78f));
-                }
+                    col = Color.Lerp(col, borderCol, borderMask * 0.92f);
 
                 col.a *= mask;
                 px[y * w + x] = col;
@@ -321,7 +422,7 @@ public static class NavalCombatUIBuilder
         return tex;
     }
 
-    // Glowing Electric-Blue Digital Navigation Route Beam
+    // Glowing Electric-Blue Digital Navigation Route Beam (color-matched to ocean Sea-Lane Light Halo)
     private static Texture2D MakeBlueGlowLineTex(int w, int h)
     {
         Texture2D tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
@@ -330,10 +431,10 @@ public static class NavalCombatUIBuilder
         for (int y = 0; y < h; y++)
         {
             float dy = Mathf.Abs(y - cy) / Mathf.Max(1f, cy);
-            float glow = Mathf.Exp(-dy * dy * 4.2f);
-            float core = Mathf.Exp(-dy * dy * 28.0f);
-            Color col = Color.Lerp(new Color(0.08f, 0.58f, 1.0f, glow * 0.92f), new Color(0.74f, 0.95f, 1.0f, 1f), core);
-            col.a = Mathf.Clamp01(glow * 0.88f + core * 0.55f);
+            float glow = Mathf.Exp(-dy * dy * 4.8f);
+            float core = Mathf.Exp(-dy * dy * 34.0f);
+            Color col = Color.Lerp(new Color(0.14f, 0.68f, 1.0f, glow * 0.80f), new Color(0.84f, 0.97f, 1.0f, 1f), core);
+            col.a = Mathf.Clamp01(glow * 0.72f + core * 0.65f);
             for (int x = 0; x < w; x++)
                 px[y * w + x] = col;
         }
@@ -351,12 +452,12 @@ public static class NavalCombatUIBuilder
         for (int y = 0; y < h; y++)
         {
             float dy = Mathf.Abs(y - cy) / Mathf.Max(1f, cy);
-            float band = Mathf.Exp(-dy * dy * 10f);
+            float band = Mathf.Exp(-dy * dy * 14f);
             for (int x = 0; x < w; x++)
             {
-                bool dashOn = (x % 16) < 9;
-                float a = dashOn ? band * 0.72f : band * 0.14f;
-                px[y * w + x] = new Color(0.20f, 0.72f, 1.0f, a);
+                bool dashOn = (x % 14) < 7;
+                float a = dashOn ? band * 0.48f : band * 0.08f;
+                px[y * w + x] = new Color(0.28f, 0.78f, 1.0f, a);
             }
         }
         tex.SetPixels(px);
@@ -376,16 +477,16 @@ public static class NavalCombatUIBuilder
             {
                 float nx = (x / (float)(size - 1)) * 2f - 1f;
                 // Sleek forward-pointing naval arrow/chevron
-                float frontEdge = 0.78f - Mathf.Abs(ny) * 1.18f;
-                float backNotch = -0.32f - Mathf.Abs(ny) * 0.42f;
-                bool inside = nx <= frontEdge && nx >= backNotch && Mathf.Abs(ny) <= 0.68f;
-                float distGlow = Mathf.Sqrt((nx - 0.08f) * (nx - 0.08f) + ny * ny);
-                float halo = Mathf.Exp(-distGlow * distGlow * 4.5f) * 0.55f;
+                float frontEdge = 0.76f - Mathf.Abs(ny) * 1.24f;
+                float backNotch = -0.34f - Mathf.Abs(ny) * 0.42f;
+                bool inside = nx <= frontEdge && nx >= backNotch && Mathf.Abs(ny) <= 0.62f;
+                float distGlow = Mathf.Sqrt((nx - 0.06f) * (nx - 0.06f) + ny * ny);
+                float halo = Mathf.Exp(-distGlow * distGlow * 5.2f) * 0.42f;
 
                 if (inside)
-                    px[y * size + x] = Color.Lerp(new Color(0.35f, 0.92f, 1f, 1f), Color.white, Mathf.Clamp01((nx + 0.3f) * 0.9f));
+                    px[y * size + x] = Color.Lerp(new Color(0.45f, 0.92f, 1f, 1f), Color.white, Mathf.Clamp01((nx + 0.25f) * 0.95f));
                 else
-                    px[y * size + x] = new Color(0.18f, 0.78f, 1f, halo);
+                    px[y * size + x] = new Color(0.20f, 0.78f, 1f, halo);
             }
         }
         tex.SetPixels(px);
@@ -405,8 +506,8 @@ public static class NavalCombatUIBuilder
             for (int x = 0; x < size; x++)
             {
                 float r = Mathf.Sqrt((x - c) * (x - c) + (y - c) * (y - c)) / maxR;
-                float ring = Mathf.Exp(-Mathf.Pow((r - 0.78f) / 0.085f, 2f));
-                float innerFill = r < 0.78f ? Mathf.Pow(r / 0.78f, 3f) * 0.22f : 0f;
+                float ring = Mathf.Exp(-Mathf.Pow((r - 0.80f) / 0.075f, 2f));
+                float innerFill = r < 0.80f ? Mathf.Pow(r / 0.80f, 3.5f) * 0.16f : 0f;
                 float a = Mathf.Clamp01(ring + innerFill);
                 px[y * size + x] = new Color(1f, 1f, 1f, a);
             }
@@ -416,19 +517,23 @@ public static class NavalCombatUIBuilder
         return tex;
     }
 
-    // Soft Phosphor-Green Digital Radar Scanline Sweep
+    // Whisper-Subtle Feathered Aqua-Emerald Radar Shimmer (zero harsh vertical neon bar!)
     private static Texture2D MakeRadarSweepTex(int w, int h)
     {
         Texture2D tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
         Color[] px = new Color[w * h];
-        for (int x = 0; x < w; x++)
+        for (int y = 0; y < h; y++)
         {
-            float u = x / (float)(w - 1); // 0 trailing left .. 1 bright leading right edge
-            float trail = Mathf.Pow(u, 2.6f) * 0.26f;
-            float edge = Mathf.Exp(-Mathf.Pow((1f - u) / 0.05f, 2f)) * 0.65f;
-            Color c = new Color(0.24f, 1.0f, 0.60f, Mathf.Clamp01(trail + edge));
-            for (int y = 0; y < h; y++)
-                px[y * w + x] = c;
+            float v = y / (float)(h - 1);
+            float vertSoft = Mathf.Sin(v * Mathf.PI); // 0 top/bottom .. 1 center
+            for (int x = 0; x < w; x++)
+            {
+                float u = x / (float)(w - 1);
+                float softPulse = Mathf.Exp(-Mathf.Pow((u - 0.72f) / 0.24f, 2f)) * 0.17f;
+                float fineLead = Mathf.Exp(-Mathf.Pow((u - 0.84f) / 0.045f, 2f)) * 0.14f;
+                float a = Mathf.Clamp01((softPulse + fineLead) * vertSoft);
+                px[y * w + x] = new Color(0.32f, 0.94f, 0.78f, a);
+            }
         }
         tex.SetPixels(px);
         tex.Apply();
@@ -1359,41 +1464,41 @@ public static class NavalCombatUIBuilder
             new Vector2(24f, -16f), new Vector2(155f, 36f), SignalYellow, TextAlignmentOptions.Center);
         so.FindProperty("hudBestTimeValue").objectReferenceValue = bestHudVal;
 
-        // 2. TOP-CENTER: Digital Green Tactical Naval Radar/Map Console (switches cleanly to Missile Alert on fire)
+        // 2. TOP-CENTER: Sleek HUD-Matched Tapered Tactical Naval Chart Visor (exact 76px height & y=-26 baseline!)
         GameObject topCenterStrip = CreateSprite("MissionBanner", root.transform,
             new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-            new Vector2(0f, -18f), new Vector2(560f, 98f), sprBannerFade, Color.clear, Image.Type.Simple);
+            new Vector2(0f, -26f), new Vector2(520f, 76f), sprBannerFade, Color.clear, Image.Type.Simple);
         so.FindProperty("missionBannerBg").objectReferenceValue = topCenterStrip.GetComponent<Image>();
 
-        // 2a. Progress Group — Real Digital Green Naval Chartplotter with Blue Navigation Route & Pulsing Red Target Popup
+        // 2a. Progress Group — Matte-Slate Glass Visor + Deep Emerald-Teal ECDIS Chart + Azure Route + Crimson Target
         GameObject progressGroup = CreateStretchPanel("ProgressGroup", topCenterStrip.transform);
 
-        // Green Digital Map Screen (clipped cleanly with RectMask2D so radar sweep & red pings never overflow bezel)
+        // Tapered Visor Screen (clipped cleanly with RectMask2D so shimmer & red pings never overflow bezel)
         GameObject mapScreen = CreateSprite("TacticalMapBg", progressGroup.transform,
             new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            Vector2.zero, new Vector2(560f, 98f), sprTacticalMapBg, PureWhite, Image.Type.Simple);
+            Vector2.zero, new Vector2(520f, 76f), sprTacticalMapBg, PureWhite, Image.Type.Simple);
         mapScreen.AddComponent<RectMask2D>();
 
-        // Animated phosphor-green radar scanline bar
+        // Whisper-subtle feathered radar shimmer strictly inside the lower chart lane (never slashes over header text!)
         GameObject sweepObj = CreateSprite("MapSweepBar", mapScreen.transform,
             new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            new Vector2(-260f, 0f), new Vector2(68f, 92f), sprMapSweepBar, PureWhite, Image.Type.Simple);
+            new Vector2(-200f, -11f), new Vector2(72f, 34f), sprMapSweepBar, PureWhite, Image.Type.Simple);
 
-        // Top digital micro-header inside the green radar display
-        CreateRTLText(mapScreen.transform, "ProgressLabel", "رادار ناوبری · مسیر تا هدف", fontBold, 15f,
-            new Vector2(118f, 30f), new Vector2(260f, 24f), new Color(0.56f, 1.0f, 0.78f, 0.95f), TextAlignmentOptions.Right);
-        TMP_Text pctTxt = CreatePlainText(mapScreen.transform, "ProgressPercent", "856m  ·  0%", fontBlack, 16f,
-            new Vector2(-148f, 30f), new Vector2(190f, 24f), new Color(0.38f, 0.88f, 1.0f, 1f), TextAlignmentOptions.Left);
+        // Clean Top Telemetry Row (y=+18, crisp breathing room above hairline divider)
+        CreateRTLText(mapScreen.transform, "ProgressLabel", "مسیر تا هدف", fontBold, 14.5f,
+            new Vector2(114f, 18f), new Vector2(210f, 22f), new Color(0.88f, 0.96f, 0.95f, 0.92f), TextAlignmentOptions.Right);
+        TMP_Text pctTxt = CreatePlainText(mapScreen.transform, "ProgressPercent", "856m  ·  0%", fontExtraBold, 15f,
+            new Vector2(-122f, 18f), new Vector2(190f, 22f), new Color(0.49f, 0.83f, 0.99f, 1f), TextAlignmentOptions.Left);
 
-        // Origin Waypoint Dot (Start of Blue Line)
+        // Origin Waypoint Dot (Start of Blue Navigation Route)
         CreateSprite("StartWaypointDot", mapScreen.transform,
             new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            new Vector2(-216f, -10f), new Vector2(10f, 10f), sprDot, new Color(0.28f, 0.84f, 1.0f, 0.95f), Image.Type.Simple);
+            new Vector2(-182f, -11f), new Vector2(7f, 7f), sprDot, new Color(0.32f, 0.82f, 1.0f, 0.92f), Image.Type.Simple);
 
-        // Planned Dashed Blue Navigation Track (Left -> Target on Right)
+        // Planned Dashed Blue Navigation Track (Left -> Target on Right, spans [-178, +126])
         GameObject trackBg = CreateSprite("ProgressTrack", mapScreen.transform,
             new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            new Vector2(-22f, -10f), new Vector2(388f, 14f), sprMapBlueDashed, PureWhite, Image.Type.Simple);
+            new Vector2(-26f, -11f), new Vector2(304f, 10f), sprMapBlueDashed, PureWhite, Image.Type.Simple);
 
         // Glowing Electric-Blue Traveled Route Line (stretched dynamically via anchorMax.x = progress!)
         GameObject fillObj = CreateStretchPanel("ProgressFill", trackBg.transform);
@@ -1408,35 +1513,35 @@ public static class NavalCombatUIBuilder
         fillRt.offsetMin = Vector2.zero;
         fillRt.offsetMax = Vector2.zero;
 
-        // Moving Glowing Cyan-White Naval Vessel Chevron along the Blue Route
+        // Moving Crisp Cyan-White Naval Vessel Chevron along the Blue Route
         GameObject markerObj = CreateSprite("ProgressMarker", trackBg.transform,
             new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            new Vector2(-194f, 0f), new Vector2(28f, 28f), sprMapVesselArrow, PureWhite, Image.Type.Simple);
+            new Vector2(-152f, 0f), new Vector2(22f, 22f), sprMapVesselArrow, PureWhite, Image.Type.Simple);
 
-        // Target Node at Right End: Dual Expanding Crimson Radar Ping Rings + Pulsing Target Crosshair
-        Vector2 targetAnchorPos = new Vector2(184f, -10f);
+        // Target Node at Right End: Delicate Expanding Crimson Radar Ping Rings + Sharp Target Reticle
+        Vector2 targetAnchorPos = new Vector2(134f, -11f);
         GameObject pingA = CreateSprite("MapRedPingA", mapScreen.transform,
             new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            targetAnchorPos, new Vector2(46f, 46f), sprMapRedPingRing, new Color(1f, 0.18f, 0.24f, 0.85f), Image.Type.Simple);
+            targetAnchorPos, new Vector2(32f, 32f), sprMapRedPingRing, new Color(1f, 0.24f, 0.30f, 0.78f), Image.Type.Simple);
         GameObject pingB = CreateSprite("MapRedPingB", mapScreen.transform,
             new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            targetAnchorPos, new Vector2(46f, 46f), sprMapRedPingRing, new Color(1f, 0.18f, 0.24f, 0.85f), Image.Type.Simple);
+            targetAnchorPos, new Vector2(32f, 32f), sprMapRedPingRing, new Color(1f, 0.24f, 0.30f, 0.78f), Image.Type.Simple);
 
         CreateSprite("TargetIcon", mapScreen.transform,
             new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            targetAnchorPos, new Vector2(26f, 26f), sprIconTarget, new Color(1.0f, 0.22f, 0.26f, 1f), Image.Type.Simple);
+            targetAnchorPos, new Vector2(19f, 19f), sprIconTarget, new Color(1.0f, 0.28f, 0.34f, 1f), Image.Type.Simple);
 
-        // Pulsing Red Tactical Target Popup Callout Badge ("هدف" / "حمله!") right next to the red radar blip
+        // Sleek Translucent Dark-Crimson Bordered Glass Target Tag ("هدف" / "حمله!")
         GameObject targetPopup = CreateSprite("TargetRedPopup", mapScreen.transform,
             new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            new Vector2(236f, -10f), new Vector2(68f, 28f), sprRoundedRect, new Color(0.84f, 0.14f, 0.18f, 0.95f), Image.Type.Sliced);
-        TMP_Text targetPopLbl = CreateRTLText(targetPopup.transform, "TargetPopupText", "هدف", fontBlack, 15f,
-            Vector2.zero, new Vector2(62f, 24f), PureWhite, TextAlignmentOptions.Center);
+            new Vector2(193f, -11f), new Vector2(64f, 24f), sprMapRedTag, PureWhite, Image.Type.Simple);
+        TMP_Text targetPopLbl = CreateRTLText(targetPopup.transform, "TargetPopupText", "هدف", fontExtraBold, 13.5f,
+            Vector2.zero, new Vector2(58f, 20f), PureWhite, TextAlignmentOptions.Center);
 
         so.FindProperty("progressGroup").objectReferenceValue = progressGroup;
         so.FindProperty("progressFill").objectReferenceValue = fillImg;
         so.FindProperty("progressMarker").objectReferenceValue = markerObj.GetComponent<RectTransform>();
-        so.FindProperty("progressTrackWidth").floatValue = 388f;
+        so.FindProperty("progressTrackWidth").floatValue = 304f;
         so.FindProperty("progressPercentText").objectReferenceValue = pctTxt;
         so.FindProperty("mapSweepBar").objectReferenceValue = sweepObj.GetComponent<RectTransform>();
         so.FindProperty("mapRedPingA").objectReferenceValue = pingA.GetComponent<RectTransform>();
@@ -1447,15 +1552,15 @@ public static class NavalCombatUIBuilder
         so.FindProperty("mapTargetPopupBg").objectReferenceValue = targetPopup.GetComponent<Image>();
         so.FindProperty("mapTargetPopupLabel").objectReferenceValue = targetPopLbl;
 
-        // 2b. Alert Group (Activates briefly when enemy fires missile)
+        // 2b. Alert Group (Activates briefly when enemy fires missile or target enters sight)
         GameObject alertGroup = CreateStretchPanel("AlertGroup", topCenterStrip.transform);
         GameObject warnIcon = CreateSprite("AlertIcon", alertGroup.transform,
             new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0.5f, 0.5f),
-            new Vector2(114f, 0f), new Vector2(40f, 40f), sprIconWarningTri, SignalYellow, Image.Type.Simple);
-        TMP_Text aTitle = CreateRTLText(alertGroup.transform, "AlertTitle", "هشدار:", fontExtraBold, 22f,
-            new Vector2(64f, 17f), new Vector2(300f, 28f), SignalYellow, TextAlignmentOptions.Right);
-        TMP_Text aBody = CreateRTLText(alertGroup.transform, "AlertBody", "موشک دشمن شلیک شد!", fontBold, 21f,
-            new Vector2(64f, -17f), new Vector2(340f, 30f), PureWhite, TextAlignmentOptions.Right);
+            new Vector2(88f, 0f), new Vector2(36f, 36f), sprIconWarningTri, SignalYellow, Image.Type.Simple);
+        TMP_Text aTitle = CreateRTLText(alertGroup.transform, "AlertTitle", "هشدار:", fontExtraBold, 19f,
+            new Vector2(54f, 14f), new Vector2(300f, 24f), SignalYellow, TextAlignmentOptions.Right);
+        TMP_Text aBody = CreateRTLText(alertGroup.transform, "AlertBody", "موشک دشمن شلیک شد!", fontBold, 18f,
+            new Vector2(54f, -14f), new Vector2(330f, 26f), PureWhite, TextAlignmentOptions.Right);
         alertGroup.SetActive(false);
 
         so.FindProperty("alertGroup").objectReferenceValue = alertGroup;

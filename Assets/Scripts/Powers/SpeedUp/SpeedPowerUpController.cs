@@ -39,8 +39,9 @@ public class SpeedPowerUpController : MonoBehaviour
 
         if (speedParticle != null)
         {
-            var emission = speedParticle.emission;
-            initialParticleRate = emission.rateOverTime.constant;
+            speedParticle.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            speedParticle.gameObject.SetActive(false);
+            initialParticleRate = 0f;
         }
     }
 
