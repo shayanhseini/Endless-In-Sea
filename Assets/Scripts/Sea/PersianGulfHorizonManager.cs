@@ -83,6 +83,7 @@ public class PersianGulfHorizonManager : MonoBehaviour
         horizonWaterMat.SetFloat("_CurvatureScale", 0f);
         horizonWaterMat.SetFloat("_WaveSwellScale", 0f);
         horizonWaterMat.SetFloat("_WakeEnabled", 0f);
+        horizonWaterMat.SetFloat("_LaneHaloEnabled", 0f);
 
         GameObject skirt = GameObject.CreatePrimitive(PrimitiveType.Plane);
         skirt.name = "InfiniteHorizonOceanSkirt";

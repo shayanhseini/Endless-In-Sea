@@ -86,11 +86,11 @@ namespace DroneVision
         [Tooltip("Measure steering-wheel rotation angle between both hands (left/right only, ideal for sea vessels)")]
         public bool steeringWheelMode = true;
         [Tooltip("Center deadzone in degrees so small hand tremors stay straight")]
-        [Range(2f, 20f)] public float wheelDeadzoneDeg = 8f;
+        [Range(2f, 20f)] public float wheelDeadzoneDeg = 7f;
         [Tooltip("Wheel rotation angle in degrees to trigger discrete left/right zone")]
-        [Range(5f, 30f)] public float wheelEnterDeg = 12f;
+        [Range(5f, 30f)] public float wheelEnterDeg = 11f;
         [Tooltip("Wheel rotation angle in degrees that reaches full 100% steering")]
-        [Range(20f, 65f)] public float wheelFullDeg = 35f;
+        [Range(16f, 65f)] public float wheelFullDeg = 26f;
 
         [Header("Gesture tuning (shoulder widths of the player: same near or far)")]
         [Tooltip("Left / right: wrist height difference. Higher = fewer accidental turns")]

@@ -220,6 +220,11 @@ public static class PersianGulfWaterUpgrader
         mat.SetFloat("_CurvatureScale", 1.0f);
         mat.SetFloat("_WaveSwellScale", 1.0f);
         mat.SetFloat("_WakeEnabled", 1.0f);
+        mat.SetFloat("_LaneHaloEnabled", 1.0f);
+        mat.SetFloat("_LaneHalfWidth", 11.4f);
+        mat.SetColor("_LaneHaloColor", new Color(0.14f, 0.92f, 1.0f, 1f));
+        mat.SetColor("_LaneWarnColor", new Color(1.0f, 0.78f, 0.22f, 1f));
+        mat.SetFloat("_LaneHaloIntensity", 1.15f);
 
         EditorUtility.SetDirty(mat);
     }

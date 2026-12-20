@@ -20,17 +20,17 @@ public class SeaWorldCurvatureController : MonoBehaviour
     [SerializeField] private WorldMovementManager worldMovement;
 
     [Header("Distance-Baked Spatial Strait Curve")]
-    [Tooltip("Lateral amplitude (m) of the scenic S-curves along the strait. 34m creates unmistakable sweeping bends while staying rigidly baked to travel distance.")]
-    [SerializeField] private float curveAmplitude = 34f;
+    [Tooltip("Lateral amplitude (m) of the scenic S-curves along the strait. Gentle 17m sweep (~10.5 deg peak bend) keeps sailing smooth and natural.")]
+    [SerializeField] private float curveAmplitude = 17f;
 
     [Tooltip("Short launch stretch (m) before the sweeping S-curve eases in cleanly.")]
-    [SerializeField] private float curveStartS = 14f;
+    [SerializeField] private float curveStartS = 18f;
 
     [Tooltip("Total distance (m) spanned by the sweeping S-curves before straightening cleanly into the final carrier bay.")]
     [SerializeField] private float curveLength = 740f;
 
-    [Tooltip("Number of half-cycles across the strait (3.0 = sweeping right -> left -> right maritime channel).")]
-    [SerializeField] private float halfCycles = 3.0f;
+    [Tooltip("Number of half-cycles across the strait (2.5 = gentle scenic maritime channel bends).")]
+    [SerializeField] private float halfCycles = 2.5f;
 
     [Tooltip("Randomize initial curve direction (+1 right-first / -1 left-first) when the scene loads.")]
     [SerializeField] private bool randomizeDirection = true;

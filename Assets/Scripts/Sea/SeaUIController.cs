@@ -67,13 +67,21 @@ public class SeaUIController : MonoBehaviour
     [SerializeField] private TMP_Text hudBestTimeValue;
     [SerializeField] private TMP_Text timerText;
 
-    [Header("HUD — Top-Center Target Progress & Missile Alert")]
+    [Header("HUD — Top-Center Digital Tactical Map & Missile Alert")]
     [SerializeField] private Image missionBannerBg;
     [SerializeField] private GameObject progressGroup;
     [SerializeField] private Image progressFill;
     [SerializeField] private RectTransform progressMarker;
-    [SerializeField] private float progressTrackWidth = 390f;
+    [SerializeField] private float progressTrackWidth = 380f;
     [SerializeField] private TMP_Text progressPercentText;
+    [SerializeField] private RectTransform mapSweepBar;
+    [SerializeField] private RectTransform mapRedPingA;
+    [SerializeField] private Image mapRedPingAImg;
+    [SerializeField] private RectTransform mapRedPingB;
+    [SerializeField] private Image mapRedPingBImg;
+    [SerializeField] private RectTransform mapTargetPopup;
+    [SerializeField] private Image mapTargetPopupBg;
+    [SerializeField] private TMP_Text mapTargetPopupLabel;
     [SerializeField] private GameObject alertGroup;
     [SerializeField] private Image alertIcon;
     [SerializeField] private TMP_Text alertTitleText;
@@ -157,6 +165,8 @@ public class SeaUIController : MonoBehaviour
     private long lastSpeedShown = long.MinValue;
     private int lastSecShown = int.MinValue;
     private int lastPctShown = int.MinValue;
+    private int lastMetersShown = int.MinValue;
+    private bool lastTargetUrgent;
     private int lastShieldSecShown = int.MinValue;
     private int lastBoostSecShown = int.MinValue;
     private string latestSavedRecordId;
@@ -1062,7 +1072,7 @@ public class SeaUIController : MonoBehaviour
 
     private void ResetMissionBanner()
     {
-        if (missionBannerBg != null) missionBannerBg.color = new Color(0.08f, 0.16f, 0.24f, 0.78f);
+        if (missionBannerBg != null) missionBannerBg.color = Color.clear;
         if (progressGroup != null) progressGroup.SetActive(true);
         if (alertGroup != null) alertGroup.SetActive(false);
     }
@@ -1241,22 +1251,73 @@ public class SeaUIController : MonoBehaviour
                 }
             }
 
-            // Real physical course progress (accelerates visibly when Speed Boost is active!)
+            // Real physical course progress on the Digital Green Tactical Map (blue route + pulsing red target popup)
             float progress = gameManager.CourseProgress;
             if (progressFill != null)
-                progressFill.fillAmount = progress;
+            {
+                RectTransform frt = progressFill.rectTransform;
+                frt.anchorMin = Vector2.zero;
+                frt.anchorMax = new Vector2(Mathf.Clamp01(progress), 1f);
+                frt.offsetMin = Vector2.zero;
+                frt.offsetMax = Vector2.zero;
+            }
 
             if (progressMarker != null)
             {
                 float x = Mathf.Lerp(-progressTrackWidth * 0.5f, progressTrackWidth * 0.5f, progress);
-                progressMarker.anchoredPosition = new Vector2(x, 0f);
+                // Subtly mirror player's lateral position in the strait onto the digital map track
+                float lateralNorm = playerController != null
+                    ? Mathf.Clamp(playerController.transform.position.x / 10.5f, -1f, 1f)
+                    : 0f;
+                float yOffset = -lateralNorm * 7.5f;
+                progressMarker.anchoredPosition = new Vector2(x, yOffset);
+                float headingTilt = playerController != null ? -playerController.Input.x * 16f : 0f;
+                progressMarker.localRotation = Quaternion.Euler(0f, 0f, headingTilt);
             }
 
             int pct = Mathf.RoundToInt(progress * 100f);
-            if (pct != lastPctShown && progressPercentText != null)
+            int metersLeft = Mathf.Max(0, Mathf.RoundToInt((1f - progress) * 856f));
+            if ((pct != lastPctShown || Mathf.Abs(metersLeft - lastMetersShown) >= 5) && progressPercentText != null)
             {
                 lastPctShown = pct;
-                SetText(progressPercentText, $"{pct}%");
+                lastMetersShown = metersLeft;
+                progressPercentText.text = $"{metersLeft}m  ·  {pct}%";
+            }
+
+            // Live Digital Radar Sweep Bar gliding across the green tactical chart
+            if (mapSweepBar != null)
+            {
+                float sweepU = Mathf.Repeat(Time.time * 0.38f, 1f);
+                mapSweepBar.anchoredPosition = new Vector2(Mathf.Lerp(-265f, 265f, sweepU), 0f);
+            }
+
+            // Dual Expanding Red Radar Shockwave Ping Rings around the Target
+            float pingSpeed = progress >= 0.75f ? 1.45f : 0.85f;
+            AnimateRedPing(mapRedPingA, mapRedPingAImg, Mathf.Repeat(Time.time * pingSpeed, 1f));
+            AnimateRedPing(mapRedPingB, mapRedPingBImg, Mathf.Repeat(Time.time * pingSpeed + 0.5f, 1f));
+
+            // Pulsing Red Tactical Target Popup Callout ("هدف" -> urgent "حمله!" on final approach)
+            if (mapTargetPopup != null)
+            {
+                bool urgent = progress >= 0.75f;
+                float pulseSpeed = urgent ? 10f : 4.8f;
+                float pulse = 0.5f + 0.5f * Mathf.Sin(Time.time * pulseSpeed);
+                float sc = Mathf.Lerp(0.95f, urgent ? 1.12f : 1.05f, pulse);
+                mapTargetPopup.localScale = new Vector3(sc, sc, 1f);
+
+                if (mapTargetPopupBg != null)
+                {
+                    mapTargetPopupBg.color = Color.Lerp(
+                        new Color(0.55f, 0.08f, 0.11f, 0.90f),
+                        new Color(0.96f, 0.16f, 0.20f, 0.98f),
+                        pulse * (urgent ? 1.0f : 0.65f));
+                }
+
+                if (urgent != lastTargetUrgent && mapTargetPopupLabel != null)
+                {
+                    lastTargetUrgent = urgent;
+                    SetText(mapTargetPopupLabel, urgent ? "حمله!" : "هدف");
+                }
             }
         }
 
@@ -1288,6 +1349,15 @@ public class SeaUIController : MonoBehaviour
                 boostTimerLabel.text = $"{sec}s";
             }
         }
+    }
+
+    private static void AnimateRedPing(RectTransform rt, Image img, float phase)
+    {
+        if (rt == null || img == null) return;
+        float sc = Mathf.Lerp(0.45f, 2.15f, phase);
+        rt.localScale = new Vector3(sc, sc, 1f);
+        float a = Mathf.Pow(1f - phase, 1.55f) * 0.92f;
+        img.color = new Color(1.0f, 0.16f, 0.22f, a);
     }
 
     private void UpdateShieldVisual(bool active)

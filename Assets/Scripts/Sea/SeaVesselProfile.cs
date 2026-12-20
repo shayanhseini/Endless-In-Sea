@@ -88,10 +88,10 @@ public struct SeaVesselProfile
 
             worldSpeedMultiplier = 0.96f,
 
-            maxTurnRollDeg = 8.5f,
+            maxTurnRollDeg = 4.5f,
             rollStiffness = 55f,
-            rollDamping = 14f,
-            maxTurnYawDeg = 12.5f,
+            rollDamping = 16f,
+            maxTurnYawDeg = 6.8f,
             yawSmoothSpeed = 9.5f,
 
             idlePitchDeg = -0.5f,
@@ -112,7 +112,7 @@ public struct SeaVesselProfile
             waveSlamOnTurn = 0.02f,
 
             cameraFollowLag = 5.5f,
-            cameraRollMultiplier = 0.45f
+            cameraRollMultiplier = 0.20f
         };
     }
 
@@ -141,11 +141,11 @@ public struct SeaVesselProfile
 
             worldSpeedMultiplier = 1.12f,
 
-            maxTurnRollDeg = 25.5f,
-            rollStiffness = 88f,
-            rollDamping = 9.5f,
-            maxTurnYawDeg = 21f,
-            yawSmoothSpeed = 7.2f,
+            maxTurnRollDeg = 13.0f,
+            rollStiffness = 82f,
+            rollDamping = 11.5f,
+            maxTurnYawDeg = 11.0f,
+            yawSmoothSpeed = 7.8f,
 
             idlePitchDeg = -1.5f,
             cruisePlaningPitchDeg = -9.5f,
@@ -165,7 +165,7 @@ public struct SeaVesselProfile
             waveSlamOnTurn = 0.11f,
 
             cameraFollowLag = 7.5f,
-            cameraRollMultiplier = 1.15f
+            cameraRollMultiplier = 0.50f
         };
     }
 }

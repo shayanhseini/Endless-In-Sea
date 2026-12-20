@@ -161,7 +161,8 @@ Shader "EndlessInSea/URP Tactical Energy Shield"
             // 2. Activation deployment sweep from waterline up to canopy top
             float deployLine = lerp(_WaterlineCutoff - 0.05, 0.56, _DeployProgress);
             float deployMask = 1.0 - smoothstep(deployLine - 0.07, deployLine + 0.02, yOS);
-            float deployRing = exp(-pow((yOS - deployLine) * 24.0, 2.0)) * step(0.01, _DeployProgress) * step(_DeployProgress, 0.995);
+            float depD = (yOS - deployLine) * 24.0;
+            float deployRing = exp(-(depD * depD)) * step(0.01, _DeployProgress) * step(_DeployProgress, 0.995);
             if (deployMask <= 0.003)
                 discard;
 
@@ -192,14 +193,17 @@ Shader "EndlessInSea/URP Tactical Energy Shield"
 
             // 5. Continuous upward energy scan wave + gentle cell shimmer
             float scanCoord = frac(yOS * 1.15 - _Time.y * _ScanSpeed * 0.38);
-            float scanBand = exp(-pow((scanCoord - 0.5) / max(0.02, _ScanWidth), 2.0));
+            float scanD = (scanCoord - 0.5) / max(0.02, _ScanWidth);
+            float scanBand = exp(-(scanD * scanD));
             float cellShimmer = 0.55 + 0.45 * sin(_Time.y * 2.8 + cellHash * 18.0 + zOS * 6.0);
 
             // 6. Bow-to-stern recharge wave on Shield timer extension
-            float rechargeBand = exp(-pow((zOS - _RechargePos) * 7.5, 2.0));
+            float rechD = (zOS - _RechargePos) * 7.5;
+            float rechargeBand = exp(-(rechD * rechD));
 
             // 7. Waterline glowing contact rim where dome meets Persian Gulf waves
-            float waterlineBand = exp(-pow((yOS - (_WaterlineCutoff + 0.03)) * 16.0, 2.0)) * _WaterlineGlow;
+            float wlD = (yOS - (_WaterlineCutoff + 0.03)) * 16.0;
+            float waterlineBand = exp(-(wlD * wlD)) * _WaterlineGlow;
 
             // 8. Dynamic color palette (Electric Naval Cyan -> Amber Warning -> White-Cyan Impact)
             half warnPulse = _WarningFactor * (0.55h + 0.45h * sin(_Time.y * 14.0));

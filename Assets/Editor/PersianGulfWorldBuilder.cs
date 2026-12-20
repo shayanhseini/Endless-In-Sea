@@ -240,8 +240,8 @@ public static class PersianGulfWorldBuilder
         matMineBody      = MakeCurvedLit($"{PgMatFolder}/PG_MineBody.mat",      Hex("#1E2329"), 0.45f, 0.38f, Color.black, 1f);
         matMineRedHazard = MakeCurvedLit($"{PgMatFolder}/PG_MineRedHazard.mat", Hex("#DF2B2B"), 0.18f, 0.52f, new Color(0.45f, 0.04f, 0.04f, 1f), 1f);
         matCoinGold      = MakeCurvedLit($"{PgMatFolder}/PG_CoinGold.mat",      Hex("#F7C631"), 0.78f, 0.82f, new Color(0.32f, 0.22f, 0.02f, 1f), 1f);
-        // Vivid glowing Emerald-Green Shield material (pops unmistakably against turquoise Persian Gulf water!)
-        matShieldCyan    = MakeCurvedLit($"{PgMatFolder}/PG_ShieldCyan.mat",    Hex("#18F29A"), 0.12f, 0.85f, new Color(0.06f, 0.88f, 0.48f, 1f), 1f);
+        // Vivid glowing Electric-Cyan Shield pickup material (matches Fresnel Hex Energy Shield!)
+        matShieldCyan    = MakeCurvedLit($"{PgMatFolder}/PG_ShieldCyan.mat",    Hex("#1EE0FF"), 0.12f, 0.85f, new Color(0.08f, 0.72f, 0.96f, 1f), 1f);
         matSpeedOrange   = MakeCurvedLit($"{PgMatFolder}/PG_SpeedOrange.mat",   Hex("#FF6E1A"), 0.18f, 0.68f, new Color(0.62f, 0.22f, 0.02f, 1f), 1f);
 
         // Tri-color Naval Flag Materials
@@ -256,22 +256,14 @@ public static class PersianGulfWorldBuilder
         MakeCurvedLit($"{LegacyMatFolder}/AccentBright_Gray.mat", Hex("#F7C631"), 0.45f, 0.72f, new Color(0.25f, 0.16f, 0.02f, 1f), 1f);
         MakeCurvedLit($"{LegacyMatFolder}/HazardBlack_Gray.mat", Hex("#1F252B"), 0.40f, 0.36f, Color.black, 1f);
 
-        // Translucent Tactical Cyan-Emerald Shield Bubble (crisp rim, clear view of vessel inside!)
-        Shader urpLit = Shader.Find("Universal Render Pipeline/Lit");
-        matShieldGlass = LoadOrCreateMat($"{LegacyMatFolder}/ShieldGlass_Gray.mat", urpLit);
-        matShieldGlass.SetColor("_BaseColor", new Color(0.18f, 0.85f, 1.0f, 0.18f));
-        if (matShieldGlass.HasProperty("_EmissionColor"))
-        {
-            matShieldGlass.EnableKeyword("_EMISSION");
-            matShieldGlass.SetColor("_EmissionColor", new Color(0.08f, 0.52f, 0.68f, 1f));
-        }
-        if (matShieldGlass.HasProperty("_Surface")) matShieldGlass.SetFloat("_Surface", 1f);
-        if (matShieldGlass.HasProperty("_Blend")) matShieldGlass.SetFloat("_Blend", 0f);
-        if (matShieldGlass.HasProperty("_SrcBlend")) matShieldGlass.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha);
-        if (matShieldGlass.HasProperty("_DstBlend")) matShieldGlass.SetInt("_DstBlend", (int)BlendMode.OneMinusSrcAlpha);
-        if (matShieldGlass.HasProperty("_ZWrite")) matShieldGlass.SetInt("_ZWrite", 0);
-        matShieldGlass.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-        matShieldGlass.renderQueue = (int)RenderQueue.Transparent;
+        // Preserve custom Tactical Fresnel Hex Energy Shield material (never downgrade back to flat URP/Lit!)
+        matShieldGlass = AssetDatabase.LoadAssetAtPath<Material>($"{LegacyMatFolder}/ShieldGlass_Gray.mat");
+        Shader shieldShader = Shader.Find("EndlessInSea/URP Tactical Energy Shield");
+        if (shieldShader == null) shieldShader = Shader.Find("Universal Render Pipeline/Lit");
+        if (matShieldGlass == null)
+            matShieldGlass = LoadOrCreateMat($"{LegacyMatFolder}/ShieldGlass_Gray.mat", shieldShader);
+        else if (shieldShader != null && matShieldGlass.shader != shieldShader)
+            matShieldGlass.shader = shieldShader;
         EditorUtility.SetDirty(matShieldGlass);
 
         // Crisp Seafoam-White Wake Trail
@@ -931,20 +923,11 @@ public static class PersianGulfWorldBuilder
         {
             float t = Mathf.Clamp01((z + 95f) / 190f);
             float bell = Mathf.Sin(Mathf.PI * t);
-            return curveSign * 4.4f * Mathf.Pow(bell, 1.35f);
+            return curveSign * 2.2f * Mathf.Pow(bell, 1.35f);
         };
 
-        // Clean, spacious Yellow-Black Persian Gulf Buoys (5 crisp pairs per 200m chunk — zero clutter!)
-        const int buoyRows = 5;
-        for (int i = 0; i < buoyRows; i++)
-        {
-            float z = Mathf.Lerp(-80f, 80f, i / (float)(buoyRows - 1));
-            float t = Mathf.Clamp01((z + 95f) / 190f);
-            float cx = curveCenterX(z);
-            float halfW = Mathf.Lerp(12.5f, 10.6f, Mathf.Sin(Mathf.PI * t));
-            CreatePersianGulfBuoy(variant.transform, $"Buoy_L_{i:00}", new Vector3(cx - halfW, 0f, z), highlighted: false);
-            CreatePersianGulfBuoy(variant.transform, $"Buoy_R_{i:00}", new Vector3(cx + halfW, 0f, z), highlighted: false);
-        }
+        // Channel border buoys intentionally removed: corridor boundaries are rendered cleanly via
+        // the glowing luminous sea-lane light halo in URP_CurvedPersianGulfWater.shader (zero buoy clutter!).
 
         // Open Persian Gulf sea: NO bulky chunk hills crowding the horizon!
         // Single wooden Persian Gulf Lenj cruising peacefully in 100% open turquoise water far outside the lane
@@ -1023,15 +1006,7 @@ public static class PersianGulfWorldBuilder
 
         CreateWaterPlane(variant.transform);
 
-        // Clean, uncluttered outer channel buoys (5 pairs, 40m apart — ZERO overlapping splitter/gate buoy clutter!)
-        float[] buoyZs = { -80f, -40f, 0f, 40f, 80f };
-        float[] halfWs = { 12.5f, 13.8f, 14.2f, 13.8f, 12.5f };
-        for (int i = 0; i < buoyZs.Length; i++)
-        {
-            CreatePersianGulfBuoy(variant.transform, $"OuterL_{i:00}", new Vector3(-halfWs[i], 0f, buoyZs[i]), highlighted: false);
-            CreatePersianGulfBuoy(variant.transform, $"OuterR_{i:00}", new Vector3(halfWs[i], 0f, buoyZs[i]), highlighted: false);
-        }
-
+        // Outer channel boundaries are rendered via the glowing shader sea-lane halo (zero floating buoy clutter).
         // Compact, smoothly rounded Persian Gulf Coral Sandbar & Grounded Lighthouse Islet
         BuildCentralForkIslandPersianGulf(variant.transform);
 
@@ -1125,12 +1100,7 @@ public static class PersianGulfWorldBuilder
 
         CreateWaterPlane(finalRoot.transform);
 
-        CreatePersianGulfBuoy(finalRoot.transform, "BayEntry_L", new Vector3(-13.5f, 0f, -72f), highlighted: true);
-        CreatePersianGulfBuoy(finalRoot.transform, "BayEntry_R", new Vector3(13.5f, 0f, -72f), highlighted: true);
-        CreatePersianGulfBuoy(finalRoot.transform, "BayApproach_L", new Vector3(-18.0f, 0f, -20f), highlighted: true);
-        CreatePersianGulfBuoy(finalRoot.transform, "BayApproach_R", new Vector3(18.0f, 0f, -20f), highlighted: true);
-
-        // Vast open Strait of Hormuz waters around the Enemy Carrier Target (zero bulky close cliffs)
+        // Vast open Strait of Hormuz waters around the Enemy Carrier Target (shader lane halo fades out cleanly into open bay)
 
         // Full-Color Enemy Naval Cruiser / Carrier Target (Player steers manually to ram!)
         GameObject targetShip = new GameObject("FinalNavalTarget");
@@ -1272,15 +1242,15 @@ public static class PersianGulfWorldBuilder
             dmso.ApplyModifiedPropertiesWithoutUndo();
         }
 
-        // 5c-2. Sync visible sweeping S-curve parameters on SeaWorldCurvatureController
+        // 5c-2. Sync gentle scenic S-curve parameters on SeaWorldCurvatureController
         SeaWorldCurvatureController curveCtrl = UnityEngine.Object.FindFirstObjectByType<SeaWorldCurvatureController>();
         if (curveCtrl != null)
         {
             SerializedObject cvso = new SerializedObject(curveCtrl);
-            cvso.FindProperty("curveAmplitude").floatValue = 34f;
-            cvso.FindProperty("curveStartS").floatValue = 14f;
+            cvso.FindProperty("curveAmplitude").floatValue = 17f;
+            cvso.FindProperty("curveStartS").floatValue = 18f;
             cvso.FindProperty("curveLength").floatValue = 740f;
-            cvso.FindProperty("halfCycles").floatValue = 3.0f;
+            cvso.FindProperty("halfCycles").floatValue = 2.5f;
             cvso.ApplyModifiedPropertiesWithoutUndo();
         }
 
@@ -1435,14 +1405,7 @@ public static class PersianGulfWorldBuilder
         startSea.transform.SetParent(env, false);
         CreateWaterPlane(startSea.transform);
 
-        // Clean, spacious Yellow-Black Persian Gulf Buoys framing the launch strait (5 pairs, 40m apart)
-        for (int i = 0; i < 5; i++)
-        {
-            float z = Mathf.Lerp(-80f, 80f, i / 4f);
-            CreatePersianGulfBuoy(startSea.transform, $"StartBuoy_L_{i}", new Vector3(-12.5f, 0f, z), highlighted: false);
-            CreatePersianGulfBuoy(startSea.transform, $"StartBuoy_R_{i}", new Vector3(12.5f, 0f, z), highlighted: false);
-        }
-
+        // Launch strait uses the clean shader light-halo boundaries (no cluttered floating buoys).
         // Open Persian Gulf sea: wooden Lenj boats & distant frigate sailing cleanly in 100% open water (ZERO hills!)
         BuildPersianGulfLenj(startSea.transform, "StartLenj_L", new Vector3(-64f, 0f, 24f), yawDeg: 10f, tealTrim: true, scale: 1.05f);
         BuildPersianGulfLenj(startSea.transform, "StartLenj_R", new Vector3(70f, 0f, -14f), yawDeg: -14f, tealTrim: false, scale: 1.0f);

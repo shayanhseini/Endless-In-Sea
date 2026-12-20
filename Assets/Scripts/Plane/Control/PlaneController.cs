@@ -18,7 +18,7 @@ public class PlaneController : MonoBehaviour
     [SerializeField] private GameObject speedboatVisualRoot;
     [SerializeField] private Transform usvRudderPivot;
     [SerializeField] private Transform speedboatOutboardPivot;
-    [SerializeField] private float maxRudderAngle = 28f;
+    [SerializeField] private float maxRudderAngle = 18f;
 
     [Header("Wake Trails (Optional)")]
     [SerializeField] private TrailRenderer[] usvWakeTrails;

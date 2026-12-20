@@ -25,6 +25,12 @@ Shader "EndlessInSea/URP Curved Persian Gulf Water"
         _CurvatureScale ("Curvature Scale", Range(0.0, 1.0)) = 1.0
         _WaveSwellScale ("Vertex Swell Scale", Range(0.0, 1.0)) = 1.0
         _WakeEnabled ("Vessel Wake Enabled", Range(0.0, 1.0)) = 1.0
+
+        _LaneHaloEnabled ("Sea-Lane Halo Enabled", Range(0.0, 1.0)) = 1.0
+        _LaneHalfWidth ("Sea-Lane Half Width (m)", Float) = 11.4
+        [HDR] _LaneHaloColor ("Sea-Lane Halo Color", Color) = (0.14, 0.92, 1.0, 1.0)
+        [HDR] _LaneWarnColor ("Sea-Lane Proximity Color", Color) = (1.0, 0.78, 0.22, 1.0)
+        _LaneHaloIntensity ("Sea-Lane Halo Intensity", Range(0.0, 2.5)) = 1.15
     }
 
     SubShader
@@ -72,6 +78,8 @@ Shader "EndlessInSea/URP Curved Persian Gulf Water"
                 half4 _SkyZenithColor;
                 half4 _SkyHorizonColor;
                 half4 _FoamColor;
+                half4 _LaneHaloColor;
+                half4 _LaneWarnColor;
                 float _TilingA;
                 float _TilingB;
                 float _TilingDetail;
@@ -81,9 +89,12 @@ Shader "EndlessInSea/URP Curved Persian Gulf Water"
                 float _SpecularStrength;
                 float _FoamCrestThreshold;
                 float _FoamIntensity;
+                float _LaneHalfWidth;
+                float _LaneHaloIntensity;
                 half _CurvatureScale;
                 half _WaveSwellScale;
                 half _WakeEnabled;
+                half _LaneHaloEnabled;
             CBUFFER_END
 
             struct Attributes
@@ -324,6 +335,70 @@ Shader "EndlessInSea/URP Curved Persian Gulf Water"
                 half3 foamLit = _FoamColor.rgb * (SampleSH(half3(0, 1, 0)) * 0.55h + mainLight.color * 0.65h);
                 surfaceColor = lerp(surfaceColor, foamLit, (half)totalFoam);
 
+                // 7. Clean Luminous Shader Sea-Lane Corridor Halo (replaces cluttered floating buoys!)
+                //    Curves seamlessly with the strait S-bend, shimmers organically across 3D waves,
+                //    pulses gently forward, brightens softly on whichever edge the player nears,
+                //    and fades cleanly into horizon haze & the open Final Enemy Carrier Bay.
+                if (_LaneHaloEnabled > 0.5h)
+                {
+                    float laneX = IN.seaData.x;
+                    float sPos = IN.seaData.y;
+                    float dzRel = IN.seaData.z - _VesselWakeData.y;
+
+                    float distNearFade = smoothstep(-16.0, 2.0, dzRel);
+                    float distFarFade = smoothstep(320.0, 115.0, dzRel);
+                    float bayOpenFade = smoothstep(790.0, 715.0, sPos);
+                    float laneMask = distNearFade * distFarFade * bayOpenFade;
+
+                    if (laneMask > 0.002)
+                    {
+                        float halfW = max(6.0, _LaneHalfWidth);
+                        float distLeft = abs(laneX + halfW);
+                        float distRight = abs(laneX - halfW);
+                        float isRightEdge = step(distRight, distLeft);
+                        float distToEdge = min(distLeft, distRight);
+
+                        // Dynamic gentle proximity warning when player steers close to this specific lane boundary
+                        float playerX = _VesselWakeData.x;
+                        float edgeSign = lerp(-1.0, 1.0, isRightEdge);
+                        float playerProximity = saturate((playerX * edgeSign - (halfW - 4.4)) / 3.4);
+                        // Emphasize proximity glow near the player's longitudinal window
+                        float localProx = playerProximity * smoothstep(55.0, 6.0, abs(dzRel));
+
+                        // Soft glowing outer water halo + razor-clean luminous inner core ribbon (x*x avoids WebGL2 pow(neg,2) NaN!)
+                        float hNorm = distToEdge / 2.25;
+                        float cNorm = distToEdge / 0.28;
+                        float iNorm = (distToEdge - 0.65) / 0.16;
+                        float softHalo = exp(-(hNorm * hNorm));
+                        float crispCore = exp(-(cNorm * cNorm));
+                        float innerEdgeLine = exp(-(iNorm * iNorm)) * step(abs(laneX), halfW);
+
+                        // Forward-flowing holographic light pulses & directional chevron shimmer along the strait
+                        float flowWave = 0.68 + 0.32 * sin(sPos * 0.38 - t * 6.2);
+                        float dashPulse = smoothstep(0.15, 0.88, sin(sPos * 0.55 - t * 7.8));
+                        float waveMod = 0.62 + 0.52 * waveHeight + 0.18 * foamLace;
+
+                        // Ultra-subtle luminous corridor clarity inside the playable channel (guides the eye gently!)
+                        float corridorFloor = smoothstep(halfW + 0.5, halfW - 3.5, abs(laneX)) * 0.032 * distFarFade;
+
+                        half3 haloTint = lerp(_LaneHaloColor.rgb, _LaneWarnColor.rgb, (half)(localProx * 0.72));
+                        half3 coreTint = lerp(half3(0.76h, 0.99h, 1.0h), _LaneWarnColor.rgb * 1.25h, (half)(localProx * 0.65));
+
+                        float energy = (softHalo * 0.44 * flowWave * waveMod
+                                      + crispCore * (0.72 + 0.35 * dashPulse)
+                                      + innerEdgeLine * 0.32 * dashPulse)
+                                     * _LaneHaloIntensity * (1.0 + localProx * 0.55) * laneMask;
+
+                        half3 laneEmission = haloTint * (half)(softHalo * 0.48 * flowWave * waveMod * _LaneHaloIntensity * (1.0 + localProx * 0.55) * laneMask)
+                                           + coreTint * (half)((crispCore * (0.78 + 0.36 * dashPulse) + innerEdgeLine * 0.34 * dashPulse) * _LaneHaloIntensity * (1.0 + localProx * 0.50) * laneMask)
+                                           + _LaneHaloColor.rgb * (half)(corridorFloor * bayOpenFade);
+
+                        // Blend cleanly without blowing out bright white daylight water
+                        surfaceColor = lerp(surfaceColor, surfaceColor * 0.62h + laneEmission, saturate((half)energy * 0.82h));
+                        surfaceColor += laneEmission * 0.36h;
+                    }
+                }
+
                 surfaceColor = MixFog(surfaceColor, IN.fogFactor);
                 return half4(surfaceColor, 1.0h);
             }
@@ -355,6 +430,8 @@ Shader "EndlessInSea/URP Curved Persian Gulf Water"
                 half4 _SkyZenithColor;
                 half4 _SkyHorizonColor;
                 half4 _FoamColor;
+                half4 _LaneHaloColor;
+                half4 _LaneWarnColor;
                 float _TilingA;
                 float _TilingB;
                 float _TilingDetail;
@@ -364,9 +441,12 @@ Shader "EndlessInSea/URP Curved Persian Gulf Water"
                 float _SpecularStrength;
                 float _FoamCrestThreshold;
                 float _FoamIntensity;
+                float _LaneHalfWidth;
+                float _LaneHaloIntensity;
                 half _CurvatureScale;
                 half _WaveSwellScale;
                 half _WakeEnabled;
+                half _LaneHaloEnabled;
             CBUFFER_END
 
             struct Attributes

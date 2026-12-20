@@ -83,6 +83,25 @@ public static class BuildWebGL
             return;
         }
 
+        if (content == "apply_visual_lane_and_map")
+        {
+            if (EditorApplication.isPlaying || EditorApplication.isPlayingOrWillChangePlaymode)
+            {
+                Debug.Log("[BuildWebGL] Exiting Play Mode before applying Visual Lane & Tactical Map Pack...");
+                EditorApplication.isPlaying = false;
+                File.WriteAllText(TriggerPath, "apply_visual_lane_and_map");
+                return;
+            }
+            Debug.Log("[BuildWebGL] Applying Visual Lane Halo + Gentle Turns + Digital Green Tactical Map...");
+            PersianGulfWorldBuilder.BuildPersianGulfWorld();
+            PersianGulfWaterUpgrader.ApplyToWaterMaterial();
+            NavalCombatUIBuilder.BuildAll();
+            EnsureDroneVisionInScene();
+            AssetDatabase.SaveAssets();
+            File.WriteAllText(StatusPath, "VISUAL_LANE_AND_MAP_APPLIED");
+            return;
+        }
+
         if (content == "clean_legacy_audio")
         {
             if (EditorApplication.isPlaying || EditorApplication.isPlayingOrWillChangePlaymode)
@@ -568,11 +587,11 @@ public static class BuildWebGL
             vision.minPlayerSize = 0.105f;
             vision.strictForegroundGate = true;
 
-            // Steering wheel mode settings (left/right rotation angle, no vertical pitch)
+            // Steering wheel mode settings (left/right rotation angle, gentle ergonomic range)
             vision.steeringWheelMode = true;
-            vision.wheelDeadzoneDeg = 8f;
-            vision.wheelEnterDeg = 12f;
-            vision.wheelFullDeg = 35f;
+            vision.wheelDeadzoneDeg = 7f;
+            vision.wheelEnterDeg = 11f;
+            vision.wheelFullDeg = 26f;
             vision.holdLine = 0.98f;
             vision.lockMs = 420f;
             vision.lockGraceMs = 1200f;
