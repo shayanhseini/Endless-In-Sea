@@ -61,3 +61,6 @@ Desktop.ini
 
 # Graphify local cache (keep graph.json / GRAPH_REPORT.md)
 graphify-out/cache/
+
+Assets/_Recovery/
+Assets/_Recovery.meta

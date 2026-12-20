@@ -62,6 +62,8 @@ public class SpeedPowerUpController : MonoBehaviour
         if (IsActive)
         {
             remainingTime = Mathf.Min(remainingTime + duration, Mathf.Max(duration, maxDuration));
+            SeaDynamicAudioController.PlayAbilityExtend(isBoost: true);
+            SeaCombatHUDFeedback.TriggerAbilityExtendFlash(isBoost: true);
             return;
         }
 

@@ -1,0 +1,654 @@
+using System;
+using RTLTMPro;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+/// <summary>
+/// Unified Tactical Naval Combat HUD Feedback Overlay:
+/// 1. Subtle screen-edge vignette pulses for Shield pickup/break, Speed Boost surge, and Missile danger.
+/// 2. Live directional Missile Threat warning chevron (Left/Right/Ahead) + projected screen diamond.
+/// 3. Animated Naval Target-Lock Reticle over the Enemy Carrier during the final approach with alignment guidance.
+/// Non-blocking (no GraphicRaycaster), zero-GC per frame, auto-initialized on first play.
+/// </summary>
+public class SeaCombatHUDFeedback : MonoBehaviour
+{
+    public static SeaCombatHUDFeedback Instance { get; private set; }
+
+    private Canvas hudCanvas;
+    private Image edgeVignetteImg;
+    private Image boostRimImg;
+
+    // Directional Missile Warning UI
+    private GameObject missileSidePillObj;
+    private RectTransform missileSidePillRt;
+    private Image missileSidePillBg;
+    private TMP_Text missileSideText;
+    private RectTransform missileDiamondRt;
+    private Image missileDiamondImg;
+    private TMP_Text missileDistText;
+    private string lastMissileSideMsg = "";
+
+    // Final Naval Target Lock Reticle UI
+    private GameObject targetReticleObj;
+    private RectTransform targetReticleRt;
+    private RectTransform targetBracketRt;
+    private Image targetBracketImg;
+    private Image targetCenterDotImg;
+    private TMP_Text targetDistLabel;
+    private TMP_Text targetStatusLabel;
+    private string lastTargetStatusMsg = "";
+
+    private Color flashColor;
+    private float flashPeakAlpha;
+    private float flashElapsed;
+    private float flashDuration;
+    private bool flashActive;
+    private bool finalBayAnnounced;
+
+    private Camera mainCam;
+    private Transform playerTransform;
+    private GameManager gameManager;
+    private SpeedPowerUpController speedPowerUp;
+    private TMP_FontAsset cachedFont;
+    private bool initialized;
+
+    private static readonly Color CyanShield = new Color(0.18f, 0.90f, 1.0f, 1f);
+    private static readonly Color GoldBoost = new Color(0.98f, 0.78f, 0.18f, 1f);
+    private static readonly Color AlertCrimson = new Color(0.95f, 0.22f, 0.20f, 1f);
+    private static readonly Color LockedEmerald = new Color(0.20f, 0.88f, 0.58f, 1f);
+    private static readonly Color SlateBg = new Color(0.06f, 0.13f, 0.21f, 0.84f);
+
+    public static SeaCombatHUDFeedback EnsureInstance()
+    {
+        if (Instance != null) return Instance;
+        SeaCombatHUDFeedback existing = FindFirstObjectByType<SeaCombatHUDFeedback>();
+        if (existing != null)
+        {
+            Instance = existing;
+            existing.InitializeIfNeeded();
+            return existing;
+        }
+        GameObject go = new GameObject("SeaCombatHUDFeedback");
+        SeaCombatHUDFeedback ctrl = go.AddComponent<SeaCombatHUDFeedback>();
+        ctrl.InitializeIfNeeded();
+        return ctrl;
+    }
+
+    private void Awake()
+    {
+        if (Instance != null && Instance != this)
+        {
+            Destroy(gameObject);
+            return;
+        }
+        Instance = this;
+        InitializeIfNeeded();
+    }
+
+    private void OnEnable()
+    {
+        GameEvents.ShieldActivated += OnShieldOn;
+        GameEvents.SpeedBoostActivated += OnBoostOn;
+        GameEvents.FinalGroundActivated += OnFinalGroundActivated;
+        GameEvents.GameOver += OnRoundEnded;
+        GameEvents.Victory += OnRoundEnded;
+    }
+
+    private void OnDisable()
+    {
+        GameEvents.ShieldActivated -= OnShieldOn;
+        GameEvents.SpeedBoostActivated -= OnBoostOn;
+        GameEvents.FinalGroundActivated -= OnFinalGroundActivated;
+        GameEvents.GameOver -= OnRoundEnded;
+        GameEvents.Victory -= OnRoundEnded;
+    }
+
+    private void OnDestroy()
+    {
+        if (Instance == this) Instance = null;
+    }
+
+    private void OnShieldOn() => TriggerEdgeFlash(CyanShield, 0.34f, 0.45f);
+    private void OnBoostOn() => TriggerEdgeFlash(GoldBoost, 0.38f, 0.52f);
+    private void OnFinalGroundActivated(Transform _) => finalBayAnnounced = true;
+
+    private void OnRoundEnded()
+    {
+        finalBayAnnounced = false;
+        if (missileSidePillObj != null) missileSidePillObj.SetActive(false);
+        if (missileDiamondRt != null) missileDiamondRt.gameObject.SetActive(false);
+        if (targetReticleObj != null) targetReticleObj.SetActive(false);
+        if (boostRimImg != null) boostRimImg.color = Color.clear;
+    }
+
+    public static void TriggerShieldBreakFlash()
+    {
+        SeaCombatHUDFeedback ctrl = EnsureInstance();
+        if (ctrl != null) ctrl.TriggerEdgeFlash(new Color(0.55f, 0.96f, 1f, 1f), 0.58f, 0.56f);
+    }
+
+    public static void TriggerAbilityExtendFlash(bool isBoost)
+    {
+        SeaCombatHUDFeedback ctrl = EnsureInstance();
+        if (ctrl != null) ctrl.TriggerEdgeFlash(isBoost ? GoldBoost : CyanShield, 0.30f, 0.36f);
+    }
+
+    public void TriggerEdgeFlash(Color color, float peakAlpha, float duration)
+    {
+        InitializeIfNeeded();
+        flashColor = color;
+        flashPeakAlpha = Mathf.Clamp01(peakAlpha);
+        flashDuration = Mathf.Max(0.10f, duration);
+        flashElapsed = 0f;
+        flashActive = true;
+    }
+
+    private void InitializeIfNeeded()
+    {
+        if (initialized) return;
+        initialized = true;
+
+        cachedFont = FindProjectFont();
+        gameManager = FindFirstObjectByType<GameManager>();
+        speedPowerUp = FindFirstObjectByType<SpeedPowerUpController>();
+        mainCam = Camera.main != null ? Camera.main : FindFirstObjectByType<Camera>();
+        GameObject pObj = GameObject.FindGameObjectWithTag("Player");
+        if (pObj != null) playerTransform = pObj.transform;
+
+        hudCanvas = gameObject.AddComponent<Canvas>();
+        hudCanvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        hudCanvas.sortingOrder = 15; // Above droplets (5), below Webcam PIP (40) & Transition Curtain (999)
+
+        CanvasScaler scaler = gameObject.AddComponent<CanvasScaler>();
+        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        scaler.referenceResolution = new Vector2(1920f, 1080f);
+        scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
+        scaler.matchWidthOrHeight = 0.5f;
+
+        Sprite vignetteSprite = CreateEdgeVignetteSprite(128);
+        Sprite diamondSprite = CreateDiamondSprite(64);
+        Sprite reticleSprite = CreateTargetBracketSprite(128);
+        Sprite dotSprite = CreateCircleSprite(32);
+
+        // 1. Edge Flash Vignette + Speed Boost Shimmer Rim
+        edgeVignetteImg = CreateFullscreenImage("EdgeFlashVignette", vignetteSprite, Color.clear);
+        boostRimImg = CreateFullscreenImage("BoostShimmerRim", vignetteSprite, Color.clear);
+
+        // 2. Directional Missile Warning Pill (moves smoothly Left / Right / Top-Center)
+        missileSidePillObj = new GameObject("MissileThreatPill", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        missileSidePillObj.transform.SetParent(transform, false);
+        missileSidePillRt = missileSidePillObj.GetComponent<RectTransform>();
+        missileSidePillRt.anchorMin = missileSidePillRt.anchorMax = missileSidePillRt.pivot = new Vector2(0.5f, 0.5f);
+        missileSidePillRt.sizeDelta = new Vector2(236f, 44f);
+        missileSidePillBg = missileSidePillObj.GetComponent<Image>();
+        missileSidePillBg.color = new Color(0.65f, 0.10f, 0.10f, 0.88f);
+        missileSidePillBg.raycastTarget = false;
+        missileSideText = CreateRtlText(missileSidePillObj.transform, "Lbl", "موشک از راست", 19f, Color.white,
+            Vector2.zero, new Vector2(220f, 36f), TextAlignmentOptions.Center);
+        missileSidePillObj.SetActive(false);
+
+        // Projected Missile Diamond Marker
+        GameObject mdObj = new GameObject("MissileDiamond", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        mdObj.transform.SetParent(transform, false);
+        missileDiamondRt = mdObj.GetComponent<RectTransform>();
+        missileDiamondRt.anchorMin = missileDiamondRt.anchorMax = missileDiamondRt.pivot = new Vector2(0.5f, 0.5f);
+        missileDiamondRt.sizeDelta = new Vector2(46f, 46f);
+        missileDiamondImg = mdObj.GetComponent<Image>();
+        missileDiamondImg.sprite = diamondSprite;
+        missileDiamondImg.color = AlertCrimson;
+        missileDiamondImg.raycastTarget = false;
+        missileDistText = CreatePlainText(mdObj.transform, "Dist", "", 15f, Color.white,
+            new Vector2(0f, -34f), new Vector2(96f, 22f), TextAlignmentOptions.Center);
+        mdObj.SetActive(false);
+
+        // 3. Final Naval Target Lock Reticle
+        targetReticleObj = new GameObject("NavalTargetReticle", typeof(RectTransform));
+        targetReticleObj.transform.SetParent(transform, false);
+        targetReticleRt = targetReticleObj.GetComponent<RectTransform>();
+        targetReticleRt.anchorMin = targetReticleRt.anchorMax = targetReticleRt.pivot = new Vector2(0.5f, 0.5f);
+        targetReticleRt.sizeDelta = new Vector2(140f, 140f);
+
+        GameObject brObj = new GameObject("Brackets", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        brObj.transform.SetParent(targetReticleObj.transform, false);
+        targetBracketRt = brObj.GetComponent<RectTransform>();
+        targetBracketRt.anchorMin = targetBracketRt.anchorMax = targetBracketRt.pivot = new Vector2(0.5f, 0.5f);
+        targetBracketRt.sizeDelta = new Vector2(104f, 104f);
+        targetBracketImg = brObj.GetComponent<Image>();
+        targetBracketImg.sprite = reticleSprite;
+        targetBracketImg.color = GoldBoost;
+        targetBracketImg.raycastTarget = false;
+
+        GameObject dotObj = new GameObject("CenterDot", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        dotObj.transform.SetParent(targetReticleObj.transform, false);
+        RectTransform dRt = dotObj.GetComponent<RectTransform>();
+        dRt.anchorMin = dRt.anchorMax = dRt.pivot = new Vector2(0.5f, 0.5f);
+        dRt.sizeDelta = new Vector2(10f, 10f);
+        targetCenterDotImg = dotObj.GetComponent<Image>();
+        targetCenterDotImg.sprite = dotSprite;
+        targetCenterDotImg.color = AlertCrimson;
+        targetCenterDotImg.raycastTarget = false;
+
+        targetDistLabel = CreatePlainText(targetReticleObj.transform, "TargetDist", "120m", 16f, GoldBoost,
+            new Vector2(0f, 66f), new Vector2(120f, 24f), TextAlignmentOptions.Center);
+
+        GameObject pillBgObj = new GameObject("StatusPill", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        pillBgObj.transform.SetParent(targetReticleObj.transform, false);
+        RectTransform pRt = pillBgObj.GetComponent<RectTransform>();
+        pRt.anchorMin = pRt.anchorMax = pRt.pivot = new Vector2(0.5f, 0.5f);
+        pRt.anchoredPosition = new Vector2(0f, -72f);
+        pRt.sizeDelta = new Vector2(198f, 30f);
+        pillBgObj.GetComponent<Image>().color = SlateBg;
+        pillBgObj.GetComponent<Image>().raycastTarget = false;
+
+        targetStatusLabel = CreateRtlText(pillBgObj.transform, "StatusTxt", "هدف را نشانه بگیرید", 15f, GoldBoost,
+            Vector2.zero, new Vector2(188f, 26f), TextAlignmentOptions.Center);
+
+        targetReticleObj.SetActive(false);
+    }
+
+    private void LateUpdate()
+    {
+        if (!initialized) return;
+
+        UpdateEdgeFlashes();
+
+        if (gameManager == null) gameManager = FindFirstObjectByType<GameManager>();
+        bool playing = gameManager != null && gameManager.State == GameState.Playing && Time.timeScale > 0.01f;
+        if (!playing)
+        {
+            if (missileSidePillObj != null && missileSidePillObj.activeSelf) missileSidePillObj.SetActive(false);
+            if (missileDiamondRt != null && missileDiamondRt.gameObject.activeSelf) missileDiamondRt.gameObject.SetActive(false);
+            if (targetReticleObj != null && targetReticleObj.activeSelf) targetReticleObj.SetActive(false);
+            if (boostRimImg != null) boostRimImg.color = Color.clear;
+            return;
+        }
+
+        if (mainCam == null) mainCam = Camera.main != null ? Camera.main : FindFirstObjectByType<Camera>();
+        if (playerTransform == null)
+        {
+            GameObject pObj = GameObject.FindGameObjectWithTag("Player");
+            if (pObj != null) playerTransform = pObj.transform;
+        }
+
+        UpdateBoostRim();
+        UpdateMissileWarning();
+        UpdateTargetLockReticle();
+    }
+
+    private void UpdateEdgeFlashes()
+    {
+        if (edgeVignetteImg == null) return;
+        if (!flashActive)
+        {
+            if (edgeVignetteImg.color.a > 0.001f)
+                edgeVignetteImg.color = Color.clear;
+            return;
+        }
+
+        flashElapsed += Time.unscaledDeltaTime;
+        if (flashElapsed >= flashDuration)
+        {
+            flashActive = false;
+            edgeVignetteImg.color = Color.clear;
+            return;
+        }
+
+        float t = flashElapsed / flashDuration;
+        float env = Mathf.Clamp01(t / 0.14f) * Mathf.Pow(1f - t, 1.75f);
+        edgeVignetteImg.color = new Color(flashColor.r, flashColor.g, flashColor.b, flashPeakAlpha * env);
+    }
+
+    private void UpdateBoostRim()
+    {
+        if (boostRimImg == null) return;
+        if (speedPowerUp == null) speedPowerUp = FindFirstObjectByType<SpeedPowerUpController>();
+        bool boosting = speedPowerUp != null && speedPowerUp.IsActive;
+        float targetA = boosting ? (0.14f + 0.06f * Mathf.Sin(Time.time * 10f)) : 0f;
+        Color cur = boostRimImg.color;
+        float nextA = Mathf.Lerp(cur.a, targetA, 1f - Mathf.Exp(-8f * Time.deltaTime));
+        boostRimImg.color = new Color(GoldBoost.r, GoldBoost.g, GoldBoost.b, nextA);
+    }
+
+    private void UpdateMissileWarning()
+    {
+        Missile closest = null;
+        float closestDist = float.MaxValue;
+        Vector3 playerPos = playerTransform != null ? playerTransform.position : Vector3.zero;
+
+        for (int i = Missile.ActiveMissiles.Count - 1; i >= 0; i--)
+        {
+            Missile m = Missile.ActiveMissiles[i];
+            if (m == null || !m.gameObject.activeInHierarchy || !m.IsActivelyHoming)
+                continue;
+
+            float d = Vector3.Distance(m.transform.position, playerPos);
+            if (d < closestDist && d < 185f)
+            {
+                closestDist = d;
+                closest = m;
+            }
+        }
+
+        if (closest == null)
+        {
+            if (missileSidePillObj.activeSelf) missileSidePillObj.SetActive(false);
+            if (missileDiamondRt.gameObject.activeSelf) missileDiamondRt.gameObject.SetActive(false);
+            return;
+        }
+
+        // Subtle crimson threat pulse when missile is very close (< 75m)
+        if (!flashActive && closestDist < 75f)
+        {
+            float urgency = 1f - Mathf.Clamp01(closestDist / 75f);
+            float pulse = (0.10f + 0.22f * urgency) * Mathf.Abs(Mathf.Sin(Time.time * (6f + urgency * 8f)));
+            edgeVignetteImg.color = new Color(AlertCrimson.r, AlertCrimson.g, AlertCrimson.b, pulse);
+        }
+
+        // Determine left / center / right directional warning relative to player
+        Vector3 curvedMissilePos = SeaWorldCurvatureController.Instance != null
+            ? SeaWorldCurvatureController.Instance.EvaluateCurvedWorldPos(closest.transform.position)
+            : closest.transform.position;
+
+        float dx = curvedMissilePos.x - playerPos.x;
+        string sideMsg;
+        Vector2 pillPos;
+        if (dx < -2.4f)
+        {
+            sideMsg = "◀ موشک از چپ!";
+            pillPos = new Vector2(-640f, 120f);
+        }
+        else if (dx > 2.4f)
+        {
+            sideMsg = "موشک از راست! ▶";
+            pillPos = new Vector2(640f, 120f);
+        }
+        else
+        {
+            sideMsg = "▲ موشک روبه‌رو!";
+            pillPos = new Vector2(0f, 320f);
+        }
+
+        missileSidePillObj.SetActive(true);
+        missileSidePillRt.anchoredPosition = Vector2.Lerp(missileSidePillRt.anchoredPosition, pillPos, 1f - Mathf.Exp(-12f * Time.deltaTime));
+        float blink = 0.68f + 0.32f * Mathf.Abs(Mathf.Sin(Time.time * 11f));
+        missileSidePillBg.color = new Color(0.76f * blink, 0.10f, 0.10f, 0.88f);
+        if (sideMsg != lastMissileSideMsg)
+        {
+            lastMissileSideMsg = sideMsg;
+            SetRtlText(missileSideText, sideMsg);
+        }
+
+        // Project world missile position onto screen diamond
+        if (mainCam != null && TryProjectToCanvas(curvedMissilePos, out Vector2 screenLocal, out bool inFront))
+        {
+            missileDiamondRt.gameObject.SetActive(inFront);
+            if (inFront)
+            {
+                missileDiamondRt.anchoredPosition = new Vector2(
+                    Mathf.Clamp(screenLocal.x, -860f, 860f),
+                    Mathf.Clamp(screenLocal.y, -440f, 420f));
+                float pulseScale = 0.90f + 0.22f * Mathf.Abs(Mathf.Sin(Time.time * 12f));
+                missileDiamondRt.localScale = Vector3.one * pulseScale;
+                missileDistText.text = $"{Mathf.RoundToInt(closestDist)}m";
+            }
+        }
+        else
+        {
+            missileDiamondRt.gameObject.SetActive(false);
+        }
+    }
+
+    private void UpdateTargetLockReticle()
+    {
+        Transform targetTf = FinallTarget.ActiveTargetTransform;
+        bool inFinalStretch = gameManager != null && (gameManager.CourseProgress >= 0.72f || finalBayAnnounced);
+        if (targetTf == null || !targetTf.gameObject.activeInHierarchy || !inFinalStretch || mainCam == null)
+        {
+            if (targetReticleObj.activeSelf) targetReticleObj.SetActive(false);
+            return;
+        }
+
+        Vector3 rawAimPos = targetTf.position + Vector3.up * 3.8f;
+        Vector3 curvedAimPos = SeaWorldCurvatureController.Instance != null
+            ? SeaWorldCurvatureController.Instance.EvaluateCurvedWorldPos(rawAimPos)
+            : rawAimPos;
+
+        float dist = playerTransform != null
+            ? Mathf.Max(0f, targetTf.position.z - playerTransform.position.z)
+            : 100f;
+
+        if (dist < 4f || dist > 380f || !TryProjectToCanvas(curvedAimPos, out Vector2 canvasPos, out bool inFront) || !inFront)
+        {
+            if (targetReticleObj.activeSelf) targetReticleObj.SetActive(false);
+            return;
+        }
+
+        targetReticleObj.SetActive(true);
+        targetReticleRt.anchoredPosition = new Vector2(
+            Mathf.Clamp(canvasPos.x, -820f, 820f),
+            Mathf.Clamp(canvasPos.y, -380f, 380f));
+
+        // Alignment check: Enemy Carrier strike collider half-width is ~6.9m
+        float playerX = playerTransform != null ? playerTransform.position.x : 0f;
+        float deltaX = targetTf.position.x - playerX;
+        bool aligned = Mathf.Abs(deltaX) <= 6.2f;
+
+        Color reticleCol = aligned ? LockedEmerald : (Mathf.Abs(deltaX) <= 9.2f ? GoldBoost : AlertCrimson);
+        targetBracketImg.color = reticleCol;
+        targetCenterDotImg.color = aligned ? LockedEmerald : AlertCrimson;
+        targetDistLabel.color = reticleCol;
+        targetDistLabel.text = $"{Mathf.RoundToInt(dist)}m";
+
+        // Dynamic bracket size snaps tight when locked-on, breathes gently when seeking alignment
+        float baseSize = Mathf.Lerp(128f, 82f, Mathf.Clamp01(1f - dist / 240f));
+        float animSize = aligned
+            ? baseSize * (0.94f + 0.05f * Mathf.Sin(Time.time * 9f))
+            : baseSize * (1.12f + 0.08f * Mathf.Sin(Time.time * 5f));
+        targetBracketRt.sizeDelta = Vector2.Lerp(targetBracketRt.sizeDelta, new Vector2(animSize, animSize), 1f - Mathf.Exp(-10f * Time.deltaTime));
+        targetBracketRt.localRotation = aligned
+            ? Quaternion.Lerp(targetBracketRt.localRotation, Quaternion.identity, 1f - Mathf.Exp(-12f * Time.deltaTime))
+            : Quaternion.Euler(0f, 0f, Mathf.Sin(Time.time * 3f) * 8f);
+
+        string statusMsg;
+        if (aligned) statusMsg = "قفل روی هدف · مستقیم!";
+        else if (deltaX > 0f) statusMsg = "فرمون به راست ▶";
+        else statusMsg = "◀ فرمون به چپ";
+
+        if (statusMsg != lastTargetStatusMsg)
+        {
+            lastTargetStatusMsg = statusMsg;
+            SetRtlText(targetStatusLabel, statusMsg);
+            targetStatusLabel.color = reticleCol;
+        }
+    }
+
+    private bool TryProjectToCanvas(Vector3 worldPos, out Vector2 canvasLocalPos, out bool inFront)
+    {
+        Vector3 vp = mainCam.WorldToViewportPoint(worldPos);
+        inFront = vp.z > 0.5f;
+        RectTransform canvasRt = hudCanvas.transform as RectTransform;
+        Vector2 size = canvasRt != null ? canvasRt.rect.size : new Vector2(1920f, 1080f);
+        canvasLocalPos = new Vector2((vp.x - 0.5f) * size.x, (vp.y - 0.5f) * size.y);
+        return true;
+    }
+
+    // ---- UI & Procedural Crisp Vector Sprites ----
+    private Image CreateFullscreenImage(string name, Sprite sprite, Color color)
+    {
+        GameObject go = new GameObject(name, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        go.transform.SetParent(transform, false);
+        RectTransform rt = go.GetComponent<RectTransform>();
+        rt.anchorMin = Vector2.zero;
+        rt.anchorMax = Vector2.one;
+        rt.offsetMin = Vector2.zero;
+        rt.offsetMax = Vector2.zero;
+        Image img = go.GetComponent<Image>();
+        img.sprite = sprite;
+        img.color = color;
+        img.raycastTarget = false;
+        return img;
+    }
+
+    private TMP_Text CreateRtlText(Transform parent, string name, string text, float size, Color color, Vector2 pos, Vector2 box, TextAlignmentOptions align)
+    {
+        GameObject go = new GameObject(name, typeof(RectTransform), typeof(CanvasRenderer), typeof(RTLTextMeshPro));
+        go.transform.SetParent(parent, false);
+        RectTransform rt = go.GetComponent<RectTransform>();
+        rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0.5f);
+        rt.anchoredPosition = pos;
+        rt.sizeDelta = box;
+        RTLTextMeshPro rtl = go.GetComponent<RTLTextMeshPro>();
+        if (cachedFont != null) rtl.font = cachedFont;
+        rtl.Farsi = true;
+        rtl.PreserveNumbers = false;
+        rtl.FixTags = true;
+        rtl.fontSize = size;
+        rtl.fontStyle = FontStyles.Bold;
+        rtl.alignment = align;
+        rtl.color = color;
+        rtl.raycastTarget = false;
+        rtl.text = text;
+        rtl.UpdateText();
+        return rtl;
+    }
+
+    private TMP_Text CreatePlainText(Transform parent, string name, string text, float size, Color color, Vector2 pos, Vector2 box, TextAlignmentOptions align)
+    {
+        GameObject go = new GameObject(name, typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI));
+        go.transform.SetParent(parent, false);
+        RectTransform rt = go.GetComponent<RectTransform>();
+        rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0.5f);
+        rt.anchoredPosition = pos;
+        rt.sizeDelta = box;
+        TextMeshProUGUI tmp = go.GetComponent<TextMeshProUGUI>();
+        if (cachedFont != null) tmp.font = cachedFont;
+        tmp.fontSize = size;
+        tmp.fontStyle = FontStyles.Bold;
+        tmp.alignment = align;
+        tmp.color = color;
+        tmp.raycastTarget = false;
+        tmp.text = text;
+        return tmp;
+    }
+
+    private static void SetRtlText(TMP_Text target, string value)
+    {
+        if (target == null) return;
+        if (target is RTLTextMeshPro rtl)
+        {
+            rtl.text = value;
+            rtl.UpdateText();
+        }
+        else target.text = value;
+    }
+
+    private static TMP_FontAsset FindProjectFont()
+    {
+        TMP_Text[] all = FindObjectsByType<TMP_Text>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        TMP_FontAsset fallback = null;
+        for (int i = 0; i < all.Length; i++)
+        {
+            if (all[i].font == null) continue;
+            if (fallback == null) fallback = all[i].font;
+            string n = all[i].font.name;
+            if (n.IndexOf("Vazir", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                n.IndexOf("Iran", StringComparison.OrdinalIgnoreCase) >= 0)
+                return all[i].font;
+        }
+        return fallback != null ? fallback : TMP_Settings.defaultFontAsset;
+    }
+
+    private static Sprite CreateEdgeVignetteSprite(int size)
+    {
+        Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        tex.wrapMode = TextureWrapMode.Clamp;
+        Color[] px = new Color[size * size];
+        float half = (size - 1) * 0.5f;
+
+        for (int y = 0; y < size; y++)
+        {
+            float ny = (y - half) / half;
+            for (int x = 0; x < size; x++)
+            {
+                float nx = (x - half) / half;
+                float edge = Mathf.Max(Mathf.Abs(nx), Mathf.Abs(ny));
+                float rad = Mathf.Sqrt(nx * nx + ny * ny) * 0.78f;
+                float d = Mathf.Max(edge * 0.85f, rad);
+                float a = Mathf.Clamp01((d - 0.58f) / 0.42f);
+                a = a * a;
+                px[y * size + x] = new Color(1f, 1f, 1f, a);
+            }
+        }
+        tex.SetPixels(px);
+        tex.Apply();
+        return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);
+    }
+
+    private static Sprite CreateDiamondSprite(int size)
+    {
+        Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        tex.wrapMode = TextureWrapMode.Clamp;
+        Color[] px = new Color[size * size];
+        float half = (size - 1) * 0.5f;
+        float maxD = size * 0.44f;
+
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                float d = (Mathf.Abs(x - half) + Mathf.Abs(y - half)) / maxD;
+                float ring = Mathf.Clamp01(1f - Mathf.Abs(d - 0.84f) * 9.5f);
+                float fill = d < 0.76f ? 0.16f : 0f;
+                px[y * size + x] = new Color(1f, 1f, 1f, Mathf.Max(ring, fill));
+            }
+        }
+        tex.SetPixels(px);
+        tex.Apply();
+        return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);
+    }
+
+    private static Sprite CreateTargetBracketSprite(int size)
+    {
+        Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        tex.wrapMode = TextureWrapMode.Clamp;
+        Color[] px = new Color[size * size];
+        int pad = 6;
+        int thick = 6;
+        int arm = size / 4;
+
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                int dx = Mathf.Min(x, size - 1 - x);
+                int dy = Mathf.Min(y, size - 1 - y);
+                bool onH = dy >= pad && dy < pad + thick && dx >= pad && dx < pad + arm;
+                bool onV = dx >= pad && dx < pad + thick && dy >= pad && dy < pad + arm;
+                px[y * size + x] = (onH || onV) ? Color.white : Color.clear;
+            }
+        }
+        tex.SetPixels(px);
+        tex.Apply();
+        return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);
+    }
+
+    private static Sprite CreateCircleSprite(int size)
+    {
+        Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        tex.wrapMode = TextureWrapMode.Clamp;
+        Color[] px = new Color[size * size];
+        float c = (size - 1) * 0.5f;
+        float r = size * 0.44f;
+        for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                float d = Mathf.Sqrt((x - c) * (x - c) + (y - c) * (y - c));
+                float a = Mathf.Clamp01((r - d) * 0.8f + 0.5f);
+                px[y * size + x] = new Color(1f, 1f, 1f, a);
+            }
+        tex.SetPixels(px);
+        tex.Apply();
+        return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);
+    }
+}

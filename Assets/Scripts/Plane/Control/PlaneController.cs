@@ -70,6 +70,7 @@ public class PlaneController : MonoBehaviour
     private float prevHeaveVelocity;
     private float nextWaveSplashTime;
     private float chopPhase;
+    private SeaBoatSprayVFX boatSprayVfx;
 
     private void Awake()
     {
@@ -97,6 +98,11 @@ public class PlaneController : MonoBehaviour
             VesselSelectionManager.Instance.LoadSelection();
 
         ApplyVessel(VesselSelectionManager.SelectedVessel);
+
+        // Attach 3D physical bow/stern spray VFX & ensure dynamic sea audio + combat HUD feedback exist
+        boatSprayVfx = SeaBoatSprayVFX.AttachTo(this);
+        SeaDynamicAudioController.EnsureInstance();
+        SeaCombatHUDFeedback.EnsureInstance();
     }
 
     private void OnEnable()
@@ -440,7 +446,11 @@ public class PlaneController : MonoBehaviour
             if (bottomedOut || hardCarveSlam)
             {
                 float impactMag = Mathf.Clamp01((-prevHeaveVelocity - 0.25f) / (isUsv ? 0.65f : 1.05f) + (isBoosting ? 0.25f : 0f));
-                CameraWaterSplashController.TriggerWaveSplash(Mathf.Max(0.32f, impactMag), isUsv, smoothedSteer);
+                float clampedMag = Mathf.Max(0.32f, impactMag);
+                CameraWaterSplashController.TriggerWaveSplash(clampedMag, isUsv, smoothedSteer);
+                SeaDynamicAudioController.PlayWaveSlam(clampedMag, isUsv);
+                if (boatSprayVfx != null)
+                    boatSprayVfx.EmitWaveSlamBurst(clampedMag, isUsv, smoothedSteer);
                 if (SeaWorldCurvatureController.Instance != null)
                     SeaWorldCurvatureController.Instance.NotifyWaveSlam(Mathf.Max(0.45f, impactMag));
                 if (planeCameraController != null && impactMag > 0.45f)

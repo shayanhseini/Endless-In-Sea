@@ -103,6 +103,8 @@ public class ShieldController : MonoBehaviour
         if (IsActive)
         {
             remainingTime = Mathf.Min(remainingTime + shieldDuration, Mathf.Max(shieldDuration, maxDuration));
+            SeaDynamicAudioController.PlayAbilityExtend(isBoost: false);
+            SeaCombatHUDFeedback.TriggerAbilityExtendFlash(isBoost: false);
 
             if (visualDeactivated && shieldVisual != null)
             {

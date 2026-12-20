@@ -130,6 +130,11 @@ public class SeaUIController : MonoBehaviour
     [SerializeField] private Button recordsCloseButton;
     [SerializeField] private Button recordsClearButton;
 
+    [Header("Hands-Free Kiosk CV Auto-Start")]
+    [Tooltip("Automatically starts the mission when the player holds both hands on the steering wheel continuously on the Start Menu.")]
+    [SerializeField] private bool enableHandsFreeCvAutoStart = true;
+    [SerializeField] private float cvAutoStartHoldSeconds = 2.2f;
+
     // Unified Maritime Reference Palette (Matte Sea-Slate + Pure White + Warm Signal Yellow)
     private static readonly Color SlateIdle = new Color(0.09f, 0.18f, 0.27f, 0.80f);
     private static readonly Color SlateSelected = new Color(0.14f, 0.27f, 0.40f, 0.94f);
@@ -165,6 +170,13 @@ public class SeaUIController : MonoBehaviour
     private RTLTextMeshPro rtlNameDisplay;
     private RTLTextMeshPro rtlNamePlaceholder;
     private Image nameInputBgImage;
+
+    // Hands-Free Steering-Wheel Auto-Start Countdown UI on Start Menu
+    private GameObject cvAutoStartPill;
+    private Image cvAutoStartBarFill;
+    private RTLTextMeshPro cvAutoStartLabel;
+    private float cvAutoStartTimer;
+    private int lastCvCountdownSec = -1;
 
     private Coroutine warningCoroutine;
     private Coroutine fadeCoroutine;
@@ -213,6 +225,7 @@ public class SeaUIController : MonoBehaviour
 
         EnsureBadgeTimerLabels();
         SetupRtlNameInput();
+        EnsureCvAutoStartIndicator();
         UpdateShieldVisual(false);
         UpdateBoostVisual(false);
         ResetMissionBanner();
@@ -425,6 +438,125 @@ public class SeaUIController : MonoBehaviour
                 : new Color(0.05f, 0.11f, 0.18f, 0.94f);
     }
 
+    private void EnsureCvAutoStartIndicator()
+    {
+        if (launchButton == null || cvAutoStartPill != null)
+            return;
+
+        Transform parent = launchButton.transform.parent;
+        if (parent == null) return;
+
+        TMP_FontAsset sharedFont = hudSpeedValue != null ? hudSpeedValue.font : null;
+        RectTransform lrt = launchButton.GetComponent<RectTransform>();
+
+        cvAutoStartPill = new GameObject("CvAutoStartPill", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        cvAutoStartPill.transform.SetParent(parent, false);
+        RectTransform rt = cvAutoStartPill.GetComponent<RectTransform>();
+        rt.anchorMin = lrt.anchorMin;
+        rt.anchorMax = lrt.anchorMax;
+        rt.pivot = lrt.pivot;
+        rt.anchoredPosition = lrt.anchoredPosition + new Vector2(0f, lrt.sizeDelta.y + 10f);
+        rt.sizeDelta = new Vector2(Mathf.Max(260f, lrt.sizeDelta.x), 38f);
+
+        Image bg = cvAutoStartPill.GetComponent<Image>();
+        bg.color = new Color(0.06f, 0.15f, 0.24f, 0.88f);
+        bg.raycastTarget = false;
+
+        GameObject track = new GameObject("FillTrack", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        track.transform.SetParent(cvAutoStartPill.transform, false);
+        RectTransform trt = track.GetComponent<RectTransform>();
+        trt.anchorMin = new Vector2(0f, 0f);
+        trt.anchorMax = new Vector2(1f, 0f);
+        trt.pivot = new Vector2(0.5f, 0f);
+        trt.offsetMin = new Vector2(6f, 3f);
+        trt.offsetMax = new Vector2(-6f, 8f);
+        track.GetComponent<Image>().color = new Color(1f, 1f, 1f, 0.16f);
+        track.GetComponent<Image>().raycastTarget = false;
+
+        GameObject fill = new GameObject("Fill", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        fill.transform.SetParent(track.transform, false);
+        RectTransform frt = fill.GetComponent<RectTransform>();
+        frt.anchorMin = new Vector2(1f, 0f);
+        frt.anchorMax = Vector2.one;
+        frt.offsetMin = Vector2.zero;
+        frt.offsetMax = Vector2.zero;
+        cvAutoStartBarFill = fill.GetComponent<Image>();
+        cvAutoStartBarFill.color = SignalYellow;
+        cvAutoStartBarFill.raycastTarget = false;
+
+        GameObject lblGo = new GameObject("Label", typeof(RectTransform), typeof(CanvasRenderer), typeof(RTLTextMeshPro));
+        lblGo.transform.SetParent(cvAutoStartPill.transform, false);
+        RectTransform textRt = lblGo.GetComponent<RectTransform>();
+        textRt.anchorMin = Vector2.zero;
+        textRt.anchorMax = Vector2.one;
+        textRt.offsetMin = new Vector2(8f, 8f);
+        textRt.offsetMax = new Vector2(-8f, -2f);
+        cvAutoStartLabel = lblGo.GetComponent<RTLTextMeshPro>();
+        if (sharedFont != null) cvAutoStartLabel.font = sharedFont;
+        cvAutoStartLabel.Farsi = true;
+        cvAutoStartLabel.PreserveNumbers = false;
+        cvAutoStartLabel.FixTags = true;
+        cvAutoStartLabel.fontSize = 16f;
+        cvAutoStartLabel.fontStyle = FontStyles.Bold;
+        cvAutoStartLabel.alignment = TextAlignmentOptions.Center;
+        cvAutoStartLabel.color = SignalYellow;
+        cvAutoStartLabel.raycastTarget = false;
+        cvAutoStartLabel.text = "شروع خودکار با فرمون...";
+        cvAutoStartLabel.UpdateText();
+
+        cvAutoStartPill.SetActive(false);
+    }
+
+    private void UpdateHandsFreeCvAutoStart()
+    {
+        bool canAutoStart = enableHandsFreeCvAutoStart
+            && gameManager != null && gameManager.State == GameState.Waiting
+            && !isLaunching
+            && (recordsPanel == null || !recordsPanel.activeSelf)
+            && (cameraTransition == null || !cameraTransition.IsTransitioning)
+            && startPanel != null && startPanel.activeSelf
+            && DroneVision.DroneVisionInput.Instance != null
+            && DroneVision.DroneVisionInput.Instance.IsLocked
+            && DroneVision.DroneVisionInput.Instance.WingsOpen;
+
+        if (!canAutoStart)
+        {
+            cvAutoStartTimer = 0f;
+            lastCvCountdownSec = -1;
+            if (cvAutoStartPill != null && cvAutoStartPill.activeSelf)
+                cvAutoStartPill.SetActive(false);
+            return;
+        }
+
+        cvAutoStartTimer += Time.unscaledDeltaTime;
+        float progress = Mathf.Clamp01(cvAutoStartTimer / Mathf.Max(0.5f, cvAutoStartHoldSeconds));
+
+        if (cvAutoStartPill != null)
+        {
+            if (!cvAutoStartPill.activeSelf) cvAutoStartPill.SetActive(true);
+            if (cvAutoStartBarFill != null)
+            {
+                RectTransform frt = cvAutoStartBarFill.rectTransform;
+                frt.anchorMin = new Vector2(1f - progress, 0f);
+                frt.anchorMax = Vector2.one;
+            }
+
+            int secLeft = Mathf.Max(1, Mathf.CeilToInt(cvAutoStartHoldSeconds - cvAutoStartTimer));
+            if (secLeft != lastCvCountdownSec && cvAutoStartLabel != null)
+            {
+                lastCvCountdownSec = secLeft;
+                SetText(cvAutoStartLabel, $"شروع خودکار با فرمون... {secLeft}");
+            }
+        }
+
+        if (cvAutoStartTimer >= cvAutoStartHoldSeconds)
+        {
+            cvAutoStartTimer = 0f;
+            if (cvAutoStartPill != null) cvAutoStartPill.SetActive(false);
+            StartGame();
+        }
+    }
+
     private void BindButtons()
     {
         if (startLeaderboardButton != null)
@@ -485,6 +617,7 @@ public class SeaUIController : MonoBehaviour
     private void Update()
     {
         HandleKeyboardShortcuts();
+        UpdateHandsFreeCvAutoStart();
 
         if (gameManager != null && gameManager.State == GameState.Playing && !isPaused)
         {

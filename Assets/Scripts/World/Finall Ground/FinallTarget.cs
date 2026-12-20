@@ -2,19 +2,27 @@ using UnityEngine;
 
 public class FinallTarget : MonoBehaviour
 {
+    public static Transform ActiveTargetTransform { get; private set; }
+
     private Vector3 initialInnerPosition;
     private Collider pickupCollider;
 
     private void Awake()
     {
         pickupCollider = GetComponent<Collider>();
-
     }
 
     private void OnEnable()
     {
+        ActiveTargetTransform = transform;
         if (pickupCollider != null)
             pickupCollider.enabled = true;
+    }
+
+    private void OnDisable()
+    {
+        if (ActiveTargetTransform == transform)
+            ActiveTargetTransform = null;
     }
 
     private void OnTriggerEnter(Collider other)

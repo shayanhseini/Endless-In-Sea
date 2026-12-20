@@ -59,6 +59,22 @@ public class SeaWorldCurvatureController : MonoBehaviour
         waveSlamFoam = Mathf.Max(waveSlamFoam, Mathf.Clamp01(intensity));
     }
 
+    /// <summary>
+    /// Evaluates the exact shader-curved world position for any uncurved object (e.g. Missile / Final Carrier)
+    /// so projected HUD reticles and threat diamonds align pixel-perfectly with the curved sea strait.
+    /// </summary>
+    public Vector3 EvaluateCurvedWorldPos(Vector3 rawPosWS)
+    {
+        float originZ = player != null ? player.position.z : -174.4f;
+        float dz = rawPosWS.z - originZ;
+        float sCoord = TravelDistance + dz;
+        float pathX = EvalPathX(sCoord);
+        float pathX0 = EvalPathX(TravelDistance);
+        float slope0 = EvalPathSlope(TravelDistance);
+        rawPosWS.x += (pathX - pathX0) - slope0 * dz;
+        return rawPosWS;
+    }
+
     private void Awake()
     {
         if (Instance != null && Instance != this)

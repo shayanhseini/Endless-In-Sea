@@ -1,9 +1,12 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Serialization;
 
 public class Missile : MonoBehaviour
 {
+    public static readonly List<Missile> ActiveMissiles = new List<Missile>();
+    public bool IsActivelyHoming => isMoving && !hasHit;
     [Header("Movement")]
     [SerializeField] private float speed = 30f;
 
@@ -105,6 +108,11 @@ public class Missile : MonoBehaviour
             moveSoundEffect.SetActive(false);
     }
 
+    private void OnDisable()
+    {
+        ActiveMissiles.Remove(this);
+    }
+
 
     public void SetTarget(Transform target)
     {
@@ -114,6 +122,8 @@ public class Missile : MonoBehaviour
         StopAllCoroutines();
         isWaitingToDisable = false;
         hasHit = false;
+        if (!ActiveMissiles.Contains(this))
+            ActiveMissiles.Add(this);
 
         this.target = target;
         targetCollider = target.GetComponentInChildren<Collider>();
@@ -150,6 +160,7 @@ public class Missile : MonoBehaviour
 
     public void StopAndReset()
     {
+        ActiveMissiles.Remove(this);
         CaptureBaseValues();
         StopAllCoroutines();
         isMoving = false;
@@ -492,6 +503,7 @@ public class Missile : MonoBehaviour
 
     private void DeactivateMissile()
     {
+        ActiveMissiles.Remove(this);
         isMoving = false;
         isLocked = false;
         isWaitingToDisable = false;
