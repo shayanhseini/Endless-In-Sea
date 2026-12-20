@@ -300,12 +300,12 @@ public static class BuildWebGL
             PlayerSettings.bundleVersion = "0.2." + DateTime.UtcNow.ToString("yyMMddHHmm");
             PlayerSettings.WebGL.template = "PROJECT:SeaLocal";
 
-            // Fast, zero-friction local WebGL settings (works on any local HTTP server without header errors)
+            // Fast, zero-friction WebGL settings (Gzip + DecompressionFallback works natively on GitHub Pages AND any local HTTP server!)
             PlayerSettings.stripEngineCode = true;
             PlayerSettings.SetManagedStrippingLevel(UnityEditor.Build.NamedBuildTarget.WebGL, ManagedStrippingLevel.Minimal);
             PlayerSettings.SetIl2CppCompilerConfiguration(UnityEditor.Build.NamedBuildTarget.WebGL, Il2CppCompilerConfiguration.Release);
-            PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Disabled;
-            PlayerSettings.WebGL.decompressionFallback = false;
+            PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Gzip;
+            PlayerSettings.WebGL.decompressionFallback = true;
             PlayerSettings.WebGL.nameFilesAsHashes = true;
             PlayerSettings.WebGL.dataCaching = false;
             PlayerSettings.WebGL.exceptionSupport = WebGLExceptionSupport.ExplicitlyThrownExceptionsOnly;
@@ -341,6 +341,8 @@ public static class BuildWebGL
             if (summary.result == BuildResult.Succeeded)
             {
                 WriteLocalTestRunners(fullOutputPath);
+                string nojekyll = Path.Combine(fullOutputPath, ".nojekyll");
+                if (!File.Exists(nojekyll)) File.WriteAllText(nojekyll, "");
                 string info = $"LOCAL_SUCCESS:{summary.totalSize}:{summary.totalTime.TotalSeconds:F1}:{fullOutputPath}";
                 File.WriteAllText(StatusPath, info);
                 Debug.Log($"[BuildWebGL] LOCAL WEBGL BUILD SUCCEEDED in {summary.totalTime.TotalSeconds:F1}s! Output: {fullOutputPath}");
