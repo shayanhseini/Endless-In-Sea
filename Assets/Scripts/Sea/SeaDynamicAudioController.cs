@@ -26,15 +26,22 @@ public class SeaDynamicAudioController : MonoBehaviour
 
     [Header("Real Marine & Tactical One-Shots")]
     [SerializeField] private AudioClip[] waveSlamClips;
+    [SerializeField] private AudioClip[] hullBumpClips;
+    [SerializeField] private AudioClip hullRockScrapeClip;
+    [SerializeField] private AudioClip hullHeavyCrunchClip;
     [SerializeField] private AudioClip shieldShatterClip;
     [SerializeField] private AudioClip shieldExtendClip;
     [SerializeField] private AudioClip boostExtendClip;
     [SerializeField] private AudioClip targetLockPingClip;
 
     private AudioSource engineSource;
+    private AudioSource engineBodySource;
     private AudioSource seaRushSource;
     private AudioSource shieldHumSource;
     private AudioSource sfxSource;
+
+    private AudioClip synthSpeedboatBodyClip;
+    private AudioClip synthUsvBodyClip;
 
     private readonly List<AudioClip> runtimeSynthesizedClips = new List<AudioClip>();
 
@@ -45,6 +52,7 @@ public class SeaDynamicAudioController : MonoBehaviour
     private VesselType currentAudioVessel = VesselType.Speedboat;
     private bool initialized;
     private float nextLockPingAllowedTime;
+    private float nextHullBumpAllowedTime;
 
     public static SeaDynamicAudioController EnsureInstance()
     {
@@ -134,10 +142,27 @@ public class SeaDynamicAudioController : MonoBehaviour
         EnsureClipOrFallback(ref boostExtendClip, () => SynthesizeExtendChime(isBoost: true));
         EnsureClipOrFallback(ref shieldExtendClip, () => SynthesizeExtendChime(isBoost: false));
 
-        engineSource = CreateSource("EngineLoop", loop: true, volume: 0.14f, priority: 90);
-        seaRushSource = CreateSource("SeaRushLoop", loop: true, volume: 0.10f, priority: 100);
+        if (hullBumpClips == null || hullBumpClips.Length == 0)
+        {
+            hullBumpClips = new AudioClip[] { RegisterSynth(SynthesizeHullBumpFallback(0.32f)) };
+        }
+        else
+        {
+            for (int i = 0; i < hullBumpClips.Length; i++)
+                PreloadClip(hullBumpClips[i]);
+        }
+        PreloadClip(hullRockScrapeClip);
+        PreloadClip(hullHeavyCrunchClip);
+
+        // Layered low-mid harmonic engine body so Speedboat twin-outboard & USV waterjet are loud & felt!
+        synthSpeedboatBodyClip = RegisterSynth(SynthesizeSpeedboatEngineLoop(2.0f));
+        synthUsvBodyClip = RegisterSynth(SynthesizeUsvWaterjetLoop(2.0f));
+
+        engineSource = CreateSource("EngineLoop", loop: true, volume: 0.52f, priority: 40);
+        engineBodySource = CreateSource("EngineBodySubLoop", loop: true, volume: 0.24f, priority: 45);
+        seaRushSource = CreateSource("SeaRushLoop", loop: true, volume: 0.12f, priority: 100);
         shieldHumSource = CreateSource("ShieldHumLoop", loop: true, volume: 0f, priority: 105);
-        sfxSource = CreateSource("SeaSfxOneShot", loop: false, volume: 0.80f, priority: 70);
+        sfxSource = CreateSource("SeaSfxOneShot", loop: false, volume: 0.92f, priority: 60);
 
         currentAudioVessel = VesselSelectionManager.SelectedVessel;
         ApplyVesselEngineClip(currentAudioVessel);
@@ -194,28 +219,53 @@ public class SeaDynamicAudioController : MonoBehaviour
         currentAudioVessel = type;
         ApplyVesselEngineClip(type);
 
-        // Subtle instant rev-up kick when switching vessels on Start Menu so player immediately hears the difference
+        // Instant energetic rev-up kick when switching vessels on Start Menu so player clearly hears the difference!
         if (changed && engineSource != null)
         {
-            engineSource.pitch = type == VesselType.USV ? 1.04f : 1.12f;
-            engineSource.volume = 0.34f;
+            engineSource.pitch = type == VesselType.USV ? 1.06f : 1.16f;
+            engineSource.volume = 0.92f;
+            if (engineBodySource != null)
+            {
+                engineBodySource.pitch = engineSource.pitch;
+                engineBodySource.volume = 0.44f;
+            }
         }
     }
 
     private void ApplyVesselEngineClip(VesselType type)
     {
-        if (engineSource == null) return;
-        AudioClip targetClip = type == VesselType.USV ? usvEngineClip : speedboatEngineClip;
-        if (targetClip == null) return;
-
-        if (engineSource.clip != targetClip)
+        if (engineSource != null)
         {
-            engineSource.clip = targetClip;
-            engineSource.Play();
+            AudioClip targetClip = type == VesselType.USV ? usvEngineClip : speedboatEngineClip;
+            if (targetClip != null)
+            {
+                if (engineSource.clip != targetClip)
+                {
+                    engineSource.clip = targetClip;
+                    engineSource.Play();
+                }
+                else if (!engineSource.isPlaying)
+                {
+                    engineSource.Play();
+                }
+            }
         }
-        else if (!engineSource.isPlaying)
+
+        if (engineBodySource != null)
         {
-            engineSource.Play();
+            AudioClip bodyClip = type == VesselType.USV ? synthUsvBodyClip : synthSpeedboatBodyClip;
+            if (bodyClip != null)
+            {
+                if (engineBodySource.clip != bodyClip)
+                {
+                    engineBodySource.clip = bodyClip;
+                    engineBodySource.Play();
+                }
+                else if (!engineBodySource.isPlaying)
+                {
+                    engineBodySource.Play();
+                }
+            }
         }
     }
 
@@ -228,6 +278,8 @@ public class SeaDynamicAudioController : MonoBehaviour
         {
             float fade = Time.unscaledDeltaTime * 3.0f;
             engineSource.volume = Mathf.MoveTowards(engineSource.volume, 0f, fade);
+            if (engineBodySource != null)
+                engineBodySource.volume = Mathf.MoveTowards(engineBodySource.volume, 0f, fade);
             seaRushSource.volume = Mathf.MoveTowards(seaRushSource.volume, 0f, fade);
             if (shieldHumSource != null)
                 shieldHumSource.volume = Mathf.MoveTowards(shieldHumSource.volume, 0f, fade);
@@ -237,6 +289,8 @@ public class SeaDynamicAudioController : MonoBehaviour
         // WebGL autoplay unlock recovery: ensure continuous loops resume once user interacts
         if (engineSource.clip != null && !engineSource.isPlaying)
             engineSource.Play();
+        if (engineBodySource != null && engineBodySource.clip != null && !engineBodySource.isPlaying)
+            engineBodySource.Play();
         if (seaRushSource.clip != null && !seaRushSource.isPlaying)
             seaRushSource.Play();
         if (shieldHumSource != null && shieldHumSource.clip != null && !shieldHumSource.isPlaying)
@@ -258,35 +312,45 @@ public class SeaDynamicAudioController : MonoBehaviour
         float dt = Time.deltaTime;
         float smooth = 1f - Mathf.Exp(-6.5f * dt);
 
-        // 1. Distinct Vessel Engine Acoustics:
-        //    - Speedboat (قایق تندرو): aggressive, sporty twin-outboard RPM sweep + rev flare when carving + high-RPM Boost roar
-        //    - USV (شهپاد): deep, steady stealth waterjet/turbine hum + crisp pressurized jet thrust on turns & Boost
+        // 1. Loud, Punchy, Distinct Vessel Engine Acoustics (dual-layered real recording + low-mid body):
+        //    - Speedboat (قایق تندرو): throaty twin-outboard roar + responsive RPM sweep on turns & Boost
+        //    - USV (شهپاد): deep muscular stealth waterjet/turbine thrust + pressurized jet surge
         float targetEnginePitch;
         float targetEngineVol;
+        float targetBodyVol;
         if (!isPlaying)
         {
-            targetEnginePitch = isUsv ? 0.86f : 0.78f;
-            targetEngineVol = isUsv ? 0.19f : 0.22f;
+            targetEnginePitch = isUsv ? 0.88f : 0.80f;
+            targetEngineVol = isUsv ? 0.48f : 0.56f;
+            targetBodyVol = isUsv ? 0.22f : 0.26f;
         }
         else if (isUsv)
         {
-            targetEnginePitch = Mathf.Lerp(0.90f, 1.20f, speedNorm) + steerLoad * 0.055f + (isBoosting ? 0.15f : 0f);
-            targetEngineVol = 0.30f + speedNorm * 0.12f + steerLoad * 0.04f + (isBoosting ? 0.09f : 0f);
+            targetEnginePitch = Mathf.Lerp(0.92f, 1.24f, speedNorm) + steerLoad * 0.06f + (isBoosting ? 0.16f : 0f);
+            targetEngineVol = Mathf.Clamp01(0.80f + speedNorm * 0.14f + steerLoad * 0.05f + (isBoosting ? 0.08f : 0f));
+            targetBodyVol = Mathf.Clamp01(0.38f + speedNorm * 0.14f + steerLoad * 0.05f + (isBoosting ? 0.08f : 0f));
         }
         else
         {
-            targetEnginePitch = Mathf.Lerp(0.84f, 1.44f, speedNorm) + steerLoad * 0.16f + (isBoosting ? 0.24f : 0f);
-            targetEngineVol = 0.35f + speedNorm * 0.14f + steerLoad * 0.07f + (isBoosting ? 0.10f : 0f);
+            targetEnginePitch = Mathf.Lerp(0.86f, 1.46f, speedNorm) + steerLoad * 0.18f + (isBoosting ? 0.24f : 0f);
+            targetEngineVol = Mathf.Clamp01(0.88f + speedNorm * 0.10f + steerLoad * 0.05f + (isBoosting ? 0.08f : 0f));
+            targetBodyVol = Mathf.Clamp01(0.42f + speedNorm * 0.14f + steerLoad * 0.07f + (isBoosting ? 0.10f : 0f));
         }
 
-        float engineSmooth = 1f - Mathf.Exp((isUsv ? -5.0f : -8.5f) * dt);
+        float engineSmooth = 1f - Mathf.Exp((isUsv ? -5.2f : -8.5f) * dt);
         engineSource.pitch = Mathf.Lerp(engineSource.pitch, targetEnginePitch, engineSmooth);
         engineSource.volume = Mathf.Lerp(engineSource.volume, targetEngineVol, smooth);
 
-        // 2. Real ocean surf & hull-rush ambience (Speedboat slaps wider spray; USV cuts sleeker waterjet stream)
+        if (engineBodySource != null)
+        {
+            engineBodySource.pitch = Mathf.Lerp(engineBodySource.pitch, targetEnginePitch * (isUsv ? 0.96f : 0.92f), engineSmooth);
+            engineBodySource.volume = Mathf.Lerp(engineBodySource.volume, targetBodyVol, smooth);
+        }
+
+        // 2. Real ocean surf & hull-rush ambience (kept comfortably below vessel engines so motors shine!)
         float targetSeaVol = isPlaying
-            ? ((isUsv ? 0.20f : 0.26f) + speedNorm * (isUsv ? 0.18f : 0.24f) + steerLoad * (isUsv ? 0.04f : 0.12f) + (isBoosting ? 0.08f : 0f))
-            : 0.16f;
+            ? ((isUsv ? 0.15f : 0.20f) + speedNorm * (isUsv ? 0.11f : 0.15f) + steerLoad * (isUsv ? 0.03f : 0.08f) + (isBoosting ? 0.05f : 0f))
+            : 0.12f;
         float targetSeaPitch = isPlaying
             ? ((isUsv ? 0.96f : 0.88f) + speedNorm * 0.26f + steerLoad * (isUsv ? 0.06f : 0.12f))
             : 0.86f;
@@ -361,6 +425,80 @@ public class SeaDynamicAudioController : MonoBehaviour
 
         ctrl.sfxSource.pitch = locked ? 1.15f : 0.94f;
         ctrl.sfxSource.PlayOneShot(ctrl.targetLockPingClip, locked ? 0.55f : 0.36f);
+    }
+
+    /// <summary>
+    /// Non-lethal hull collision / bump / rocky coastline scrape sound (island deflections, channel bounces).
+    /// Rate-limited so continuous grazing sounds natural and physical without audio spam.
+    /// </summary>
+    public static void PlayHullBump(float intensity, bool isRockScrape, bool isUsv)
+    {
+        SeaDynamicAudioController ctrl = EnsureInstance();
+        if (ctrl == null || ctrl.sfxSource == null)
+            return;
+
+        if (Time.time < ctrl.nextHullBumpAllowedTime)
+            return;
+        ctrl.nextHullBumpAllowedTime = Time.time + 0.34f;
+
+        float k = Mathf.Clamp01(intensity);
+        if (ctrl.hullBumpClips != null && ctrl.hullBumpClips.Length > 0)
+        {
+            // USV favors metallic hull ring (index 1 if available); Speedboat favors fiberglass/wood hull thud (index 0)
+            int idx = (isUsv && ctrl.hullBumpClips.Length > 1) ? 1 : 0;
+            if (Random.value < 0.30f) idx = Random.Range(0, ctrl.hullBumpClips.Length);
+            AudioClip bump = ctrl.hullBumpClips[idx];
+            if (bump != null)
+            {
+                ctrl.sfxSource.pitch = (isUsv ? 0.92f : 1.04f) + Random.Range(-0.08f, 0.08f);
+                ctrl.sfxSource.PlayOneShot(bump, Mathf.Lerp(0.55f, 0.96f, k));
+            }
+        }
+
+        if (isRockScrape && ctrl.hullRockScrapeClip != null)
+        {
+            ctrl.sfxSource.pitch = Random.Range(0.92f, 1.10f);
+            ctrl.sfxSource.PlayOneShot(ctrl.hullRockScrapeClip, Mathf.Lerp(0.45f, 0.85f, k));
+        }
+
+        PlayWaveSlam(k * 0.72f, isUsv);
+    }
+
+    /// <summary>Heavy metallic hull impact crunch for Shield-absorbed collisions (non-lethal high-impact hit).</summary>
+    public static void PlayHullHeavyImpact(bool isUsv)
+    {
+        SeaDynamicAudioController ctrl = EnsureInstance();
+        if (ctrl == null || ctrl.sfxSource == null)
+            return;
+
+        AudioClip clip = ctrl.hullHeavyCrunchClip != null
+            ? ctrl.hullHeavyCrunchClip
+            : (ctrl.hullBumpClips != null && ctrl.hullBumpClips.Length > 0 ? ctrl.hullBumpClips[0] : null);
+        if (clip != null)
+        {
+            ctrl.sfxSource.pitch = (isUsv ? 0.88f : 0.98f) + Random.Range(-0.05f, 0.05f);
+            ctrl.sfxSource.PlayOneShot(clip, 0.95f);
+        }
+    }
+
+    private static AudioClip SynthesizeHullBumpFallback(float durationSec)
+    {
+        int n = Mathf.RoundToInt(SampleRate * durationSec);
+        float[] data = new float[n];
+        uint rng = 773311u;
+        float lp = 0f;
+        for (int i = 0; i < n; i++)
+        {
+            float t = i / (float)SampleRate;
+            float env = Mathf.Exp(-t * 14f);
+            float thud = Mathf.Sin(2f * Mathf.PI * Mathf.Lerp(145f, 48f, t / durationSec) * t) * env;
+            float noise = NextSignedNoise(ref rng);
+            lp += (noise - lp) * 0.20f;
+            data[i] = Mathf.Clamp((thud * 0.78f + lp * env * 0.45f), -0.95f, 0.95f);
+        }
+        AudioClip clip = AudioClip.Create("HullBump_FallbackPCM", n, 1, SampleRate, false);
+        clip.SetData(data, 0);
+        return clip;
     }
 
     // =========================================================================

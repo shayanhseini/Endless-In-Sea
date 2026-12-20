@@ -370,11 +370,25 @@ public class PlaneController : MonoBehaviour
 
         if (pos.x <= -xLimit)
         {
+            if (lateralVelocity < -2.2f)
+            {
+                bool isUsv = ActiveVesselType == VesselType.USV;
+                float hitIntensity = Mathf.Clamp01(Mathf.Abs(lateralVelocity) / Mathf.Max(1f, activeProfile.maxLateralSpeed));
+                SeaDynamicAudioController.PlayHullBump(0.45f + hitIntensity * 0.35f, isRockScrape: false, isUsv: isUsv);
+                CameraWaterSplashController.TriggerWaveSplash(0.50f + hitIntensity * 0.3f, isUsv, -1f);
+            }
             pos.x = -xLimit;
             if (lateralVelocity < 0f) lateralVelocity = 0f;
         }
         else if (pos.x >= xLimit)
         {
+            if (lateralVelocity > 2.2f)
+            {
+                bool isUsv = ActiveVesselType == VesselType.USV;
+                float hitIntensity = Mathf.Clamp01(Mathf.Abs(lateralVelocity) / Mathf.Max(1f, activeProfile.maxLateralSpeed));
+                SeaDynamicAudioController.PlayHullBump(0.45f + hitIntensity * 0.35f, isRockScrape: false, isUsv: isUsv);
+                CameraWaterSplashController.TriggerWaveSplash(0.50f + hitIntensity * 0.3f, isUsv, 1f);
+            }
             pos.x = xLimit;
             if (lateralVelocity > 0f) lateralVelocity = 0f;
         }

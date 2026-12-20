@@ -494,6 +494,9 @@ public class Missile : MonoBehaviour
 
         hasHit = true;
 
+        // Real Unity Particle Pack detonation flash right at missile contact point
+        SeaVfxCatalog.SpawnExplosion(transform.position, big: false, scale: 0.90f);
+
         plane.HitObstacle();
 
 

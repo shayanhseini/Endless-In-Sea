@@ -1,428 +1,440 @@
 {
   "Air Defence/AirDefenseController.cs": {
     "mtime": 1797432257.1289694,
-    "seen": 1797789592.7893,
+    "seen": 1797790669.321669,
     "ast_hash": "d6ae122ca87f2a025333150900f9ff03",
     "semantic_hash": ""
   },
   "Air Defence/GroundDefenceHolder.cs": {
     "mtime": 1796021882.7112048,
-    "seen": 1797789592.7893078,
+    "seen": 1797790669.3216755,
     "ast_hash": "5b134e38b6efcc81ff405cce5f745104",
     "semantic_hash": ""
   },
   "Air Defence/Missile.cs": {
-    "mtime": 1797747073.9530916,
-    "seen": 1797789592.7893114,
-    "ast_hash": "ba1f8e9bc4cff7382ff54b8da453e410",
+    "mtime": 1797790486.4588518,
+    "seen": 1797790669.3216784,
+    "ast_hash": "93e41b46761597241e497e21f715ab44",
     "semantic_hash": ""
   },
   "Air Defence/Radar.cs": {
     "mtime": 1796021882.7122395,
-    "seen": 1797789592.7893133,
+    "seen": 1797790669.3216796,
     "ast_hash": "7ace759dbacc267e92f6c56c787682cb",
     "semantic_hash": ""
   },
   "Camera/CameraTransitionController.cs": {
     "mtime": 1797679446.9018307,
-    "seen": 1797789592.7893147,
+    "seen": 1797790669.3216813,
     "ast_hash": "494290c0fddd96622efe91b02bb761fb",
     "semantic_hash": ""
   },
   "Camera/CinematicCameraFollow.cs": {
     "mtime": 1796021882.713295,
-    "seen": 1797789592.7893162,
+    "seen": 1797790669.3216825,
     "ast_hash": "1f015732eb2d73067e5f91a964411b20",
     "semantic_hash": ""
   },
   "Camera/PlaneCameraController.cs": {
     "mtime": 1797710834.0075104,
-    "seen": 1797789592.7893174,
+    "seen": 1797790669.321684,
     "ast_hash": "9d80351e2be7f848ed22137b9e649827",
     "semantic_hash": ""
   },
   "Nima/CinematicProgressSceneBuilder.cs": {
     "mtime": 1796021882.715405,
-    "seen": 1797789592.7893188,
+    "seen": 1797790669.3216853,
     "ast_hash": "33f2b02e315d35bf43dcd1317458c817",
     "semantic_hash": ""
   },
   "Nima/DroneEngine.cs": {
     "mtime": 1796021882.7159386,
-    "seen": 1797789592.7893202,
+    "seen": 1797790669.3216865,
     "ast_hash": "59cf1ad57f7f30b6117ecdb0a73c9ff2",
     "semantic_hash": ""
   },
   "Nima/DroneHover.cs": {
     "mtime": 1796021882.716462,
-    "seen": 1797789592.7893217,
+    "seen": 1797790669.3216875,
     "ast_hash": "7ab4fcc6c0eb11a84a9a9acf3d842259",
     "semantic_hash": ""
   },
   "Nima/DroneLightFader.cs": {
     "mtime": 1796021882.7169838,
-    "seen": 1797789592.789323,
+    "seen": 1797790669.321689,
     "ast_hash": "b7cdb3217211571b4fd3d95166591128",
     "semantic_hash": ""
   },
   "Nima/DroneTargetMover.cs": {
     "mtime": 1796021882.7175024,
-    "seen": 1797789592.7893245,
+    "seen": 1797790669.32169,
     "ast_hash": "584dbffd15a60665aa15290917e16b14",
     "semantic_hash": ""
   },
   "Nima/GameDurationProgress.cs": {
     "mtime": 1796021882.7175024,
-    "seen": 1797789592.7893257,
+    "seen": 1797790669.3216913,
     "ast_hash": "38cf51a2b3ab2823179edf2041e33ee4",
     "semantic_hash": ""
   },
   "PauseController.cs": {
     "mtime": 1796021882.7180204,
-    "seen": 1797789592.7893271,
+    "seen": 1797790669.3216925,
     "ast_hash": "1c1f80a7743b5d03f0ec10dd25f74c7e",
     "semantic_hash": ""
   },
   "Performance/WebGLAdaptiveQuality.cs": {
     "mtime": 1796021882.7190247,
-    "seen": 1797789592.7893283,
+    "seen": 1797790669.3216937,
     "ast_hash": "c6c573c91be99d84c6442c5446ff2677",
     "semantic_hash": ""
   },
   "Plane/Control/PlaneController.cs": {
-    "mtime": 1797788328.6083152,
-    "seen": 1797789592.78933,
-    "ast_hash": "bf4e6f6ce58adf9cf1d5e2291b642ae7",
+    "mtime": 1797790503.981897,
+    "seen": 1797790669.3216946,
+    "ast_hash": "a84e0db8c916c8223e80ad4fd3967d73",
     "semantic_hash": ""
   },
   "Plane/Control/PlaneDeathController.cs": {
     "mtime": 1796021882.7205386,
-    "seen": 1797789592.7893312,
+    "seen": 1797790669.321696,
     "ast_hash": "5aaf548e711a6ba069960f36ada78726",
     "semantic_hash": ""
   },
   "Plane/Control/PropellerController.cs": {
     "mtime": 1796021882.7205386,
-    "seen": 1797789592.7893324,
+    "seen": 1797790669.321697,
     "ast_hash": "2773b4e99910fab1a6ee557cff39b187",
     "semantic_hash": ""
   },
   "Plane/PlaneInteraction.cs": {
-    "mtime": 1797781533.649831,
-    "seen": 1797789592.7893338,
-    "ast_hash": "e7804f85b9eb78e95885af1090657391",
+    "mtime": 1797790486.330558,
+    "seen": 1797790669.3216982,
+    "ast_hash": "83757a27df9c8ea6408a81881d45a732",
     "semantic_hash": ""
   },
   "Powers/Shield/ShieldController.cs": {
     "mtime": 1797789309.5310333,
-    "seen": 1797789592.7893348,
+    "seen": 1797790669.3216994,
     "ast_hash": "f06918ee51fc36639a1bd22173405c65",
     "semantic_hash": ""
   },
   "Powers/Shield/ShieldPickup.cs": {
     "mtime": 1796021882.7225475,
-    "seen": 1797789592.7893362,
+    "seen": 1797790669.3217003,
     "ast_hash": "4f48df0534036062724e77f731376dd9",
     "semantic_hash": ""
   },
   "Powers/SpeedUp/SpeedPowerUpController.cs": {
     "mtime": 1797788328.1750827,
-    "seen": 1797789592.7893376,
+    "seen": 1797790669.3217015,
     "ast_hash": "1c5e9effcc7176c50a653820ce3e0db3",
     "semantic_hash": ""
   },
   "Powers/SpeedUp/SpeedPowerUpPickup.cs": {
     "mtime": 1796021882.7235472,
-    "seen": 1797789592.789339,
+    "seen": 1797790669.3217032,
     "ast_hash": "ef52701ba8e68999997df890e391733e",
     "semantic_hash": ""
   },
   "Sea/CameraWaterSplashController.cs": {
-    "mtime": 1797746859.95067,
-    "seen": 1797789592.7893405,
-    "ast_hash": "4c94cfe2a1dec8e319586051c04083c9",
+    "mtime": 1797790458.823135,
+    "seen": 1797790669.3217044,
+    "ast_hash": "b1d45192a46575b9786e7296d68691e7",
     "semantic_hash": ""
   },
   "Sea/PersianGulfHorizonManager.cs": {
     "mtime": 1797786838.1842682,
-    "seen": 1797789592.789342,
+    "seen": 1797790669.3217056,
     "ast_hash": "286fe09560130f1ea45a962a08e4aa12",
     "semantic_hash": ""
   },
   "Sea/SeaBoatSprayVFX.cs": {
     "mtime": 1797788343.4480789,
-    "seen": 1797789592.7893429,
+    "seen": 1797790669.3217068,
     "ast_hash": "035c2d10a6db8e7d11452ab861019d00",
+    "semantic_hash": ""
+  },
+  "Sea/SeaBurnableWreck.cs": {
+    "mtime": 1797790398.8799493,
+    "seen": 1797790669.3217077,
+    "ast_hash": "28b29ce142a7548393dfbef7280b4599",
     "semantic_hash": ""
   },
   "Sea/SeaCombatHUDFeedback.cs": {
     "mtime": 1797789332.0936542,
-    "seen": 1797789592.7893445,
+    "seen": 1797790669.3217092,
     "ast_hash": "392d28276061c4c45be6b73ec7a2c512",
     "semantic_hash": ""
   },
   "Sea/SeaDynamicAudioController.cs": {
-    "mtime": 1797782913.161936,
-    "seen": 1797789592.7893457,
-    "ast_hash": "4e958087b60bb740bd65d470581eb762",
+    "mtime": 1797790543.1991918,
+    "seen": 1797790669.32171,
+    "ast_hash": "c841de314f235d24cb5b92c9e49394e5",
     "semantic_hash": ""
   },
   "Sea/SeaFloatingItem.cs": {
     "mtime": 1797432226.856383,
-    "seen": 1797789592.7893472,
+    "seen": 1797790669.3217113,
     "ast_hash": "4b0f8f293f2a64be542cedb453e4f168",
     "semantic_hash": ""
   },
   "Sea/SeaIslandDeflector.cs": {
-    "mtime": 1797670071.1038344,
-    "seen": 1797789592.7893481,
-    "ast_hash": "642763e981c334c0f5de329187d0e63c",
+    "mtime": 1797790486.200994,
+    "seen": 1797790669.3217125,
+    "ast_hash": "95b12223176b8dc2c34aa01a56a4f992",
     "semantic_hash": ""
   },
   "Sea/SeaLeaderboardManager.cs": {
     "mtime": 1797677514.8406472,
-    "seen": 1797789592.7893493,
+    "seen": 1797790669.3217137,
     "ast_hash": "81a383d1f005a550ecf372916cc57e7d",
     "semantic_hash": ""
   },
   "Sea/SeaSteerButton.cs": {
     "mtime": 1797659610.4662488,
-    "seen": 1797789592.7893507,
+    "seen": 1797790669.3217149,
     "ast_hash": "2805676ea1057570c5930ee153c1c399",
     "semantic_hash": ""
   },
   "Sea/SeaSurfaceScroller.cs": {
     "mtime": 1797432226.8437245,
-    "seen": 1797789592.789352,
+    "seen": 1797790669.3217163,
     "ast_hash": "11609ee4f7803a08d76ec4aa9c0c396a",
     "semantic_hash": ""
   },
   "Sea/SeaUIController.cs": {
     "mtime": 1797789309.7527997,
-    "seen": 1797789592.7893531,
+    "seen": 1797790669.3217173,
     "ast_hash": "87ba75f950835d2a86662efdc1c61466",
     "semantic_hash": ""
   },
   "Sea/SeaVesselProfile.cs": {
     "mtime": 1797786796.1507564,
-    "seen": 1797789592.7893546,
+    "seen": 1797790669.3217182,
     "ast_hash": "6725add6d96cda22771772243da6185b",
+    "semantic_hash": ""
+  },
+  "Sea/SeaVfxCatalog.cs": {
+    "mtime": 1797790398.7461143,
+    "seen": 1797790669.3217196,
+    "ast_hash": "5e6241dba9357803384a29d77f3204c8",
     "semantic_hash": ""
   },
   "Sea/SeaWaveField.cs": {
     "mtime": 1797432165.8285952,
-    "seen": 1797789592.7893558,
+    "seen": 1797790669.3217208,
     "ast_hash": "fa30b2fbf71b1565579bd652689f95e5",
     "semantic_hash": ""
   },
   "Sea/SeaWebcamWheelTracker.cs": {
     "mtime": 1797784560.6563058,
-    "seen": 1797789592.789357,
+    "seen": 1797790669.321722,
     "ast_hash": "46882eddc78192fb290184c1d3e7ceef",
     "semantic_hash": ""
   },
   "Sea/SeaWorldCurvatureController.cs": {
     "mtime": 1797786796.487216,
-    "seen": 1797789592.7893584,
+    "seen": 1797790669.3217235,
     "ast_hash": "21640c092b77a8cbae08133f011ca1a3",
     "semantic_hash": ""
   },
   "Sea/VesselSelectionManager.cs": {
     "mtime": 1797432165.8470085,
-    "seen": 1797789592.7893596,
+    "seen": 1797790669.3217244,
     "ast_hash": "0bf023ecbb82ad139d1464aac620503d",
     "semantic_hash": ""
   },
   "Sea/VesselSelectionUIController.cs": {
     "mtime": 1797432226.8690562,
-    "seen": 1797789592.789361,
+    "seen": 1797790669.3217256,
     "ast_hash": "6d74916b585d2b15a04d77ff5982bedb",
     "semantic_hash": ""
   },
   "Spawning/ContentGenerator.cs": {
     "mtime": 1797432257.099017,
-    "seen": 1797789592.7893622,
+    "seen": 1797790669.321727,
     "ast_hash": "39a24ccde14388cae07b7ba6fc5e08a2",
     "semantic_hash": ""
   },
   "Spawning/Pooling/ObjectPool.cs": {
     "mtime": 1796021882.7255464,
-    "seen": 1797789592.7893634,
+    "seen": 1797790669.3217285,
     "ast_hash": "33534eb9722973ef364bba7c4a6aee09",
     "semantic_hash": ""
   },
   "Spawning/Pooling/PoolManager.cs": {
     "mtime": 1796021882.7255464,
-    "seen": 1797789592.7893648,
+    "seen": 1797790669.32173,
     "ast_hash": "48050ccc24b4c39e585b2020e6206733",
     "semantic_hash": ""
   },
   "Spawning/Pooling/PoolType.cs": {
     "mtime": 1796021882.7255464,
-    "seen": 1797789592.7893662,
+    "seen": 1797790669.3217309,
     "ast_hash": "ae692ebf139b9be77c60a376983efa0b",
     "semantic_hash": ""
   },
   "Spawning/Pooling/PooledObject.cs": {
     "mtime": 1796021882.7265465,
-    "seen": 1797789592.789368,
+    "seen": 1797790669.321732,
     "ast_hash": "7012197550878979e6b82d8f12157227",
     "semantic_hash": ""
   },
   "UI/DifficultyUIController.cs": {
     "mtime": 1796021882.7275457,
-    "seen": 1797789592.7893693,
+    "seen": 1797790669.3217332,
     "ast_hash": "74a4fa95708fbf92e732dc9e0739f59c",
     "semantic_hash": ""
   },
   "UI/FadeController.cs": {
     "mtime": 1796021882.7275457,
-    "seen": 1797789592.7893705,
+    "seen": 1797790669.3217347,
     "ast_hash": "6b59eb8873ac2857cf11c2f7e0a5dec3",
     "semantic_hash": ""
   },
   "UI/UIManager.cs": {
     "mtime": 1796021882.7275457,
-    "seen": 1797789592.789372,
+    "seen": 1797790669.3217356,
     "ast_hash": "0156266db70aa1a36bbfa814993a55df",
     "semantic_hash": ""
   },
   "World/Chunk/ChunkContent.cs": {
     "mtime": 1797710761.4668655,
-    "seen": 1797789592.789373,
+    "seen": 1797790669.3217373,
     "ast_hash": "66b39d01abfd529760e018d1d1c0c7c8",
     "semantic_hash": ""
   },
   "World/Chunk/ChunkManager.cs": {
     "mtime": 1797677515.1561015,
-    "seen": 1797789592.789374,
+    "seen": 1797790669.3217385,
     "ast_hash": "66b31850f3872a0672ee5c70682d596f",
     "semantic_hash": ""
   },
   "World/Chunk/StartChunkEnvironment.cs": {
     "mtime": 1797432246.2925549,
-    "seen": 1797789592.7893755,
+    "seen": 1797790669.3217394,
     "ast_hash": "0ea4c36a70d91c7070e07a4d75a2f524",
     "semantic_hash": ""
   },
   "World/Chunk/WorldChunk.cs": {
     "mtime": 1797676062.452766,
-    "seen": 1797789592.789377,
+    "seen": 1797790669.3217409,
     "ast_hash": "b14d69d89859f3b16c606ef0b28d0c79",
     "semantic_hash": ""
   },
   "World/Coin/Coin.cs": {
     "mtime": 1796021882.73106,
-    "seen": 1797789592.7893782,
+    "seen": 1797790669.321742,
     "ast_hash": "8f56cc3e2dfd9eeef8b7efde1b439d2c",
     "semantic_hash": ""
   },
   "World/Coin/SelfRotate.cs": {
     "mtime": 1796021882.73106,
-    "seen": 1797789592.7893794,
+    "seen": 1797790669.3217432,
     "ast_hash": "67c8992e06e32de5619fcb2bdefa539a",
     "semantic_hash": ""
   },
   "World/Effects/SpeedLineController.cs": {
     "mtime": 1797788328.0547457,
-    "seen": 1797789592.7893806,
+    "seen": 1797790669.3217447,
     "ast_hash": "2523d5b805706f665c5eb14721774093",
     "semantic_hash": ""
   },
   "World/Effects/WorldMovingEffect.cs": {
     "mtime": 1796021882.7320645,
-    "seen": 1797789592.789382,
+    "seen": 1797790669.3217459,
     "ast_hash": "77a383d34096abac9bcd4e479139d174",
     "semantic_hash": ""
   },
   "World/Finall Ground/FinalGroundTrigger.cs": {
     "mtime": 1797678462.0308695,
-    "seen": 1797789592.7893832,
+    "seen": 1797790669.3217468,
     "ast_hash": "751c6a32fbbee90d15bc026eeed165df",
     "semantic_hash": ""
   },
   "World/Finall Ground/FinalSequenceMissile.cs": {
     "mtime": 1796021882.7340653,
-    "seen": 1797789592.7893844,
+    "seen": 1797790669.3217483,
     "ast_hash": "c17ecc7ebe03c8ca0bca364306055bf4",
     "semantic_hash": ""
   },
   "World/Finall Ground/FinalTargetMissedTrigger.cs": {
     "mtime": 1797678462.108767,
-    "seen": 1797789592.7893858,
+    "seen": 1797790669.3217492,
     "ast_hash": "248514e0b69a8ea9561eaf5b22d6b2e2",
     "semantic_hash": ""
   },
   "World/Finall Ground/FinallTarget.cs": {
-    "mtime": 1797747074.101133,
-    "seen": 1797789592.789387,
-    "ast_hash": "22b58e11ad564c27cd1fb910fece78ce",
+    "mtime": 1797790459.0607655,
+    "seen": 1797790669.3217506,
+    "ast_hash": "80ff4bec3950e1990d39a79afbbefd7f",
     "semantic_hash": ""
   },
   "World/FloatingObject.cs": {
     "mtime": 1796021882.735061,
-    "seen": 1797789592.7893882,
+    "seen": 1797790669.3217516,
     "ast_hash": "138606c8579d901f2fbf88a87b0ef2bd",
     "semantic_hash": ""
   },
   "World/Manager/DifficultyManager.cs": {
     "mtime": 1797710761.3495636,
-    "seen": 1797789592.7893896,
+    "seen": 1797790669.3217525,
     "ast_hash": "8b440fe6fea55a5bceb6cb7ff5857e15",
     "semantic_hash": ""
   },
   "World/Manager/FinalSequenceController.cs": {
     "mtime": 1797432257.1407096,
-    "seen": 1797789592.7893906,
+    "seen": 1797790669.3217537,
     "ast_hash": "844129edd74a6c081815e05474449520",
     "semantic_hash": ""
   },
   "World/Manager/GameAudioController.cs": {
     "mtime": 1796021882.736061,
-    "seen": 1797789592.7893918,
+    "seen": 1797790669.3217552,
     "ast_hash": "1e6719b42e6abc77fa25f28c7dfd06d3",
     "semantic_hash": ""
   },
   "World/Manager/GameEvents.cs": {
     "mtime": 1796021882.7370608,
-    "seen": 1797789592.7893932,
+    "seen": 1797790669.3217561,
     "ast_hash": "f971c72d7f32647e5c1dca15bcb276fa",
     "semantic_hash": ""
   },
   "World/Manager/GameManager.cs": {
     "mtime": 1797700970.7221029,
-    "seen": 1797789592.7893944,
+    "seen": 1797790669.3217576,
     "ast_hash": "ecde5baedff73a7cc2fbb96820188e21",
     "semantic_hash": ""
   },
   "World/Manager/GameMusicController.cs": {
     "mtime": 1797434393.925002,
-    "seen": 1797789592.7893958,
+    "seen": 1797790669.3217587,
     "ast_hash": "02eba227a62827ad0fc7ef2c74fae7a6",
     "semantic_hash": ""
   },
   "World/Manager/GameOverController.cs": {
     "mtime": 1796021882.73806,
-    "seen": 1797789592.789397,
+    "seen": 1797790669.3217597,
     "ast_hash": "e2db00b1492d87ad5cae66a2ec24dac1",
     "semantic_hash": ""
   },
   "World/Manager/SaveManager.cs": {
     "mtime": 1797434393.9480536,
-    "seen": 1797789592.7893984,
+    "seen": 1797790669.3217611,
     "ast_hash": "842c906d6ad6e0f94005d71aef5845cf",
     "semantic_hash": ""
   },
   "World/Manager/WorldMovementManager.cs": {
     "mtime": 1797710596.0989654,
-    "seen": 1797789592.7893999,
+    "seen": 1797790669.321762,
     "ast_hash": "cb249b2682eca1f810280e61054b0487",
     "semantic_hash": ""
   },
   "World/Obstacle/Obstacle.cs": {
-    "mtime": 1796021882.7390602,
-    "seen": 1797789592.789401,
-    "ast_hash": "4e57f5b3bfb67a98c2964599e2fd598a",
+    "mtime": 1797790458.9390366,
+    "seen": 1797790669.3217633,
+    "ast_hash": "e68e976294862db84dd7c6ec40b67f23",
     "semantic_hash": ""
   }
 }

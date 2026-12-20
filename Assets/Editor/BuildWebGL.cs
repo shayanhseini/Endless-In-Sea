@@ -83,6 +83,23 @@ public static class BuildWebGL
             return;
         }
 
+        if (content == "upgrade_vfx_audio_lens")
+        {
+            if (EditorApplication.isPlaying || EditorApplication.isPlayingOrWillChangePlaymode)
+            {
+                Debug.Log("[BuildWebGL] Exiting Play Mode before upgrading Engine Audio, Lens Refraction & Particle Pack Burn VFX...");
+                EditorApplication.isPlaying = false;
+                File.WriteAllText(TriggerPath, "upgrade_vfx_audio_lens");
+                return;
+            }
+            Debug.Log("[BuildWebGL] Running SeaAudioAndShieldUpgrader.UpgradeVfxAudioAndLensPack()...");
+            SeaAudioAndShieldUpgrader.UpgradeVfxAudioAndLensPack();
+            EnsureDroneVisionInScene();
+            AssetDatabase.SaveAssets();
+            File.WriteAllText(StatusPath, "VFX_AUDIO_LENS_UPGRADED");
+            return;
+        }
+
         if (content == "polish_map_and_clean_trails")
         {
             if (EditorApplication.isPlaying || EditorApplication.isPlayingOrWillChangePlaymode)

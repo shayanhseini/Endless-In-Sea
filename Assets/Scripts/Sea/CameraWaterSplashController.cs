@@ -2,27 +2,33 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// Photographic Screen-Space Camera Lens Sea-Spray Controller (v2 Overhaul).
-/// Instead of artificial large uniform circles, spawns authentic localized spray clusters:
-/// - Ultra-transparent organic irregular glass refraction droplets (4 non-circular meniscus silhouettes
-///   with nearly clear centers, dark-edge refraction shadow, subtle bottom caustic & pinpoint sky glint)
-/// - Fine micro-mist spray specks (5..13px) clustered naturally around each splash impact
-/// - A fleeting translucent sea-mist haze bloom that rapidly blows away off the glass in ~0.4s
-/// - Realistic surface-tension stick-slip sliding physics (tiny beads cling; heavier drops slip-streak downward)
-/// Keeps the central 42% sightline strictly clear so mines, buoys & target ship are never obscured.
+/// Next-Gen Photorealistic Camera-Lens Sea-Spray Controller (v3 Real-Time Refraction).
+/// Renders inside URP's Transparent pass via ScreenSpaceCamera Canvas + Custom/URP_CameraLensDroplet shader,
+/// sampling _CameraOpaqueTexture to optically refract & softly blur the live Persian Gulf ocean, sunlight,
+/// and boat directly through every water bead on the camera glass:
+/// - Organic non-circular refracting water beads with RGB chromatic dispersion, dark meniscus rim,
+///   lower focused caustic crescent, and razor-sharp sunlit specular pinpoints
+/// - Stick-slip gravity sliding physics that leave behind glistening wet rivulet streaks on the glass
+/// - Localized fine micro-spray beads & fleeting wet-bokeh mist haze on wave slams, boosts & hull scrapes
+/// Strictly preserves the central sightline so mines, buoys & enemy warship are never obstructed.
 /// </summary>
 public class CameraWaterSplashController : MonoBehaviour
 {
     public static CameraWaterSplashController Instance { get; private set; }
 
-    private const int DropletPoolSize = 48;
-    private const int MistPoolSize = 4;
+    [Header("URP Optical Refraction Material (Assets/GreyscaleSea/Materials/CameraLensDroplet.mat)")]
+    [SerializeField] private Material dropletRefractionMaterial;
+
+    private const int DropletPoolSize = 56;
+    private const int StreakPoolSize = 28;
+    private const int MistPoolSize = 5;
 
     private struct LensDroplet
     {
         public RectTransform rect;
         public Image image;
         public bool active;
+        public bool isHeavy;
         public float age;
         public float lifetime;
         public float baseSize;
@@ -32,7 +38,23 @@ public class CameraWaterSplashController : MonoBehaviour
         public float slipFreq;
         public float slipPhase;
         public float maxStretch;
+        public float shapeSeed;
+        public float refractPower;
+        public float lastStreakY;
         public Vector2 pos;
+    }
+
+    private struct WetStreak
+    {
+        public RectTransform rect;
+        public Image image;
+        public bool active;
+        public float age;
+        public float lifetime;
+        public float width;
+        public float height;
+        public float peakAlpha;
+        public float seed;
     }
 
     private struct MistPuff
@@ -44,15 +66,21 @@ public class CameraWaterSplashController : MonoBehaviour
         public float lifetime;
         public float baseSize;
         public float peakAlpha;
+        public float seed;
         public Vector2 pos;
     }
 
     private Canvas splashCanvas;
-    private Sprite[] organicDropSprites;
-    private Sprite mistBloomSprite;
+    private Material activeMat;
+    private Sprite unitQuadSprite;
+    private Texture2D unitQuadTex;
+    private bool usingRefractionShader;
+
     private readonly LensDroplet[] droplets = new LensDroplet[DropletPoolSize];
+    private readonly WetStreak[] streaks = new WetStreak[StreakPoolSize];
     private readonly MistPuff[] mistPuffs = new MistPuff[MistPoolSize];
     private int nextDropIdx;
+    private int nextStreakIdx;
     private int nextMistIdx;
     private bool initialized;
 
@@ -103,16 +131,8 @@ public class CameraWaterSplashController : MonoBehaviour
     private void OnDestroy()
     {
         if (Instance == this) Instance = null;
-        if (organicDropSprites != null)
-        {
-            for (int i = 0; i < organicDropSprites.Length; i++)
-            {
-                if (organicDropSprites[i] != null && organicDropSprites[i].texture != null)
-                    Destroy(organicDropSprites[i].texture);
-            }
-        }
-        if (mistBloomSprite != null && mistBloomSprite.texture != null)
-            Destroy(mistBloomSprite.texture);
+        if (unitQuadTex != null) Destroy(unitQuadTex);
+        if (activeMat != null && activeMat != dropletRefractionMaterial) Destroy(activeMat);
     }
 
     private void InitializeIfNeeded()
@@ -120,65 +140,104 @@ public class CameraWaterSplashController : MonoBehaviour
         if (initialized) return;
         initialized = true;
 
-        splashCanvas = gameObject.AddComponent<Canvas>();
-        splashCanvas.renderMode = RenderMode.ScreenSpaceOverlay;
-        splashCanvas.sortingOrder = 5;
+        // Clean 4x4 white unit sprite so UV 0..1 drives our analytical SDF refraction shader cleanly
+        unitQuadTex = new Texture2D(4, 4, TextureFormat.RGBA32, false);
+        Color[] white = new Color[16];
+        for (int i = 0; i < 16; i++) white[i] = Color.white;
+        unitQuadTex.SetPixels(white);
+        unitQuadTex.Apply();
+        unitQuadSprite = Sprite.Create(unitQuadTex, new Rect(0, 0, 4, 4), new Vector2(0.5f, 0.5f), 100f);
 
-        CanvasScaler scaler = gameObject.AddComponent<CanvasScaler>();
+        // Resolve real-time URP Optical Refraction shader material
+        if (dropletRefractionMaterial != null)
+        {
+            activeMat = dropletRefractionMaterial;
+            usingRefractionShader = true;
+        }
+        else
+        {
+            Shader sh = Shader.Find("Custom/URP_CameraLensDroplet");
+            if (sh != null)
+            {
+                activeMat = new Material(sh);
+                activeMat.name = "CameraLensDroplet_Runtime";
+                usingRefractionShader = true;
+            }
+        }
+
+        splashCanvas = GetComponent<Canvas>();
+        if (splashCanvas == null) splashCanvas = gameObject.AddComponent<Canvas>();
+
+        Camera cam = Camera.main != null ? Camera.main : FindFirstObjectByType<Camera>();
+        if (usingRefractionShader && cam != null)
+        {
+            // ScreenSpaceCamera renders inside URP Transparent pass where _CameraOpaqueTexture is live!
+            splashCanvas.renderMode = RenderMode.ScreenSpaceCamera;
+            splashCanvas.worldCamera = cam;
+            splashCanvas.planeDistance = Mathf.Max(cam.nearClipPlane + 0.18f, 0.50f);
+            splashCanvas.sortingOrder = 5;
+        }
+        else
+        {
+            splashCanvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            splashCanvas.sortingOrder = 5;
+        }
+
+        CanvasScaler scaler = GetComponent<CanvasScaler>();
+        if (scaler == null) scaler = gameObject.AddComponent<CanvasScaler>();
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution = new Vector2(1920f, 1080f);
         scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
         scaler.matchWidthOrHeight = 0.5f;
 
-        // 4 distinct organic non-circular glass-refraction droplet silhouettes
-        organicDropSprites = new Sprite[]
-        {
-            CreateOrganicGlassDroplet(64, seed: 1.1f, elongation: 1.00f),
-            CreateOrganicGlassDroplet(64, seed: 2.7f, elongation: 1.12f),
-            CreateOrganicGlassDroplet(64, seed: 4.3f, elongation: 1.05f),
-            CreateOrganicGlassDroplet(64, seed: 6.1f, elongation: 1.22f)
-        };
-        mistBloomSprite = CreateFleetingMistBloom(96);
-
-        // Mist bloom pool (rendered behind droplets)
+        // 1. Fleeting translucent wet mist haze layer (rendered behind beads & streaks)
         for (int i = 0; i < MistPoolSize; i++)
         {
-            GameObject mGo = new GameObject($"Mist_{i}", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
-            mGo.transform.SetParent(transform, false);
-            RectTransform rt = mGo.GetComponent<RectTransform>();
-            rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0.5f);
+            GameObject mGo = CreateQuad($"Mist_{i}");
             Image img = mGo.GetComponent<Image>();
-            img.sprite = mistBloomSprite;
-            img.raycastTarget = false;
-            img.color = Color.clear;
-            mGo.SetActive(false);
-            mistPuffs[i] = new MistPuff { rect = rt, image = img, active = false };
+            mistPuffs[i] = new MistPuff { rect = mGo.GetComponent<RectTransform>(), image = img, active = false };
         }
 
-        // Droplet pool (micro-mist specks + medium organic beads)
+        // 2. Wet sliding rivulet streaks layer (left behind heavy sliding beads!)
+        for (int i = 0; i < StreakPoolSize; i++)
+        {
+            GameObject sGo = CreateQuad($"Streak_{i:00}");
+            Image img = sGo.GetComponent<Image>();
+            streaks[i] = new WetStreak { rect = sGo.GetComponent<RectTransform>(), image = img, active = false };
+        }
+
+        // 3. Organic optical refracting water beads layer
         for (int i = 0; i < DropletPoolSize; i++)
         {
-            GameObject dGo = new GameObject($"Drop_{i:00}", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
-            dGo.transform.SetParent(transform, false);
-            RectTransform rt = dGo.GetComponent<RectTransform>();
-            rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0.5f);
+            GameObject dGo = CreateQuad($"Drop_{i:00}");
             Image img = dGo.GetComponent<Image>();
-            img.sprite = organicDropSprites[i % organicDropSprites.Length];
-            img.raycastTarget = false;
-            img.color = Color.clear;
-            dGo.SetActive(false);
-            droplets[i] = new LensDroplet { rect = rt, image = img, active = false };
+            droplets[i] = new LensDroplet { rect = dGo.GetComponent<RectTransform>(), image = img, active = false };
         }
+    }
+
+    private GameObject CreateQuad(string objName)
+    {
+        GameObject go = new GameObject(objName, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        go.transform.SetParent(transform, false);
+        RectTransform rt = go.GetComponent<RectTransform>();
+        rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0.5f);
+        Image img = go.GetComponent<Image>();
+        img.sprite = unitQuadSprite;
+        if (activeMat != null) img.material = activeMat;
+        img.raycastTarget = false;
+        img.color = Color.clear;
+        go.SetActive(false);
+        return go;
     }
 
     private void HandleSpeedBoostSplash()
     {
         bool isUsv = VesselSelectionManager.SelectedVessel == VesselType.USV;
-        TriggerWaveSplash(isUsv ? 0.52f : 0.80f, isUsv, 0f);
+        TriggerWaveSplash(isUsv ? 0.58f : 0.88f, isUsv, 0f);
     }
 
     /// <summary>
-    /// Spawns a localized photographic sea-spray splash cluster on the outer lens glass.
+    /// Spawns a localized photographic refracting sea-spray cluster on the camera glass.
     /// </summary>
     public static void TriggerWaveSplash(float intensity, bool isUsv, float lateralBias = 0f)
     {
@@ -191,39 +250,48 @@ public class CameraWaterSplashController : MonoBehaviour
     {
         InitializeIfNeeded();
 
-        // Pick 1 localized impact cluster (or 2 on heavy Speedboat slams) around bottom-left / bottom-right glass
-        int clusterCount = (!isUsv && intensity > 0.68f) ? 2 : 1;
+        // Keep worldCamera locked if camera was recreated
+        if (usingRefractionShader && splashCanvas != null && splashCanvas.worldCamera == null)
+        {
+            Camera cam = Camera.main != null ? Camera.main : FindFirstObjectByType<Camera>();
+            if (cam != null)
+            {
+                splashCanvas.worldCamera = cam;
+                splashCanvas.planeDistance = Mathf.Max(cam.nearClipPlane + 0.18f, 0.50f);
+            }
+        }
+
+        int clusterCount = (!isUsv && intensity > 0.62f) ? 2 : 1;
 
         for (int c = 0; c < clusterCount; c++)
         {
             Vector2 center = PickEdgeSplashCenter(lateralBias, forceOpposite: c == 1);
 
-            // 1. Fleeting translucent mist haze where spray hits glass (clears rapidly in wind!)
+            // 1. Fleeting wet bokeh mist haze where sea spray slaps the lens
             SpawnMistBloom(center, intensity, isUsv);
 
-            // 2. 1-2 medium refracting organic water beads (subtle, never giant opaque circles!)
-            int mainBeads = isUsv ? 1 : (intensity > 0.55f ? 2 : 1);
-            for (int b = 0; b < mainBeads; b++)
+            // 2. 2-3 heavy refracting water beads that cling, then slide downward leaving wet glass streaks
+            int heavyCount = isUsv ? (intensity > 0.65f ? 2 : 1) : (intensity > 0.50f ? 3 : 2);
+            for (int b = 0; b < heavyCount; b++)
             {
-                Vector2 offset = new Vector2(Random.Range(-75f, 75f), Random.Range(-55f, 55f));
+                Vector2 offset = new Vector2(Random.Range(-105f, 105f), Random.Range(-65f, 80f));
                 float sz = isUsv
-                    ? Random.Range(14f, 23f) * (0.85f + 0.25f * intensity)
-                    : Random.Range(18f, 31f) * (0.85f + 0.30f * intensity);
-                SpawnSingleDrop(center + offset, sz, isMicro: false, isUsv: isUsv, intensity: intensity);
+                    ? Random.Range(20f, 32f) * (0.85f + 0.28f * intensity)
+                    : Random.Range(24f, 40f) * (0.85f + 0.30f * intensity);
+                SpawnSingleDrop(center + offset, sz, isHeavy: true, isUsv: isUsv, intensity: intensity);
             }
 
-            // 3. 6-12 fine micro-mist spray droplets scattered naturally around the splash zone!
-            int microCount = Mathf.RoundToInt(Mathf.Lerp(isUsv ? 4 : 6, isUsv ? 8 : 13, intensity));
+            // 3. 7-15 crisp micro-mist spray beads scattered organically around the impact arc
+            int microCount = Mathf.RoundToInt(Mathf.Lerp(isUsv ? 5 : 7, isUsv ? 10 : 16, intensity));
             for (int m = 0; m < microCount; m++)
             {
-                // Gaussian-like scatter around splash center
                 float ang = Random.Range(0f, Mathf.PI * 2f);
-                float dist = Mathf.Pow(Random.value, 0.7f) * Random.Range(38f, 185f);
-                Vector2 pos = center + new Vector2(Mathf.Cos(ang) * dist * 1.25f, Mathf.Sin(ang) * dist * 0.85f);
+                float dist = Mathf.Pow(Random.value, 0.68f) * Random.Range(42f, 210f);
+                Vector2 pos = center + new Vector2(Mathf.Cos(ang) * dist * 1.25f, Mathf.Sin(ang) * dist * 0.90f);
                 if (IsInsideClearSightline(pos)) continue;
 
-                float sz = Random.Range(5f, 13.5f);
-                SpawnSingleDrop(pos, sz, isMicro: true, isUsv: isUsv, intensity: intensity);
+                float sz = Random.Range(7f, 17f);
+                SpawnSingleDrop(pos, sz, isHeavy: false, isUsv: isUsv, intensity: intensity);
             }
         }
     }
@@ -235,66 +303,93 @@ public class CameraWaterSplashController : MonoBehaviour
 
         p.active = true;
         p.age = 0f;
-        p.lifetime = Random.Range(0.36f, 0.54f);
-        p.baseSize = Random.Range(150f, 240f) * (isUsv ? 0.78f : 1.0f);
-        p.peakAlpha = (isUsv ? 0.055f : 0.085f) * (0.65f + 0.35f * intensity);
+        p.lifetime = Random.Range(0.42f, 0.62f);
+        p.baseSize = Random.Range(190f, 290f) * (isUsv ? 0.80f : 1.05f);
+        p.peakAlpha = (isUsv ? 0.28f : 0.42f) * (0.65f + 0.35f * intensity);
+        p.seed = Random.value;
         p.pos = pos;
 
         p.rect.anchoredPosition = pos;
-        p.rect.sizeDelta = new Vector2(p.baseSize * 0.7f, p.baseSize * 0.55f);
+        p.rect.sizeDelta = new Vector2(p.baseSize * 0.8f, p.baseSize * 0.62f);
         p.rect.localRotation = Quaternion.Euler(0f, 0f, Random.Range(0f, 360f));
-        p.image.color = new Color(0.88f, 0.96f, 1f, 0f);
+        p.image.color = EncodeShaderColor(p.seed, 0.65f, mode: 0.90f, alpha: 0f);
         p.rect.gameObject.SetActive(true);
     }
 
-    private void SpawnSingleDrop(Vector2 pos, float size, bool isMicro, bool isUsv, float intensity)
+    private void SpawnSingleDrop(Vector2 pos, float size, bool isHeavy, bool isUsv, float intensity)
     {
         if (IsInsideClearSightline(pos)) return;
         pos.x = Mathf.Clamp(pos.x, -920f, 920f);
-        pos.y = Mathf.Clamp(pos.y, -510f, 470f);
+        pos.y = Mathf.Clamp(pos.y, -500f, 465f);
 
         ref LensDroplet d = ref droplets[nextDropIdx];
         nextDropIdx = (nextDropIdx + 1) % DropletPoolSize;
 
         d.active = true;
+        d.isHeavy = isHeavy;
         d.age = 0f;
         d.baseSize = size;
         d.pos = pos;
+        d.lastStreakY = pos.y;
+        d.shapeSeed = Random.value;
 
-        if (isMicro)
+        if (!isHeavy)
         {
-            // Micro sea-spray clings via surface tension & evaporates briskly
-            d.lifetime = Random.Range(0.85f, 1.55f);
-            d.slideSpeed = Random.Range(1.5f, 6.5f);
-            d.stickDelay = Random.Range(0.4f, 0.9f);
-            d.peakAlpha = isUsv ? Random.Range(0.32f, 0.50f) : Random.Range(0.38f, 0.58f);
-            d.maxStretch = Random.Range(1.02f, 1.09f);
+            d.lifetime = Random.Range(0.95f, 1.75f);
+            d.slideSpeed = Random.Range(2f, 8f);
+            d.stickDelay = Random.Range(0.45f, 0.95f);
+            d.peakAlpha = isUsv ? Random.Range(0.68f, 0.86f) : Random.Range(0.75f, 0.94f);
+            d.refractPower = Random.Range(0.45f, 0.72f);
+            d.maxStretch = Random.Range(1.04f, 1.12f);
         }
         else
         {
-            // Larger glass beads pause briefly then slip-slide down with gravity
-            d.lifetime = Random.Range(1.55f, 2.45f);
-            d.slideSpeed = Random.Range(18f, 42f) * (size / 24f);
-            d.stickDelay = Random.Range(0.18f, 0.45f);
-            d.peakAlpha = (isUsv ? Random.Range(0.48f, 0.64f) : Random.Range(0.54f, 0.72f)) * (0.85f + 0.15f * intensity);
-            d.maxStretch = Random.Range(1.16f, 1.38f);
+            d.lifetime = Random.Range(1.90f, 2.95f);
+            d.slideSpeed = Random.Range(32f, 68f) * (size / 30f);
+            d.stickDelay = Random.Range(0.16f, 0.42f);
+            d.peakAlpha = Mathf.Clamp01((isUsv ? Random.Range(0.84f, 0.96f) : Random.Range(0.88f, 1.0f)) * (0.88f + 0.12f * intensity));
+            d.refractPower = Random.Range(0.78f, 1.0f);
+            d.maxStretch = Random.Range(1.24f, 1.52f);
         }
 
-        d.slipFreq = Random.Range(2.4f, 5.2f);
+        d.slipFreq = Random.Range(2.6f, 5.4f);
         d.slipPhase = Random.Range(0f, Mathf.PI * 2f);
 
-        d.image.sprite = organicDropSprites[Random.Range(0, organicDropSprites.Length)];
         d.rect.anchoredPosition = pos;
-        d.rect.localRotation = Quaternion.Euler(0f, 0f, Random.Range(-14f, 14f));
-        d.rect.sizeDelta = new Vector2(size * 0.5f, size * 0.5f);
-        d.image.color = new Color(0.95f, 0.99f, 1f, 0f);
+        d.rect.localRotation = Quaternion.Euler(0f, 0f, Random.Range(-10f, 10f));
+        d.rect.sizeDelta = new Vector2(size * 0.55f, size * 0.55f);
+        d.image.color = EncodeShaderColor(d.shapeSeed, d.refractPower, mode: 0.10f, alpha: 0f);
         d.rect.gameObject.SetActive(true);
+    }
+
+    private void SpawnWetStreak(Vector2 pos, float dropWidth, float trailHeight, float alphaScale)
+    {
+        ref WetStreak s = ref streaks[nextStreakIdx];
+        nextStreakIdx = (nextStreakIdx + 1) % StreakPoolSize;
+
+        s.active = true;
+        s.age = 0f;
+        s.lifetime = Random.Range(0.55f, 0.88f);
+        s.width = Mathf.Clamp(dropWidth * 0.56f, 7f, 18f);
+        s.height = Mathf.Clamp(trailHeight, 22f, 68f);
+        s.peakAlpha = Mathf.Clamp01(0.46f * alphaScale);
+        s.seed = Random.value;
+
+        s.rect.anchoredPosition = pos;
+        s.rect.localRotation = Quaternion.identity;
+        s.rect.sizeDelta = new Vector2(s.width, s.height);
+        s.image.color = EncodeShaderColor(s.seed, 0.55f, mode: 0.55f, alpha: s.peakAlpha);
+        s.rect.gameObject.SetActive(true);
+    }
+
+    private static Color EncodeShaderColor(float seed, float refractPower, float mode, float alpha)
+    {
+        return new Color(Mathf.Clamp01(seed), Mathf.Clamp01(refractPower), Mathf.Clamp01(mode), Mathf.Clamp01(alpha));
     }
 
     private static bool IsInsideClearSightline(Vector2 pos)
     {
-        // Keep central 42% corridor strictly crystal-clear for mines, buoys & carrier
-        return Mathf.Abs(pos.x) < 400f && pos.y > -170f && pos.y < 270f;
+        return Mathf.Abs(pos.x) < 390f && pos.y > -165f && pos.y < 265f;
     }
 
     private static Vector2 PickEdgeSplashCenter(float lateralBias, bool forceOpposite)
@@ -305,9 +400,8 @@ public class CameraWaterSplashController : MonoBehaviour
         else
             side = (Random.value > 0.5f ? 1f : -1f) * (forceOpposite ? -1f : 1f);
 
-        // Natural lower-outer lens splash zone (where bow spray hits chase lens!)
-        float x = side * Random.Range(470f, 840f);
-        float y = Random.Range(-410f, 180f);
+        float x = side * Random.Range(460f, 830f);
+        float y = Random.Range(-390f, 210f);
         return new Vector2(x, y);
     }
 
@@ -319,6 +413,14 @@ public class CameraWaterSplashController : MonoBehaviour
             {
                 droplets[i].active = false;
                 if (droplets[i].rect != null) droplets[i].rect.gameObject.SetActive(false);
+            }
+        }
+        for (int i = 0; i < StreakPoolSize; i++)
+        {
+            if (streaks[i].active)
+            {
+                streaks[i].active = false;
+                if (streaks[i].rect != null) streaks[i].rect.gameObject.SetActive(false);
             }
         }
         for (int i = 0; i < MistPoolSize; i++)
@@ -336,7 +438,7 @@ public class CameraWaterSplashController : MonoBehaviour
         float dt = Time.deltaTime;
         if (dt <= 0f) return;
 
-        // 1. Update fleeting spray mist blooms
+        // 1. Update fleeting translucent wet mist blooms
         for (int i = 0; i < MistPoolSize; i++)
         {
             if (!mistPuffs[i].active) continue;
@@ -349,15 +451,33 @@ public class CameraWaterSplashController : MonoBehaviour
                 continue;
             }
             float norm = p.age / p.lifetime;
-            float env = Mathf.Clamp01(p.age / 0.05f) * Mathf.Pow(1f - norm, 1.8f);
-            float expand = Mathf.Lerp(0.75f, 1.35f, norm);
-            p.pos.y -= 18f * dt;
+            float env = Mathf.Clamp01(p.age / 0.05f) * Mathf.Pow(1f - norm, 1.85f);
+            float expand = Mathf.Lerp(0.76f, 1.38f, norm);
+            p.pos.y -= 20f * dt;
             p.rect.anchoredPosition = p.pos;
-            p.rect.sizeDelta = new Vector2(p.baseSize * expand, p.baseSize * expand * 0.8f);
-            p.image.color = new Color(0.90f, 0.97f, 1f, p.peakAlpha * env);
+            p.rect.sizeDelta = new Vector2(p.baseSize * expand, p.baseSize * expand * 0.82f);
+            p.image.color = EncodeShaderColor(p.seed, 0.65f, mode: 0.90f, alpha: p.peakAlpha * env);
         }
 
-        // 2. Update organic glass droplets with stick-slip surface tension physics
+        // 2. Update glistening wet rivulet streaks left behind sliding heavy beads
+        for (int i = 0; i < StreakPoolSize; i++)
+        {
+            if (!streaks[i].active) continue;
+            ref WetStreak s = ref streaks[i];
+            s.age += dt;
+            if (s.age >= s.lifetime)
+            {
+                s.active = false;
+                s.rect.gameObject.SetActive(false);
+                continue;
+            }
+            float norm = s.age / s.lifetime;
+            float fade = (1f - norm) * (1f - norm);
+            s.rect.sizeDelta = new Vector2(s.width * Mathf.Lerp(0.55f, 1f, fade), s.height);
+            s.image.color = EncodeShaderColor(s.seed, 0.55f * fade, mode: 0.55f, alpha: s.peakAlpha * fade);
+        }
+
+        // 3. Update real-refraction organic water beads with stick-slip physics & streak spawning
         for (int i = 0; i < DropletPoolSize; i++)
         {
             if (!droplets[i].active) continue;
@@ -371,130 +491,38 @@ public class CameraWaterSplashController : MonoBehaviour
             }
 
             float norm = d.age / d.lifetime;
-            float splatT = Mathf.Clamp01(d.age / 0.065f);
-            float scaleIn = Mathf.Lerp(0.42f, 1f, 1f - (1f - splatT) * (1f - splatT));
+            float splatT = Mathf.Clamp01(d.age / 0.06f);
+            float scaleIn = Mathf.Lerp(0.44f, 1f, 1f - (1f - splatT) * (1f - splatT));
 
-            // Stick-slip downward gravity slide (natural intermittent glass-bead sliding!)
             float slideFactor = 0f;
             if (d.age > d.stickDelay)
             {
                 float moveAge = d.age - d.stickDelay;
-                float slipWave = 0.55f + 0.45f * Mathf.Sin(moveAge * d.slipFreq + d.slipPhase);
-                slideFactor = Mathf.Clamp01(moveAge / 0.35f) * slipWave;
+                float slipWave = 0.50f + 0.50f * Mathf.Sin(moveAge * d.slipFreq + d.slipPhase);
+                slideFactor = Mathf.Clamp01(moveAge / 0.30f) * slipWave;
                 d.pos.y -= d.slideSpeed * slideFactor * dt;
-                d.pos.x += Mathf.Sin(moveAge * 3.1f + d.slipPhase) * 2.2f * dt;
+                d.pos.x += Mathf.Sin(moveAge * 3.4f + d.slipPhase) * 2.8f * dt;
                 d.rect.anchoredPosition = d.pos;
+
+                // Spawn a subtle wet glass rivulet streak behind heavy sliding droplets!
+                if (d.isHeavy && norm < 0.72f && (d.lastStreakY - d.pos.y) >= 18f)
+                {
+                    float trailStep = d.lastStreakY - d.pos.y;
+                    SpawnWetStreak(new Vector2(d.pos.x, d.pos.y + trailStep * 0.75f), d.baseSize, trailStep * 1.9f, 1f - norm);
+                    d.lastStreakY = d.pos.y;
+                }
             }
 
-            // Smooth natural evaporation during final 42% of life
             float fadeOut = norm > 0.58f ? 1f - SmoothStep(0f, 1f, (norm - 0.58f) / 0.42f) : 1f;
-            float fadeIn = Mathf.Clamp01(d.age / 0.045f);
+            float fadeIn = Mathf.Clamp01(d.age / 0.04f);
             float alpha = d.peakAlpha * fadeIn * fadeOut;
 
             float shrinkEnd = Mathf.Lerp(0.68f, 1f, fadeOut);
             float w = d.baseSize * scaleIn * shrinkEnd;
             float stretch = Mathf.Lerp(1f, d.maxStretch, slideFactor);
             d.rect.sizeDelta = new Vector2(w, w * stretch);
-            d.image.color = new Color(0.95f, 0.99f, 1f, alpha);
+            d.image.color = EncodeShaderColor(d.shapeSeed, d.refractPower * fadeOut, mode: 0.10f, alpha: alpha);
         }
-    }
-
-    /// <summary>
-    /// Generates an authentic optical water-droplet mask on camera glass:
-    /// - Asymmetric organic silhouette (surface tension harmonics, never perfect circle)
-    /// - Nearly crystal-clear glass center (alpha ~0.04) so ocean remains visible right through it
-    /// - Crisp dark meniscus rim on bottom-right + refracted sky caustic arc + tiny pinpoint sun glint top-left
-    /// </summary>
-    private static Sprite CreateOrganicGlassDroplet(int size, float seed, float elongation)
-    {
-        Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
-        tex.wrapMode = TextureWrapMode.Clamp;
-        Color[] px = new Color[size * size];
-
-        float half = (size - 1) * 0.5f;
-        float invR = 1f / (size * 0.41f);
-
-        for (int y = 0; y < size; y++)
-        {
-            for (int x = 0; x < size; x++)
-            {
-                float nx = (x - half) * invR;
-                float ny = (y - half) * invR / elongation;
-
-                // Subtle organic teardrop + surface-tension wobble (no robotic circles!)
-                float ang = Mathf.Atan2(ny, nx);
-                float wobble = 1.0f
-                    + 0.085f * Mathf.Sin(2f * ang + seed)
-                    + 0.055f * Mathf.Cos(3f * ang - seed * 1.4f)
-                    + 0.025f * Mathf.Sin(5f * ang + seed * 0.7f);
-                if (ny > 0f) nx *= 1f + ny * 0.14f;
-
-                float r = Mathf.Sqrt(nx * nx + ny * ny) / wobble;
-                if (r >= 1.06f)
-                {
-                    px[y * size + x] = Color.clear;
-                    continue;
-                }
-
-                float outerMask = 1f - SmoothStep(0.88f, 1.03f, r);
-
-                // Hairline glass meniscus rim (dark shadow bottom-right, delicate bright rim top-left)
-                float rimBand = SmoothStep(0.68f, 0.92f, r) * outerMask;
-                float dirDot = (-nx * 0.65f + ny * 0.76f); // +1 top-left (sun side), -1 bottom-right (shadow side)
-
-                // Dark refracted underside edge (crucial for realistic water-on-glass depth!)
-                float darkRim = rimBand * Mathf.Clamp01(-dirDot * 0.85f + 0.25f);
-                // Bright refracted lower-inner caustic crescent (light focusing through water lens!)
-                float caustDist = Mathf.Sqrt((nx - 0.18f) * (nx - 0.18f) + (ny + 0.44f) * (ny + 0.44f));
-                float caustic = Mathf.Exp(-caustDist * caustDist * 11f) * outerMask;
-                // Tiny crisp sunlit specular pinpoint top-left
-                float specDist = Mathf.Sqrt((nx + 0.32f) * (nx + 0.32f) + (ny - 0.34f) * (ny - 0.34f));
-                float specPinpoint = Mathf.Exp(-specDist * specDist * 38f) * outerMask;
-
-                // Ultra-transparent interior (only 0.035 tint!) -> optical edges & glints do 95% of the visual work!
-                float alpha = outerMask * Mathf.Clamp01(0.035f + darkRim * 0.42f + rimBand * 0.14f + caustic * 0.34f + specPinpoint * 0.92f);
-
-                // Blend dark cool-navy underside refraction with luminous azure caustic & pure white pinpoint glint
-                Color col = new Color(0.55f, 0.76f, 0.88f, alpha);
-                col = Color.Lerp(col, new Color(0.06f, 0.18f, 0.30f, alpha), Mathf.Clamp01(darkRim * 0.88f));
-                col = Color.Lerp(col, new Color(0.74f, 0.95f, 1.00f, alpha), Mathf.Clamp01(caustic * 0.80f));
-                col = Color.Lerp(col, new Color(1.00f, 1.00f, 1.00f, alpha), Mathf.Clamp01(specPinpoint * 0.98f));
-                col.a = alpha;
-
-                px[y * size + x] = col;
-            }
-        }
-
-        tex.SetPixels(px);
-        tex.Apply();
-        return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);
-    }
-
-    private static Sprite CreateFleetingMistBloom(int size)
-    {
-        Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
-        tex.wrapMode = TextureWrapMode.Clamp;
-        Color[] px = new Color[size * size];
-        float half = (size - 1) * 0.5f;
-        float invR = 1f / (size * 0.48f);
-
-        for (int y = 0; y < size; y++)
-        {
-            for (int x = 0; x < size; x++)
-            {
-                float nx = (x - half) * invR;
-                float ny = (y - half) * invR;
-                float r = Mathf.Sqrt(nx * nx + ny * ny);
-                if (r >= 1f) { px[y * size + x] = Color.clear; continue; }
-                float noise = Mathf.PerlinNoise(x * 0.08f + 5.2f, y * 0.08f + 11.7f);
-                float falloff = Mathf.Pow(1f - r * r, 2.2f);
-                float a = Mathf.Clamp01(falloff * Mathf.Lerp(0.6f, 1.15f, noise));
-                px[y * size + x] = new Color(0.92f, 0.98f, 1f, a);
-            }
-        }
-        tex.SetPixels(px);
-        tex.Apply();
-        return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);
     }
 
     private static float SmoothStep(float e0, float e1, float x)
