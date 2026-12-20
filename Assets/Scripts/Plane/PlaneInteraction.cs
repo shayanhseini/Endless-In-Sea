@@ -16,30 +16,12 @@ public class PlaneInteraction : MonoBehaviour
 
     private float invulnerableUntilTime = -1f;
     private PlaneCameraController cameraController;
-    private SeaBurnableWreck playerBurnable;
 
     public bool IsInvulnerable => Time.time < invulnerableUntilTime;
 
     private void Awake()
     {
         cameraController = FindFirstObjectByType<PlaneCameraController>();
-        playerBurnable = SeaBurnableWreck.GetOrAdd(gameObject);
-    }
-
-    private void OnEnable()
-    {
-        GameEvents.GameStarted += HandleGameStarted;
-    }
-
-    private void OnDisable()
-    {
-        GameEvents.GameStarted -= HandleGameStarted;
-    }
-
-    private void HandleGameStarted()
-    {
-        if (playerBurnable != null)
-            playerBurnable.RestorePristine();
     }
 
     public void HitObstacle(bool win = false)
@@ -53,7 +35,6 @@ public class PlaneInteraction : MonoBehaviour
         {
             GameEvents.RaisePlaneHit();
             PlayHitEffect();
-            SeaVfxCatalog.SpawnExplosion(transform.position + Vector3.forward * 1.5f, big: true, scale: 1.4f);
             if (cameraController != null)
                 cameraController.AddImpulseShake(0.55f, 0.42f);
             if (gameAudioController != null)
@@ -62,20 +43,17 @@ public class PlaneInteraction : MonoBehaviour
             return;
         }
 
-        // If vessel is in post-shield break grace period, ignore subsequent hits
+        // If plane is in post-shield break grace period, ignore subsequent hits
         if (IsInvulnerable)
             return;
 
         if (shield != null && shield.IsActive)
         {
-            // Non-lethal Shield-absorbed impact: heavy metallic hull crunch + shield shatter + sparks + splash!
+            // Non-lethal Shield-absorbed impact: heavy metallic hull crunch + shield shatter + splash!
             invulnerableUntilTime = Time.time + shieldBreakGracePeriod;
 
             GameEvents.RaisePlaneHit();
             PlayHitEffect();
-            SeaVfxCatalog.SpawnExplosion(transform.position + Vector3.forward * 1.1f, big: false, scale: 0.72f);
-            SeaVfxCatalog.SpawnScrapeImpact(transform.position + Vector3.up * 0.4f, Vector3.up, isRock: false);
-
             if (cameraController != null)
                 cameraController.AddImpulseShake(0.32f, 0.28f);
             CameraWaterSplashController.TriggerWaveSplash(0.95f, isUsv, 0f);
@@ -88,20 +66,8 @@ public class PlaneInteraction : MonoBehaviour
             return;
         }
 
-        // Fatal collision: keep player boat visible, charred & burning with Unity Particle Pack fire/smoke!
         GameEvents.RaisePlaneHit();
         PlayHitEffect();
-        if (playerBurnable == null)
-            playerBurnable = SeaBurnableWreck.GetOrAdd(gameObject);
-        if (playerBurnable != null)
-        {
-            playerBurnable.IgniteAndChar(
-                bigExplosion: false,
-                largeFlames: false,
-                fireScale: 1.10f,
-                applyDamageTilt: true);
-        }
-
         if (cameraController != null)
             cameraController.AddImpulseShake(0.52f, 0.38f);
         if (gameAudioController != null)

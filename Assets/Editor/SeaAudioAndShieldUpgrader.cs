@@ -761,35 +761,33 @@ public static class SeaAudioAndShieldUpgrader
     }
 
     // =========================================================================
-    // 4. Engine Boost + Non-Lethal Hull Impacts + Refraction Lens Droplets + Particle Pack Fire Catalog
+    // 4. Clean Engine Audio Fix + Gameplay Music Restore + Remove Fire VFX
     // =========================================================================
 
-    [MenuItem("Tools/Sea/Upgrade Engine Mix, Lens Refraction & Particle Pack Burn VFX")]
+    [MenuItem("Tools/Sea/Fix Engine Audio, Restore Game Music & Remove Fire VFX")]
     public static void UpgradeVfxAudioAndLensPack()
     {
         StringBuilder sb = new StringBuilder();
-        sb.AppendLine("=== Endless In Sea: Engine Boost + Hull Impacts + Refraction Droplets + Particle Pack Fire ===");
+        sb.AppendLine("=== Endless In Sea: Clean Non-Bubbling Engines + Game Music Restore + Remove Fire VFX ===");
 
         try
         {
             EnsureFolders();
 
-            // 1. Convert newly downloaded Mixkit non-lethal hull collision / scrape MP3s into normalized WAVs
+            // 1. Export clean, pure, ZERO-bubbling Speedboat engine (engine_working_2721.mp3) & clean USV turbine (game_ship_hum_3079.mp3)
             if (Directory.Exists(CandidateDir))
             {
-                string[] impactSources =
+                string[] cleanEngineSources =
                 {
-                    "hull_wood_thud_2182.mp3",
-                    "hull_metal_hit_2980.mp3",
-                    "hull_rock_scrape_756.mp3",
-                    "hull_heavy_crunch_1687.mp3"
+                    "engine_working_2721.mp3",
+                    "game_ship_hum_3079.mp3"
                 };
 
                 string rawFullDir = Path.GetFullPath(RawTempFolder);
                 Directory.CreateDirectory(rawFullDir);
 
                 bool copiedAny = false;
-                foreach (string fname in impactSources)
+                foreach (string fname in cleanEngineSources)
                 {
                     string src = Path.Combine(CandidateDir, fname);
                     if (File.Exists(src))
@@ -802,7 +800,7 @@ public static class SeaAudioAndShieldUpgrader
                 if (copiedAny)
                 {
                     AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
-                    foreach (string fname in impactSources)
+                    foreach (string fname in cleanEngineSources)
                     {
                         string assetPath = RawTempFolder + "/" + fname;
                         AudioImporter imp = AssetImporter.GetAtPath(assetPath) as AudioImporter;
@@ -817,17 +815,17 @@ public static class SeaAudioAndShieldUpgrader
                         }
                     }
 
-                    ExportTrimmedOneShot("hull_wood_thud_2182.mp3", "Hull_Bump_Wood.wav", maxDurSec: 0.75f, targetPeak: 0.94f, sb);
-                    ExportTrimmedOneShot("hull_metal_hit_2980.mp3", "Hull_Bump_Metal.wav", maxDurSec: 0.95f, targetPeak: 0.94f, sb);
-                    ExportTrimmedOneShot("hull_rock_scrape_756.mp3", "Hull_Rock_Scrape.wav", maxDurSec: 0.90f, targetPeak: 0.92f, sb);
-                    ExportTrimmedOneShot("hull_heavy_crunch_1687.mp3", "Hull_Heavy_Crunch.wav", maxDurSec: 1.35f, targetPeak: 0.95f, sb);
+                    // Pure sporty steady combustion motor (NO underwater glug-glug bubbling!)
+                    ExportSeamlessLoop("engine_working_2721.mp3", "Speedboat_Engine_Loop.wav", targetDurSec: 3.4f, crossfadeSec: 0.35f, stereo: false, targetPeak: 0.92f, sb);
+                    // Clean steady deep stealth USV waterjet/turbine hum
+                    ExportSeamlessLoop("game_ship_hum_3079.mp3", "USV_Waterjet_Loop.wav", targetDurSec: 4.5f, crossfadeSec: 0.45f, stereo: false, targetPeak: 0.92f, sb);
 
                     AssetDatabase.DeleteAsset(RawTempFolder);
                     AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
                 }
             }
 
-            // 2. Reimport ALL WAVs in Assets/Sounds/Sea/ (including loud-mastered Engine Loops & new Hull Impacts)
+            // 2. Reimport ALL WAVs in Assets/Sounds/Sea/ cleanly for WebGL
             string[] seaClips = Directory.GetFiles(Path.GetFullPath(SeaSoundFolder), "*.wav");
             foreach (string fullPath in seaClips)
             {
@@ -845,74 +843,11 @@ public static class SeaAudioAndShieldUpgrader
                     imp.SaveAndReimport();
                 }
             }
-            sb.AppendLine($"Reimported {seaClips.Length} Sea WAV clips with DecompressOnLoad + Vorbis.");
+            sb.AppendLine($"Reimported {seaClips.Length} Sea WAV clips cleanly.");
 
-            // 3. Create / update real-time URP Camera Lens Water Droplet refraction material
-            const string dropletMatPath = "Assets/GreyscaleSea/Materials/CameraLensDroplet.mat";
-            Shader dropletShader = Shader.Find("Custom/URP_CameraLensDroplet");
-            Material dropletMat = AssetDatabase.LoadAssetAtPath<Material>(dropletMatPath);
-            if (dropletShader != null)
-            {
-                if (dropletMat == null)
-                {
-                    dropletMat = new Material(dropletShader);
-                    AssetDatabase.CreateAsset(dropletMat, dropletMatPath);
-                }
-                else
-                {
-                    dropletMat.shader = dropletShader;
-                }
-                dropletMat.SetFloat("_RefractStrength", 0.030f);
-                dropletMat.SetFloat("_ChromaticSplit", 0.0038f);
-                dropletMat.SetFloat("_BlurSpread", 0.0022f);
-                dropletMat.SetColor("_WaterTint", new Color(0.95f, 0.99f, 1.0f, 1.0f));
-                EditorUtility.SetDirty(dropletMat);
-                sb.AppendLine("Configured CameraLensDroplet.mat with Custom/URP_CameraLensDroplet.");
-            }
-            else
-            {
-                sb.AppendLine("WARNING: Custom/URP_CameraLensDroplet shader not found!");
-            }
-
-            // 4. Ensure Mobile_RPAsset also has RequireOpaqueTexture enabled so WebGL gets live lens refraction!
-            string[] rpPaths = { "Assets/Settings/Mobile_RPAsset.asset", "Assets/Settings/PC_RPAsset.asset" };
-            foreach (string rpPath in rpPaths)
-            {
-                UnityEngine.Object rpAsset = AssetDatabase.LoadAssetAtPath<UnityEngine.Object>(rpPath);
-                if (rpAsset != null)
-                {
-                    SerializedObject rpso = new SerializedObject(rpAsset);
-                    SerializedProperty pOp = rpso.FindProperty("m_RequireOpaqueTexture");
-                    if (pOp != null && !pOp.boolValue)
-                    {
-                        pOp.boolValue = true;
-                        rpso.ApplyModifiedPropertiesWithoutUndo();
-                        EditorUtility.SetDirty(rpAsset);
-                        sb.AppendLine($"Enabled m_RequireOpaqueTexture on {rpPath}.");
-                    }
-                }
-            }
-
-            // 5. Load & URP-audit all 7 Unity Particle Pack prefabs (upgrade any legacy/pink shader automatically)
-            string ppBase = "Assets/UnityTechnologies/ParticlePack/EffectExamples";
-            GameObject pSmallExp = AssetDatabase.LoadAssetAtPath<GameObject>($"{ppBase}/Fire & Explosion Effects/Prefabs/SmallExplosion.prefab");
-            GameObject pBigExp = AssetDatabase.LoadAssetAtPath<GameObject>($"{ppBase}/Fire & Explosion Effects/Prefabs/BigExplosion.prefab");
-            GameObject pMedFlames = AssetDatabase.LoadAssetAtPath<GameObject>($"{ppBase}/Fire & Explosion Effects/Prefabs/MediumFlames.prefab");
-            GameObject pLargeFlames = AssetDatabase.LoadAssetAtPath<GameObject>($"{ppBase}/Fire & Explosion Effects/Prefabs/LargeFlames.prefab");
-            GameObject pSmoke = AssetDatabase.LoadAssetAtPath<GameObject>($"{ppBase}/Smoke & Steam Effects/Prefabs/SmokeEffect.prefab");
-            GameObject pMetalImp = AssetDatabase.LoadAssetAtPath<GameObject>($"{ppBase}/Weapon Effects/Prefabs/MetalImpacts.prefab");
-            GameObject pStoneImp = AssetDatabase.LoadAssetAtPath<GameObject>($"{ppBase}/Weapon Effects/Prefabs/StoneImpacts.prefab");
-
-            GameObject[] allPackPrefabs = { pSmallExp, pBigExp, pMedFlames, pLargeFlames, pSmoke, pMetalImp, pStoneImp };
-            int upgradedMats = AuditAndUpgradeParticlePackMaterialsForURP(allPackPrefabs, sb);
-            sb.AppendLine($"URP Particle Pack shader audit complete (upgraded {upgradedMats} legacy material(s)).");
-
-            // 6. Wire GameScene.unity: SeaDynamicAudio, GameMusicController ducking, CameraWaterSplashOverlay, SeaVfxCatalog
+            // 3. Wire GameScene.unity: SeaDynamicAudio + Restored GameMusicController + Remove SeaVfxCatalog
             Scene scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
 
-            GameObject mgr = GameObject.Find("Manager");
-
-            // 6a. Wire new hull impact clips & ensure engine loops are wired in SeaDynamicAudio
             SeaDynamicAudioController seaAudio = UnityEngine.Object.FindFirstObjectByType<SeaDynamicAudioController>(FindObjectsInactive.Include);
             if (seaAudio != null)
             {
@@ -921,73 +856,42 @@ public static class SeaAudioAndShieldUpgrader
                 aso.FindProperty("usvEngineClip").objectReferenceValue = LoadSeaClip("USV_Waterjet_Loop.wav");
 
                 SerializedProperty bumpArr = aso.FindProperty("hullBumpClips");
-                AudioClip woodBump = LoadSeaClip("Hull_Bump_Wood.wav");
-                AudioClip metalBump = LoadSeaClip("Hull_Bump_Metal.wav");
                 bumpArr.arraySize = 2;
-                bumpArr.GetArrayElementAtIndex(0).objectReferenceValue = woodBump;
-                bumpArr.GetArrayElementAtIndex(1).objectReferenceValue = metalBump;
-
+                bumpArr.GetArrayElementAtIndex(0).objectReferenceValue = LoadSeaClip("Hull_Bump_Wood.wav");
+                bumpArr.GetArrayElementAtIndex(1).objectReferenceValue = LoadSeaClip("Hull_Bump_Metal.wav");
                 aso.FindProperty("hullRockScrapeClip").objectReferenceValue = LoadSeaClip("Hull_Rock_Scrape.wav");
                 aso.FindProperty("hullHeavyCrunchClip").objectReferenceValue = LoadSeaClip("Hull_Heavy_Crunch.wav");
                 aso.ApplyModifiedPropertiesWithoutUndo();
                 EditorUtility.SetDirty(seaAudio);
-                sb.AppendLine("Wired boosted Engine clips + 4 real Hull Impact/Scrape clips into SeaDynamicAudio.");
+                sb.AppendLine("Wired clean non-bubbling Speedboat & USV engines + 4 real Hull Impact clips into SeaDynamicAudio.");
             }
 
-            // 6b. Duck background music cleanly so Speedboat & USV engines are unmistakably loud & punchy!
+            // Restore strong, clear Gameplay Background Music alongside the engines!
             GameMusicController musicCtrl = UnityEngine.Object.FindFirstObjectByType<GameMusicController>(FindObjectsInactive.Include);
             if (musicCtrl != null)
             {
                 SerializedObject mso = new SerializedObject(musicCtrl);
-                mso.FindProperty("waitingVolume").floatValue = 0.26f;
-                mso.FindProperty("gameVolume").floatValue = 0.30f;
+                mso.FindProperty("waitingVolume").floatValue = 0.48f;
+                mso.FindProperty("gameVolume").floatValue = 0.78f;
                 mso.ApplyModifiedPropertiesWithoutUndo();
                 EditorUtility.SetDirty(musicCtrl);
-                sb.AppendLine("Balanced GameMusicController (waiting=0.26, game=0.30) so vessel engines stand out clearly.");
+                sb.AppendLine("Restored GameMusicController volumes (waiting=0.48, game=0.78) with WebGL autoplay unlock.");
             }
 
-            // 6c. Wire persistent CameraWaterSplashOverlay with CameraLensDroplet.mat so WebGL never strips the shader!
-            CameraWaterSplashController splashCtrl = UnityEngine.Object.FindFirstObjectByType<CameraWaterSplashController>(FindObjectsInactive.Include);
-            if (splashCtrl == null)
+            // Remove SeaVfxCatalog (Particle Pack fire prefabs) cleanly from GameScene
+            GameObject oldVfxCat = GameObject.Find("SeaVfxCatalog");
+            if (oldVfxCat != null)
             {
-                GameObject spGo = new GameObject("CameraWaterSplashOverlay");
-                splashCtrl = spGo.AddComponent<CameraWaterSplashController>();
+                UnityEngine.Object.DestroyImmediate(oldVfxCat);
+                sb.AppendLine("Removed SeaVfxCatalog (Particle Pack fire prefabs) from GameScene.");
             }
-            if (dropletMat != null)
-            {
-                SerializedObject spso = new SerializedObject(splashCtrl);
-                spso.FindProperty("dropletRefractionMaterial").objectReferenceValue = dropletMat;
-                spso.ApplyModifiedPropertiesWithoutUndo();
-                EditorUtility.SetDirty(splashCtrl);
-                sb.AppendLine("Wired CameraWaterSplashOverlay with CameraLensDroplet.mat in GameScene.");
-            }
-
-            // 6d. Wire SeaVfxCatalog with all 7 Unity Particle Pack prefabs!
-            SeaVfxCatalog vfxCat = UnityEngine.Object.FindFirstObjectByType<SeaVfxCatalog>(FindObjectsInactive.Include);
-            if (vfxCat == null)
-            {
-                GameObject vfxGo = new GameObject("SeaVfxCatalog");
-                if (mgr != null) vfxGo.transform.SetParent(mgr.transform, false);
-                vfxCat = vfxGo.AddComponent<SeaVfxCatalog>();
-            }
-            SerializedObject vso = new SerializedObject(vfxCat);
-            vso.FindProperty("smallExplosionPrefab").objectReferenceValue = pSmallExp;
-            vso.FindProperty("bigExplosionPrefab").objectReferenceValue = pBigExp;
-            vso.FindProperty("mediumFlamesPrefab").objectReferenceValue = pMedFlames;
-            vso.FindProperty("largeFlamesPrefab").objectReferenceValue = pLargeFlames;
-            vso.FindProperty("smokeEffectPrefab").objectReferenceValue = pSmoke;
-            vso.FindProperty("metalImpactsPrefab").objectReferenceValue = pMetalImp;
-            vso.FindProperty("stoneImpactsPrefab").objectReferenceValue = pStoneImp;
-            vso.ApplyModifiedPropertiesWithoutUndo();
-            EditorUtility.SetDirty(vfxCat);
-            sb.AppendLine("Wired SeaVfxCatalog in GameScene with 7 Unity Particle Pack prefabs.");
 
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
             sb.AppendLine("STATUS: SUCCESS");
-            Debug.Log("[SeaAudioAndShieldUpgrader] VFX + Audio + Refraction Droplets Upgrade SUCCESS!");
+            Debug.Log("[SeaAudioAndShieldUpgrader] Clean Engine Audio + Game Music + Fire Removal SUCCESS!");
         }
         catch (Exception ex)
         {
@@ -999,59 +903,5 @@ public static class SeaAudioAndShieldUpgrader
             Directory.CreateDirectory("Temp");
             File.WriteAllText(ReportPath, sb.ToString());
         }
-    }
-
-    private static int AuditAndUpgradeParticlePackMaterialsForURP(GameObject[] prefabs, StringBuilder sb)
-    {
-        Shader urpUnlit = Shader.Find("Universal Render Pipeline/Particles/Unlit");
-        if (urpUnlit == null) return 0;
-
-        int upgraded = 0;
-        var visited = new System.Collections.Generic.HashSet<Material>();
-
-        foreach (GameObject prefab in prefabs)
-        {
-            if (prefab == null) continue;
-            ParticleSystemRenderer[] renderers = prefab.GetComponentsInChildren<ParticleSystemRenderer>(true);
-            foreach (ParticleSystemRenderer r in renderers)
-            {
-                if (r == null) continue;
-                Material[] mats = r.sharedMaterials;
-                for (int i = 0; i < mats.Length; i++)
-                {
-                    Material m = mats[i];
-                    if (m == null || !visited.Add(m)) continue;
-
-                    string shName = m.shader != null ? m.shader.name : "NULL";
-                    bool isUrp = shName.StartsWith("Universal Render Pipeline/", StringComparison.OrdinalIgnoreCase)
-                              || shName.StartsWith("Shader Graphs/", StringComparison.OrdinalIgnoreCase)
-                              || shName.StartsWith("Custom/", StringComparison.OrdinalIgnoreCase);
-
-                    if (!isUrp)
-                    {
-                        Texture tex = m.HasProperty("_MainTex") ? m.GetTexture("_MainTex") : null;
-                        Color tint = m.HasProperty("_TintColor") ? m.GetColor("_TintColor")
-                                   : (m.HasProperty("_Color") ? m.GetColor("_Color") : Color.white);
-                        bool additive = shName.IndexOf("Additive", StringComparison.OrdinalIgnoreCase) >= 0;
-
-                        m.shader = urpUnlit;
-                        if (tex != null && m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", tex);
-                        if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", tint);
-                        if (m.HasProperty("_Surface")) m.SetFloat("_Surface", 1f);
-                        if (m.HasProperty("_Blend")) m.SetFloat("_Blend", additive ? 2f : 0f);
-                        if (m.HasProperty("_SrcBlend")) m.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha);
-                        if (m.HasProperty("_DstBlend")) m.SetInt("_DstBlend", (int)(additive ? BlendMode.One : BlendMode.OneMinusSrcAlpha));
-                        if (m.HasProperty("_ZWrite")) m.SetInt("_ZWrite", 0);
-                        m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-                        if (additive) m.EnableKeyword("_BLENDMODE_ADD");
-                        m.renderQueue = 3000;
-                        EditorUtility.SetDirty(m);
-                        upgraded++;
-                        sb.AppendLine($"  Upgraded ParticlePack material '{m.name}' from '{shName}' -> URP Particles/Unlit (additive={additive}).");
-                    }
-                }
-            }
-        }
-        return upgraded;
     }
 }

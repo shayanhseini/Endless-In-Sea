@@ -7,26 +7,27 @@ public class GameMusicController : MonoBehaviour
     [SerializeField] private AudioSource waitingSource;
     [SerializeField] private AudioSource gameSource;
 
-
     [Header("Volume")]
     [SerializeField, Range(0f, 1f)]
-    private float waitingVolume = 1f;
+    private float waitingVolume = 0.48f;
 
     [SerializeField, Range(0f, 1f)]
-    private float gameVolume = 1f;
-
+    private float gameVolume = 0.74f;
 
     [Header("Crossfade")]
-    [SerializeField] private float fadeDuration = 2f;
-
+    [SerializeField] private float fadeDuration = 1.0f;
 
     private Coroutine crossfadeCoroutine;
-
+    private bool inGameplayState;
 
     private void Awake()
     {
+        inGameplayState = false;
+
         if (waitingSource != null && waitingSource.clip != null)
         {
+            if (waitingSource.clip.loadState != AudioDataLoadState.Loaded)
+                waitingSource.clip.LoadAudioData();
             waitingSource.volume = waitingVolume;
             waitingSource.loop = true;
             waitingSource.Play();
@@ -34,135 +35,105 @@ public class GameMusicController : MonoBehaviour
 
         if (gameSource != null && gameSource.clip != null)
         {
+            if (gameSource.clip.loadState != AudioDataLoadState.Loaded)
+                gameSource.clip.LoadAudioData();
             gameSource.volume = 0f;
             gameSource.loop = true;
-            gameSource.Play();
+            gameSource.Stop();
         }
     }
 
+    private void Update()
+    {
+        // WebGL autoplay unlock recovery: ensure whichever track belongs to the current state actually plays
+        // once the user interacts with the page (browsers block Play() called during Awake before click).
+        if (Time.timeScale <= 0.01f)
+            return;
+
+        AudioSource active = inGameplayState ? gameSource : waitingSource;
+        float targetVol = inGameplayState ? gameVolume : waitingVolume;
+        if (active != null && active.clip != null)
+        {
+            if (!active.isPlaying)
+                active.Play();
+            if (crossfadeCoroutine == null && active.volume < targetVol * 0.95f)
+                active.volume = targetVol;
+        }
+    }
 
     private void OnEnable()
     {
         GameEvents.GameStarted += SwitchToGameMusic;
         GameEvents.GameOver += SwitchToWaitingMusic;
+        GameEvents.Victory += SwitchToWaitingMusic;
     }
-
 
     private void OnDisable()
     {
         GameEvents.GameStarted -= SwitchToGameMusic;
         GameEvents.GameOver -= SwitchToWaitingMusic;
+        GameEvents.Victory -= SwitchToWaitingMusic;
     }
-
 
     private void SwitchToGameMusic()
     {
-        Crossfade(
-            waitingSource,
-            gameSource,
-            waitingVolume,
-            gameVolume
-        );
+        inGameplayState = true;
+        Crossfade(waitingSource, gameSource, waitingVolume, gameVolume);
     }
-
 
     private void SwitchToWaitingMusic()
     {
-        Crossfade(
-            gameSource,
-            waitingSource,
-            gameVolume,
-            waitingVolume
-        );
+        inGameplayState = false;
+        Crossfade(gameSource, waitingSource, gameVolume, waitingVolume);
     }
 
-
-    private void Crossfade(
-        AudioSource from,
-        AudioSource to,
-        float fromVolume,
-        float toVolume)
+    private void Crossfade(AudioSource from, AudioSource to, float fromVolume, float toVolume)
     {
         if (crossfadeCoroutine != null)
             StopCoroutine(crossfadeCoroutine);
 
-
-        crossfadeCoroutine =
-            StartCoroutine(
-                CrossfadeCoroutine(
-                    from,
-                    to,
-                    fromVolume,
-                    toVolume
-                )
-            );
+        crossfadeCoroutine = StartCoroutine(CrossfadeCoroutine(from, to, fromVolume, toVolume));
     }
 
-
-    private IEnumerator CrossfadeCoroutine(
-        AudioSource from,
-        AudioSource to,
-        float fromVolume,
-        float toVolume)
+    private IEnumerator CrossfadeCoroutine(AudioSource from, AudioSource to, float fromVolume, float toVolume)
     {
-        if (!to.isPlaying)
-            to.Play();
-
-
-        float startFromVolume =
-            from.volume;
-
-        float startToVolume =
-            to.volume;
-
-
-        float elapsed = 0f;
-
-
-        while (elapsed < fadeDuration)
+        if (to != null && to.clip != null)
         {
-            elapsed += Time.deltaTime;
+            if (to.clip.loadState != AudioDataLoadState.Loaded)
+                to.clip.LoadAudioData();
+            to.loop = true;
+            if (!to.isPlaying)
+                to.Play();
+        }
 
+        float startFromVolume = from != null ? from.volume : 0f;
+        float startToVolume = to != null ? to.volume : 0f;
+        float elapsed = 0f;
+        float dur = Mathf.Max(0.1f, fadeDuration);
 
-            float t =
-                Mathf.Clamp01(
-                    elapsed / fadeDuration
-                );
+        while (elapsed < dur)
+        {
+            elapsed += Time.unscaledDeltaTime;
+            float t = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / dur));
 
-
-            t = Mathf.SmoothStep(
-                0f,
-                1f,
-                t
-            );
-
-
-            from.volume =
-                Mathf.Lerp(
-                    startFromVolume,
-                    0f,
-                    t
-                );
-
-
-            to.volume =
-                Mathf.Lerp(
-                    startToVolume,
-                    toVolume,
-                    t
-                );
-
+            if (from != null) from.volume = Mathf.Lerp(startFromVolume, 0f, t);
+            if (to != null) to.volume = Mathf.Lerp(startToVolume, toVolume, t);
 
             yield return null;
         }
 
+        if (from != null)
+        {
+            from.volume = 0f;
+            from.Stop();
+        }
 
-        from.volume = 0f;
-        to.volume = toVolume;
-
-
-        from.Stop();
-
+        if (to != null)
+        {
+            to.volume = toVolume;
+            if (!to.isPlaying && to.clip != null)
+                to.Play();
+        }
 
         crossfadeCoroutine = null;
     }

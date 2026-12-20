@@ -4,8 +4,7 @@ using UnityEngine;
 /// Attached to island side coastlines in forked sea chunks.
 /// Instead of frustrating webcam-jitter instant deaths when grazing an island edge,
 /// smoothly deflects the vessel back into the open channel while playing tactile non-lethal
-/// hull-bump & rock-scrape audio, camera impact jolt, lens sea-spray, and Unity Particle Pack
-/// rock/metal impact sparks!
+/// hull-bump & rock-scrape audio, subtle camera jolt, and localized lens sea-spray.
 /// </summary>
 public class SeaIslandDeflector : MonoBehaviour
 {
@@ -67,22 +66,15 @@ public class SeaIslandDeflector : MonoBehaviour
         if (Mathf.Abs(dir) < 0.01f)
             dir = vessel.transform.position.x >= transform.position.x ? 1f : -1f;
 
-        float intensity = isInitialContact ? 0.92f : 0.62f;
+        float intensity = isInitialContact ? 0.90f : 0.58f;
 
-        // 1. Real non-lethal hull bump + rocky shoreline scrape sound!
+        // Non-lethal hull bump + rocky shoreline scrape sound!
         SeaDynamicAudioController.PlayHullBump(intensity, isRockScrape: true, isUsv: isUsv);
 
-        // 2. Unity Particle Pack rock/metal scrape sparks right on the hull contact side
-        Vector3 contactPos = vessel.transform.position + new Vector3(-dir * 1.1f, 0.35f, 0.6f);
-        SeaVfxCatalog.SpawnScrapeImpact(contactPos, new Vector3(dir, 0.45f, -0.3f), isRock: true);
-        if (isInitialContact)
-            SeaVfxCatalog.SpawnScrapeImpact(contactPos + Vector3.up * 0.25f, new Vector3(dir, 0.6f, 0f), isRock: false);
-
-        // 3. Tactile micro camera jolt & localized sea-spray splash on the impact side of the lens
         PlaneCameraController cam = FindFirstObjectByType<PlaneCameraController>();
         if (cam != null)
-            cam.AddImpulseShake(isInitialContact ? 0.18f : 0.10f, isInitialContact ? 0.20f : 0.14f);
+            cam.AddImpulseShake(isInitialContact ? 0.16f : 0.09f, isInitialContact ? 0.18f : 0.12f);
 
-        CameraWaterSplashController.TriggerWaveSplash(isInitialContact ? 0.72f : 0.44f, isUsv, -dir);
+        CameraWaterSplashController.TriggerWaveSplash(isInitialContact ? 0.68f : 0.40f, isUsv, -dir);
     }
 }

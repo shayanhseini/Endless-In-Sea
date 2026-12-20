@@ -3612,57 +3612,6 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 143754034}
   m_Mesh: {fileID: 4300000, guid: 249f424719c837542ad9c5755e00a09b, type: 2}
---- !u!1 &151256039
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 151256040}
-  - component: {fileID: 151256041}
-  m_Layer: 0
-  m_Name: SeaVfxCatalog
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &151256040
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 151256039}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 8249100717123085968}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &151256041
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 151256039}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 32d643d5c172ffa49bd32f544f00e499, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::SeaVfxCatalog
-  smallExplosionPrefab: {fileID: 1828176872806910, guid: 64891a0eb28db934898420d80ca07cb3, type: 3}
-  bigExplosionPrefab: {fileID: 1121192042590650, guid: e1b08032bec16ba4eb1ae23cbd572664, type: 3}
-  mediumFlamesPrefab: {fileID: 1478314613700728, guid: be6847dd39ab95f4daa2ed98e4f90564, type: 3}
-  largeFlamesPrefab: {fileID: 1901245927194888, guid: bb98861c48ad2024ca93498c7dd93a6c, type: 3}
-  smokeEffectPrefab: {fileID: 1273915125232972, guid: 73767e07adddc394d82b994801f89bbb, type: 3}
-  metalImpactsPrefab: {fileID: 1892351807075712, guid: 44be68b4fc4366142a9cd1ae1f761ea4, type: 3}
-  stoneImpactsPrefab: {fileID: 1341869769842038, guid: 8b7a1ffda5bb7474b8fae646c45ce7b4, type: 3}
 --- !u!1 &156382561
 GameObject:
   m_ObjectHideFlags: 0
@@ -12552,8 +12501,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::GameMusicController
   waitingSource: {fileID: 654212993}
   gameSource: {fileID: 333628630}
-  waitingVolume: 0.26
-  gameVolume: 0.3
+  waitingVolume: 0.48
+  gameVolume: 0.78
   fadeDuration: 1
 --- !u!1 &558713146
 GameObject:
@@ -55504,7 +55453,6 @@ Transform:
   - {fileID: 1564579043}
   - {fileID: 829417022}
   - {fileID: 1289269099}
-  - {fileID: 151256040}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &8270941369986301637

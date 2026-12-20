@@ -35,13 +35,9 @@ public class SeaDynamicAudioController : MonoBehaviour
     [SerializeField] private AudioClip targetLockPingClip;
 
     private AudioSource engineSource;
-    private AudioSource engineBodySource;
     private AudioSource seaRushSource;
     private AudioSource shieldHumSource;
     private AudioSource sfxSource;
-
-    private AudioClip synthSpeedboatBodyClip;
-    private AudioClip synthUsvBodyClip;
 
     private readonly List<AudioClip> runtimeSynthesizedClips = new List<AudioClip>();
 
@@ -154,15 +150,10 @@ public class SeaDynamicAudioController : MonoBehaviour
         PreloadClip(hullRockScrapeClip);
         PreloadClip(hullHeavyCrunchClip);
 
-        // Layered low-mid harmonic engine body so Speedboat twin-outboard & USV waterjet are loud & felt!
-        synthSpeedboatBodyClip = RegisterSynth(SynthesizeSpeedboatEngineLoop(2.0f));
-        synthUsvBodyClip = RegisterSynth(SynthesizeUsvWaterjetLoop(2.0f));
-
-        engineSource = CreateSource("EngineLoop", loop: true, volume: 0.52f, priority: 40);
-        engineBodySource = CreateSource("EngineBodySubLoop", loop: true, volume: 0.24f, priority: 45);
+        engineSource = CreateSource("EngineLoop", loop: true, volume: 0.44f, priority: 40);
         seaRushSource = CreateSource("SeaRushLoop", loop: true, volume: 0.12f, priority: 100);
         shieldHumSource = CreateSource("ShieldHumLoop", loop: true, volume: 0f, priority: 105);
-        sfxSource = CreateSource("SeaSfxOneShot", loop: false, volume: 0.92f, priority: 60);
+        sfxSource = CreateSource("SeaSfxOneShot", loop: false, volume: 0.90f, priority: 60);
 
         currentAudioVessel = VesselSelectionManager.SelectedVessel;
         ApplyVesselEngineClip(currentAudioVessel);
@@ -219,53 +210,28 @@ public class SeaDynamicAudioController : MonoBehaviour
         currentAudioVessel = type;
         ApplyVesselEngineClip(type);
 
-        // Instant energetic rev-up kick when switching vessels on Start Menu so player clearly hears the difference!
+        // Clean rev-up preview kick when switching vessels on Start Menu
         if (changed && engineSource != null)
         {
-            engineSource.pitch = type == VesselType.USV ? 1.06f : 1.16f;
-            engineSource.volume = 0.92f;
-            if (engineBodySource != null)
-            {
-                engineBodySource.pitch = engineSource.pitch;
-                engineBodySource.volume = 0.44f;
-            }
+            engineSource.pitch = type == VesselType.USV ? 1.04f : 0.96f;
+            engineSource.volume = 0.72f;
         }
     }
 
     private void ApplyVesselEngineClip(VesselType type)
     {
-        if (engineSource != null)
-        {
-            AudioClip targetClip = type == VesselType.USV ? usvEngineClip : speedboatEngineClip;
-            if (targetClip != null)
-            {
-                if (engineSource.clip != targetClip)
-                {
-                    engineSource.clip = targetClip;
-                    engineSource.Play();
-                }
-                else if (!engineSource.isPlaying)
-                {
-                    engineSource.Play();
-                }
-            }
-        }
+        if (engineSource == null) return;
+        AudioClip targetClip = type == VesselType.USV ? usvEngineClip : speedboatEngineClip;
+        if (targetClip == null) return;
 
-        if (engineBodySource != null)
+        if (engineSource.clip != targetClip)
         {
-            AudioClip bodyClip = type == VesselType.USV ? synthUsvBodyClip : synthSpeedboatBodyClip;
-            if (bodyClip != null)
-            {
-                if (engineBodySource.clip != bodyClip)
-                {
-                    engineBodySource.clip = bodyClip;
-                    engineBodySource.Play();
-                }
-                else if (!engineBodySource.isPlaying)
-                {
-                    engineBodySource.Play();
-                }
-            }
+            engineSource.clip = targetClip;
+            engineSource.Play();
+        }
+        else if (!engineSource.isPlaying)
+        {
+            engineSource.Play();
         }
     }
 
@@ -278,8 +244,6 @@ public class SeaDynamicAudioController : MonoBehaviour
         {
             float fade = Time.unscaledDeltaTime * 3.0f;
             engineSource.volume = Mathf.MoveTowards(engineSource.volume, 0f, fade);
-            if (engineBodySource != null)
-                engineBodySource.volume = Mathf.MoveTowards(engineBodySource.volume, 0f, fade);
             seaRushSource.volume = Mathf.MoveTowards(seaRushSource.volume, 0f, fade);
             if (shieldHumSource != null)
                 shieldHumSource.volume = Mathf.MoveTowards(shieldHumSource.volume, 0f, fade);
@@ -289,8 +253,6 @@ public class SeaDynamicAudioController : MonoBehaviour
         // WebGL autoplay unlock recovery: ensure continuous loops resume once user interacts
         if (engineSource.clip != null && !engineSource.isPlaying)
             engineSource.Play();
-        if (engineBodySource != null && engineBodySource.clip != null && !engineBodySource.isPlaying)
-            engineBodySource.Play();
         if (seaRushSource.clip != null && !seaRushSource.isPlaying)
             seaRushSource.Play();
         if (shieldHumSource != null && shieldHumSource.clip != null && !shieldHumSource.isPlaying)
@@ -312,45 +274,35 @@ public class SeaDynamicAudioController : MonoBehaviour
         float dt = Time.deltaTime;
         float smooth = 1f - Mathf.Exp(-6.5f * dt);
 
-        // 1. Loud, Punchy, Distinct Vessel Engine Acoustics (dual-layered real recording + low-mid body):
-        //    - Speedboat (قایق تندرو): throaty twin-outboard roar + responsive RPM sweep on turns & Boost
-        //    - USV (شهپاد): deep muscular stealth waterjet/turbine thrust + pressurized jet surge
+        // 1. Clean, Loud, Distinct Real Vessel Engine Acoustics (ZERO synthetic bubbling/gurgling!):
+        //    - Speedboat (قایق تندرو): clean sporty combustion outboard engine pitched deep-sporty (0.72..1.16)
+        //    - USV (شهپاد): clean deep stealth naval turbine / waterjet hum (0.90..1.24)
         float targetEnginePitch;
         float targetEngineVol;
-        float targetBodyVol;
         if (!isPlaying)
         {
-            targetEnginePitch = isUsv ? 0.88f : 0.80f;
-            targetEngineVol = isUsv ? 0.48f : 0.56f;
-            targetBodyVol = isUsv ? 0.22f : 0.26f;
+            targetEnginePitch = isUsv ? 0.88f : 0.68f;
+            targetEngineVol = isUsv ? 0.36f : 0.40f;
         }
         else if (isUsv)
         {
-            targetEnginePitch = Mathf.Lerp(0.92f, 1.24f, speedNorm) + steerLoad * 0.06f + (isBoosting ? 0.16f : 0f);
-            targetEngineVol = Mathf.Clamp01(0.80f + speedNorm * 0.14f + steerLoad * 0.05f + (isBoosting ? 0.08f : 0f));
-            targetBodyVol = Mathf.Clamp01(0.38f + speedNorm * 0.14f + steerLoad * 0.05f + (isBoosting ? 0.08f : 0f));
+            targetEnginePitch = Mathf.Lerp(0.92f, 1.22f, speedNorm) + steerLoad * 0.05f + (isBoosting ? 0.14f : 0f);
+            targetEngineVol = Mathf.Clamp01(0.68f + speedNorm * 0.14f + steerLoad * 0.04f + (isBoosting ? 0.08f : 0f));
         }
         else
         {
-            targetEnginePitch = Mathf.Lerp(0.86f, 1.46f, speedNorm) + steerLoad * 0.18f + (isBoosting ? 0.24f : 0f);
-            targetEngineVol = Mathf.Clamp01(0.88f + speedNorm * 0.10f + steerLoad * 0.05f + (isBoosting ? 0.08f : 0f));
-            targetBodyVol = Mathf.Clamp01(0.42f + speedNorm * 0.14f + steerLoad * 0.07f + (isBoosting ? 0.10f : 0f));
+            targetEnginePitch = Mathf.Lerp(0.74f, 1.12f, speedNorm) + steerLoad * 0.12f + (isBoosting ? 0.18f : 0f);
+            targetEngineVol = Mathf.Clamp01(0.70f + speedNorm * 0.14f + steerLoad * 0.05f + (isBoosting ? 0.08f : 0f));
         }
 
-        float engineSmooth = 1f - Mathf.Exp((isUsv ? -5.2f : -8.5f) * dt);
+        float engineSmooth = 1f - Mathf.Exp((isUsv ? -5.2f : -8.0f) * dt);
         engineSource.pitch = Mathf.Lerp(engineSource.pitch, targetEnginePitch, engineSmooth);
         engineSource.volume = Mathf.Lerp(engineSource.volume, targetEngineVol, smooth);
 
-        if (engineBodySource != null)
-        {
-            engineBodySource.pitch = Mathf.Lerp(engineBodySource.pitch, targetEnginePitch * (isUsv ? 0.96f : 0.92f), engineSmooth);
-            engineBodySource.volume = Mathf.Lerp(engineBodySource.volume, targetBodyVol, smooth);
-        }
-
-        // 2. Real ocean surf & hull-rush ambience (kept comfortably below vessel engines so motors shine!)
+        // 2. Real ocean surf & hull-rush ambience (subtle, never masks engine or music)
         float targetSeaVol = isPlaying
-            ? ((isUsv ? 0.15f : 0.20f) + speedNorm * (isUsv ? 0.11f : 0.15f) + steerLoad * (isUsv ? 0.03f : 0.08f) + (isBoosting ? 0.05f : 0f))
-            : 0.12f;
+            ? ((isUsv ? 0.14f : 0.18f) + speedNorm * (isUsv ? 0.10f : 0.14f) + steerLoad * (isUsv ? 0.03f : 0.07f) + (isBoosting ? 0.05f : 0f))
+            : 0.10f;
         float targetSeaPitch = isPlaying
             ? ((isUsv ? 0.96f : 0.88f) + speedNorm * 0.26f + steerLoad * (isUsv ? 0.06f : 0.12f))
             : 0.86f;
