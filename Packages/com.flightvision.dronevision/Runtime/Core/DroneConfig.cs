@@ -64,16 +64,24 @@ namespace DroneVision.Core
         public double resetMs = 2500;
         public double filterResetGapMs = 200;
         public bool invert = false;
-        // crowd: who becomes the player, and keeping that same person (OperatorTracker)
-        public double stageZone = 0.8;
-        public double minOperatorScale = 0.04;
-        public double jumpBase = 0.8;
-        public double jumpPerSec = 3.0;
-        public double scaleMin = 0.6;
-        public double scaleMax = 1.65;
-        public double colorWeight = 3;
-        public double colorVeto = 0.18;
-        public double reacquireMs = 1000;
+        // crowd / exhibition kiosk: who becomes the player, and keeping that same person locked (OperatorTracker)
+        public double stageZone = 0.54;
+        public double minOperatorScale = 0.105;
+        /// <summary>Always enforce minOperatorScale (even for a lone distant passerby in an exhibition hall).</summary>
+        public bool strictForegroundGate = true;
+        /// <summary>Score multiplier for a candidate who already has both hands raised in steering-wheel pose.</summary>
+        public double intentHandsBoost = 1.55;
+        /// <summary>Reject a candidate whose shoulder scale drops below this ratio of the locked player's foreground anchor.</summary>
+        public double antiBackgroundScaleRatio = 0.78;
+        /// <summary>Cost reduction for keeping track of the candidate whose hands remain raised during a crowd crossing.</summary>
+        public double handsContinuityBonus = 0.28;
+        public double jumpBase = 0.65;
+        public double jumpPerSec = 2.4;
+        public double scaleMin = 0.72;
+        public double scaleMax = 1.42;
+        public double colorWeight = 3.5;
+        public double colorVeto = 0.17;
+        public double reacquireMs = 1100;
 
         public DroneConfig Clone()
         {

@@ -553,7 +553,7 @@ public static class BuildWebGL
                 Debug.Log("[BuildWebGL] Added SeaWebcamWheelTracker to DroneVision GameObject.");
             }
 
-            // Enforce Steering Wheel CV defaults (for both Native Unity WebCamTexture and WebGL MediaPipe)
+            // Enforce Exhibition Multi-Person Crowd Lock + Steering Wheel CV defaults
             var vision = existing.GetComponent<DroneVision.DroneVisionInput>();
             vision.cameraWidth = 640;
             vision.cameraHeight = 360;
@@ -561,7 +561,12 @@ public static class BuildWebGL
             vision.modelDelegate = "auto";
             vision.maxFps = 20;
             vision.startupDelaySeconds = 0.5f;
-            vision.numPoses = 1;
+            vision.numPoses = 3; // Exhibition Crowd Mode: track up to 3 people so OperatorTracker locks ONLY onto foreground player!
+
+            // Exhibition podium & foreground depth gate (ignores background passersby and side spectators)
+            vision.stageZone = 0.54f;
+            vision.minPlayerSize = 0.105f;
+            vision.strictForegroundGate = true;
 
             // Steering wheel mode settings (left/right rotation angle, no vertical pitch)
             vision.steeringWheelMode = true;
@@ -569,7 +574,7 @@ public static class BuildWebGL
             vision.wheelEnterDeg = 12f;
             vision.wheelFullDeg = 35f;
             vision.holdLine = 0.98f;
-            vision.lockMs = 350f;
+            vision.lockMs = 420f;
             vision.lockGraceMs = 1200f;
             vision.invert = false;
 

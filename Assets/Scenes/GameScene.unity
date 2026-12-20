@@ -40868,7 +40868,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: DroneVision.Runtime::DroneVision.DroneVisionInput
   model: auto
   modelDelegate: auto
-  numPoses: 1
+  numPoses: 3
   maxFps: 20
   startupDelaySeconds: 0.5
   cameraWidth: 640
@@ -40886,12 +40886,13 @@ MonoBehaviour:
   rollEnter: 0.5
   upMargin: 0.25
   downMargin: 0.3
-  lockMs: 350
+  lockMs: 420
   lockGraceMs: 1200
   holdLine: 0.98
   invert: 0
-  stageZone: 0.8
-  minPlayerSize: 0.04
+  stageZone: 0.54
+  minPlayerSize: 0.105
+  strictForegroundGate: 1
   keyRight: 100
   keyLeft: 97
   keyUp: 119

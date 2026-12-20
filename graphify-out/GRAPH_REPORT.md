@@ -1,18 +1,18 @@
 # Graph Report - Scripts  (2026-12-20)
 
 ## Corpus Check
-- 71 files · ~42,837 words
+- 71 files · ~43,140 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 91 file(s) not represented in the graph (top: .meta 91)
 - WARNING: 91 of 162 files seen (56%) have no supported extractor and are missing from this graph entirely. It may look complete while representing only part of the codebase.
 
 ## Summary
-- 965 nodes · 2299 edges · 43 communities (20 shown, 23 thin omitted)
+- 965 nodes · 2300 edges · 43 communities (20 shown, 23 thin omitted)
 - Extraction: 95% EXTRACTED · 5% INFERRED · 0% AMBIGUOUS · INFERRED: 119 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `751fee8e`
+- Built from commit: `724dfa34`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -26,12 +26,12 @@
 - CameraTransitionController
 - SeaWebcamWheelTracker
 - UIManager
-- SeaCombatHUDFeedback
 - GameDurationProgress
+- SeaCombatHUDFeedback
 - SeaWaveField
-- CameraWaterSplashController
 - DifficultyManager
 - Missile
+- CameraWaterSplashController
 - WorldMovementManager
 - GameManager
 - PlaneController
@@ -111,18 +111,18 @@ Cohesion: 0.09
 Nodes (8): CameraTransitionController, IsTransitioning, PendingTopVisionArrival, PendingTopVisionRestartArrival, PlaneCameraController, DroneHover, DroneTargetMover, BasePosition
 
 ### Community 7 - "SeaWebcamWheelTracker"
-Cohesion: 0.09
+Cohesion: 0.10
 Nodes (4): SeaWebcamWheelTracker, HasWebcamHardware, IsCameraRunning, TrackingEnabled
+
+### Community 9 - "GameDurationProgress"
+Cohesion: 0.16
+Nodes (3): GameDurationProgress, LensDroplet, MistPuff
 
 ### Community 11 - "SeaWaveField"
 Cohesion: 0.09
 Nodes (6): SeaFloatingItem, SeaWaveField, Instance, ScrolledDistance, SeaLevel, FinalSequenceController
 
-### Community 12 - "CameraWaterSplashController"
-Cohesion: 0.15
-Nodes (4): CameraWaterSplashController, Instance, LensDroplet, MistPuff
-
-### Community 13 - "DifficultyManager"
+### Community 12 - "DifficultyManager"
 Cohesion: 0.10
 Nodes (17): DifficultyManager, CoinCount, CurrentDifficulty, CurrentProgress, EasyBaseSpeed, EasyMaxSpeed, HardBaseSpeed, HardMaxSpeed (+9 more)
 
@@ -179,12 +179,12 @@ _Questions this graph is uniquely positioned to answer:_
 - **What connects `IsActivelyHoming`, `PendingTopVisionArrival`, `PendingTopVisionRestartArrival` to the rest of the system?**
   _93 weakly-connected nodes found - possible missing edges._
 - **Should `SeaUIController` be split into smaller, more focused modules?**
-  _Cohesion score 0.06329113924050633 - nodes in this community are weakly interconnected._
-- **Why does `GameManager` connect `GameManager` to `SeaUIController`, `ShieldController`, `GameObject`, `WorldChunk`, `unityengine`, `GameAudioController`, `CameraTransitionController`, `UIManager`, `SeaCombatHUDFeedback`, `GameDurationProgress`, `WorldMovementManager`, `SeaWorldCurvatureController`, `SpeedPowerUpController`, `MonoBehaviour`, `WorldChunk.ResetContent`, `GameEvents`, `GameManager.GameOver`, `FadeController`, `Coin`, `GameManager.RestartGame`, `GameState`?**
+  _Cohesion score 0.06234567901234568 - nodes in this community are weakly interconnected._
+- **Why does `GameManager` connect `GameManager` to `SeaUIController`, `ShieldController`, `GameObject`, `WorldChunk`, `unityengine`, `GameAudioController`, `CameraTransitionController`, `UIManager`, `GameDurationProgress`, `SeaCombatHUDFeedback`, `WorldMovementManager`, `SeaWorldCurvatureController`, `SpeedPowerUpController`, `MonoBehaviour`, `WorldChunk.ResetContent`, `GameEvents`, `GameManager.GameOver`, `FadeController`, `Coin`, `GameManager.RestartGame`, `GameState`?**
   _High betweenness centrality (0.122) - this node is a cross-community bridge._
 - **Should `ShieldController` be split into smaller, more focused modules?**
   _Cohesion score 0.05754475703324808 - nodes in this community are weakly interconnected._
-- **Why does `PlaneController` connect `PlaneController` to `SeaUIController`, `PlaneController.Awake`, `GameObject`, `ShieldController`, `unityengine`, `GameAudioController`, `CameraTransitionController`, `PlaneController.UpdateBuoyancyAndAttitude`, `SeaWaveField`, `CameraWaterSplashController`, `WorldMovementManager`, `SeaWorldCurvatureController`, `Transform`, `SpeedPowerUpController`, `SeaSteerButton`, `MonoBehaviour`, `SeaBoatSprayVFX`?**
+- **Why does `PlaneController` connect `PlaneController` to `SeaUIController`, `PlaneController.Awake`, `GameObject`, `ShieldController`, `unityengine`, `GameAudioController`, `CameraTransitionController`, `PlaneController.UpdateBuoyancyAndAttitude`, `SeaWaveField`, `WorldMovementManager`, `SeaWorldCurvatureController`, `Transform`, `SpeedPowerUpController`, `SeaSteerButton`, `MonoBehaviour`, `SeaBoatSprayVFX`?**
   _High betweenness centrality (0.078) - this node is a cross-community bridge._
 - **Should `GameObject` be split into smaller, more focused modules?**
   _Cohesion score 0.051923076923076926 - nodes in this community are weakly interconnected._

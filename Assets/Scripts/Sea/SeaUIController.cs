@@ -630,6 +630,15 @@ public class SeaUIController : MonoBehaviour
         if (Keyboard.current == null || gameManager == null)
             return;
 
+        // Booth staff hotkey [R]: immediately unlock current visitor so the next player can acquire cleanly
+        var es = UnityEngine.EventSystems.EventSystem.current;
+        bool typingInField = es != null && es.currentSelectedGameObject != null
+            && es.currentSelectedGameObject.GetComponent<TMP_InputField>() != null;
+        if (!typingInField && Keyboard.current.rKey.wasPressedThisFrame && DroneVision.DroneVisionInput.Instance != null)
+        {
+            DroneVision.DroneVisionInput.Instance.Recalibrate();
+        }
+
         if (recordsPanel != null && recordsPanel.activeSelf)
         {
             if (Keyboard.current.escapeKey.wasPressedThisFrame)
@@ -826,6 +835,10 @@ public class SeaUIController : MonoBehaviour
 
         SaveWinnerPlayerNameSilent();
         PlayClickSound();
+
+        // Reset active visitor CV lock when returning to Main Menu for clean exhibition handoff
+        if (DroneVision.DroneVisionInput.Instance != null)
+            DroneVision.DroneVisionInput.Instance.Recalibrate();
 
         // Hide active overlays immediately so the Top-Vision aerial lift-up is unobstructed cinema!
         if (pausePanel != null) pausePanel.SetActive(false);

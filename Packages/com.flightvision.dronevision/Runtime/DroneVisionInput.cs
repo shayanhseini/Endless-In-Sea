@@ -60,8 +60,8 @@ namespace DroneVision
         public string model = "auto";
         [Tooltip("auto (default): CPU on desktops, so the model never shares the GPU with the game (measured: GPU made the game stutter and ran at 11 FPS during play, CPU 20 FPS with no effect on the game); phones measure GPU vs CPU · CPU · GPU")]
         public string modelDelegate = "auto";
-        [Tooltip("People the model looks for. 1 (default, as the PC app): it follows the player and never looks for anyone else")]
-        [Range(1, 3)] public int numPoses = 1;
+        [Tooltip("People the model looks for. 3 = Exhibition Crowd Mode (detects up to 3 people so OperatorTracker locks only onto the foreground active player and ignores background bystanders).")]
+        [Range(1, 3)] public int numPoses = 3;
         [Tooltip("Max model runs per second")]
         [Range(10, 30)] public int maxFps = 20;
         [Tooltip("Delay camera/model startup so MediaPipe warm-up does not compete with the first Unity frames")]
@@ -108,10 +108,13 @@ namespace DroneVision
         [Tooltip("Swap left and right")]
         public bool invert = false;
 
-        [Header("Crowd")]
-        [Tooltip("A new player is only accepted inside this central band of the image (fraction of its width)")]
-        [Range(0.3f, 1f)] public float stageZone = 0.8f;
-        [Range(0.02f, 0.2f)] public float minPlayerSize = 0.04f;
+        [Header("Crowd / Exhibition Lock")]
+        [Tooltip("A new player is only accepted inside this central podium band of the image (fraction of its width)")]
+        [Range(0.3f, 1f)] public float stageZone = 0.54f;
+        [Tooltip("Minimum foreground shoulder width (fraction of frame width) to ignore distant hallway passersby")]
+        [Range(0.02f, 0.25f)] public float minPlayerSize = 0.105f;
+        [Tooltip("Always enforce minPlayerSize even if only one distant person is in view (recommended for exhibitions)")]
+        public bool strictForegroundGate = true;
 
         [Header("Keys (as the PC app: D / A / W / S, held while in the zone)")]
         public KeyCode keyRight = KeyCode.D;
@@ -158,6 +161,8 @@ namespace DroneVision
         /// <summary>Scene brightness where the player stands, 0..1 (WebGL). Below ~0.12 is too dark.</summary>
         public float Brightness { get; private set; }
         public float ExposureGain { get; private set; }
+        /// <summary>Number of people currently detected in the camera view (active player + ignored bystanders).</summary>
+        public int DetectedPeopleCount { get; private set; }
         /// <summary>Seconds since the lock (0 when not locked).</summary>
         public float SecondsSinceLock { get { return IsLocked ? Time.unscaledTime - _lockedAt : 0f; } }
         /// <summary>The full core state (counters, raw values) for debugging.</summary>
@@ -209,7 +214,7 @@ namespace DroneVision
 
         // JSON DTOs: filled by JsonUtility, which the compiler cannot see
 #pragma warning disable 0649
-        [Serializable] private class StartJson { public string model; public string @delegate; public int numPoses; public int maxFps; public int width; public int height; public string previewMode; public string previewCorner; public bool previewLabels; public bool statusBox; public string keyLabels; public bool steeringWheelMode; }
+        [Serializable] private class StartJson { public string model; public string @delegate; public int numPoses; public int maxFps; public int width; public int height; public string previewMode; public string previewCorner; public bool previewLabels; public bool statusBox; public string keyLabels; public bool steeringWheelMode; public float stageZone; }
         [Serializable] private class CamerasJson { public string current; public CameraInfo[] cameras; }
 #pragma warning restore 0649
 
@@ -256,7 +261,7 @@ namespace DroneVision
                 model = model, @delegate = modelDelegate, numPoses = numPoses, maxFps = maxFps, width = cameraWidth, height = cameraHeight,
                 previewMode = ModeName(previewMode), previewCorner = CornerName(previewCorner), previewLabels = previewLabels,
                 statusBox = statusBox, keyLabels = KeyLabel(keyRight) + "," + KeyLabel(keyLeft) + "," + KeyLabel(keyUp) + "," + KeyLabel(keyDown),
-                steeringWheelMode = steeringWheelMode,
+                steeringWheelMode = steeringWheelMode, stageZone = stageZone,
             };
             DroneVision_Start(JsonUtility.ToJson(cfg));
             _sentPreview = (int)previewMode;
@@ -322,6 +327,7 @@ namespace DroneVision
             _lastSeq = seq;
             _lastFrameT = FeedBuffer.Timestamp(_buf);
             FeedBuffer.ReadPoses(_buf, _pool, _poses, _sigs);
+            DetectedPeopleCount = _poses.Count;
             Consume(_tracker.Update(_poses, _sigs, _buf[FeedBuffer.Aspect], _lastFrameT));
 
             // tell the page who the player is: it draws their frame, wings and the lit keys
@@ -701,7 +707,7 @@ namespace DroneVision
             c.wheelFullDeg = wheelFullDeg;
             c.rollEnter = rollEnter; c.upMargin = upMargin; c.downMargin = downMargin;
             c.lockMs = lockMs; c.lockGraceMs = lockGraceMs; c.holdLine = holdLine; c.invert = invert;
-            c.stageZone = stageZone; c.minOperatorScale = minPlayerSize;
+            c.stageZone = stageZone; c.minOperatorScale = minPlayerSize; c.strictForegroundGate = strictForegroundGate;
         }
 
         private static string KeyLabel(KeyCode k)

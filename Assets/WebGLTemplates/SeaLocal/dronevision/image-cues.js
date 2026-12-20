@@ -33,7 +33,8 @@ const RELAX_FRAMES = 45;         // well-lit player this long -> drop the lift a
 // player from taking over (crowd scenario 'crossing' failed in both games with colour
 // on every 6th frame only, and passes again with this rule). A lone player keeps the speed.
 const ANALYSE_EVERY = 6;
-const CROWD_HOLD = 30;
+const CROWD_HOLD = 60;
+const WARMUP_SIG_FRAMES = 14;
 
 export class FrameCues {
   /** @param makeCanvas (w, h) => OffscreenCanvas | HTMLCanvasElement */
@@ -47,6 +48,8 @@ export class FrameCues {
     this.px = null;
     this.frame = 0;
     this.crowdUntil = -1;  // read the thumbnail every frame up to this frame (crowd)
+    this.warmupUntil = -1; // fast per-frame clothing signature lock-in when a visitor first steps up
+    this.hadPeople = false;
     this.fresh = false;    // thumbnail read on THIS frame (signatures are valid)
     this.subjLum = -1;
     this.lum = 0;          // brightness of the central band, 0..1
@@ -68,7 +71,7 @@ export class FrameCues {
    * @param adaptive  true = adaptive shadow lift on
    */
   prepare(src, sx, sy, sw, sh, adaptive) {
-    this.fresh = this.frame % ANALYSE_EVERY === 0 || this.frame <= this.crowdUntil || !this.px;
+    this.fresh = this.frame % ANALYSE_EVERY === 0 || this.frame <= this.crowdUntil || this.frame <= this.warmupUntil || !this.px;
     this.frame++;
     if (this.fresh) {
       this.tctx.drawImage(src, sx, sy, sw, sh, 0, 0, TW, TH);
@@ -114,6 +117,8 @@ export class FrameCues {
    */
   feedback(found, subjectLum) {
     if (found >= 2) this.crowdUntil = this.frame + CROWD_HOLD;
+    if (found > 0 && !this.hadPeople) this.warmupUntil = this.frame + WARMUP_SIG_FRAMES;
+    this.hadPeople = found > 0;
     if (found > 0) {
       this.miss = 0;
       // evidence only: keep the curve that just found the person. (Dark CLOTHES are not

@@ -172,6 +172,31 @@ export function bodyBox(landmarks, prev, { minVisibility = 0.5, pad = 0.14, smoo
 }
 
 /**
+ * Subtle central exhibition podium guide shown while searching so visitors know where to stand.
+ */
+export function drawStageZone(ctx, stageZone = 0.54) {
+  const { width: w, height: h } = ctx.canvas;
+  const z = Math.max(0.3, Math.min(0.92, stageZone));
+  const x0 = (0.5 - z * 0.5) * w;
+  const x1 = (0.5 + z * 0.5) * w;
+  const y0 = h * 0.08;
+  const y1 = h * 0.92;
+  const s = Math.min(w, h);
+
+  ctx.save();
+  // Gently dim the outer bystander margins outside the central player podium
+  ctx.fillStyle = 'rgba(4, 10, 20, 0.28)';
+  ctx.fillRect(0, 0, x0, h);
+  ctx.fillRect(x1, 0, w - x1, h);
+
+  ctx.strokeStyle = 'rgba(247, 201, 48, 0.58)';
+  ctx.lineWidth = Math.max(2, s * 0.006);
+  ctx.setLineDash([Math.max(6, s * 0.02), Math.max(5, s * 0.016)]);
+  ctx.strokeRect(x0, y0, x1 - x0, y1 - y0);
+  ctx.restore();
+}
+
+/**
  * Scanner-style corner frame around the player.
  * @param phase 'searching' | 'detected' | 'locked'
  * @param progress 0..1 lock progress (drawn along the frame while 'detected')

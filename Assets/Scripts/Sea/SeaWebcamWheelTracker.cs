@@ -87,12 +87,13 @@ public class SeaWebcamWheelTracker : MonoBehaviour, ILandmarkSource
     private bool sendEmptyReset;
     private readonly PoseFrame poseFrame = new PoseFrame();
 
-    // Adaptive face model (normalized top-down 0..1 raw camera coords)
+    // Adaptive foreground face lock (normalized top-down 0..1 raw camera coords; rejects background passersby)
     private bool hasFace;
     private float faceX = 0.50f;
     private float faceY = 0.23f;
     private float faceRx = 0.088f;
     private float faceRy = 0.135f;
+    private float faceLostTimer;
     private bool hasPersonalSkin;
     private float personalCb = 108f;
     private float personalCr = 150f;
@@ -492,12 +493,26 @@ public class SeaWebcamWheelTracker : MonoBehaviour, ILandmarkSource
     {
         const int radX = 7;
         const int radY = 9;
-        int minX = Mathf.Max(radX + 1, Mathf.RoundToInt(ProcW * 0.24f));
-        int maxX = Mathf.Min(ProcW - radX - 2, Mathf.RoundToInt(ProcW * 0.76f));
-        int minY = Mathf.Max(radY + 1, Mathf.RoundToInt(ProcH * 0.06f));
-        int maxY = Mathf.Min(ProcH - radY - 2, Mathf.RoundToInt(ProcH * 0.48f));
-        float area = (2 * radX + 1) * (2 * radY + 1);
+        // When searching: restrict acquisition to the central foreground player podium (x in 0.27..0.73).
+        // When already locked onto a player's face: track inside a tight local gate around (faceX, faceY)
+        // so background passersby or side spectators NEVER pull the lock away!
+        int minX, maxX, minY, maxY;
+        if (hasFace)
+        {
+            minX = Mathf.Max(radX + 1, Mathf.RoundToInt(ProcW * Mathf.Max(0.14f, faceX - 0.15f)));
+            maxX = Mathf.Min(ProcW - radX - 2, Mathf.RoundToInt(ProcW * Mathf.Min(0.86f, faceX + 0.15f)));
+            minY = Mathf.Max(radY + 1, Mathf.RoundToInt(ProcH * Mathf.Max(0.05f, faceY - 0.13f)));
+            maxY = Mathf.Min(ProcH - radY - 2, Mathf.RoundToInt(ProcH * Mathf.Min(0.50f, faceY + 0.13f)));
+        }
+        else
+        {
+            minX = Mathf.Max(radX + 1, Mathf.RoundToInt(ProcW * 0.27f));
+            maxX = Mathf.Min(ProcW - radX - 2, Mathf.RoundToInt(ProcW * 0.73f));
+            minY = Mathf.Max(radY + 1, Mathf.RoundToInt(ProcH * 0.06f));
+            maxY = Mathf.Min(ProcH - radY - 2, Mathf.RoundToInt(ProcH * 0.44f));
+        }
 
+        float area = (2 * radX + 1) * (2 * radY + 1);
         float bestVal = 0f;
         int bestX = ProcW / 2;
         int bestY = ProcH / 4;
@@ -508,17 +523,16 @@ public class SeaWebcamWheelTracker : MonoBehaviour, ILandmarkSource
             for (int x = minX; x <= maxX; x += 2)
             {
                 float avg = BoxSum(satA, x - radX, y - radY, x + radX, y + radY) / area;
-                if (avg < 0.18f) continue;
+                if (avg < 0.20f) continue;
 
-                // Mild center & temporal continuity prior
                 float nx = (x + 0.5f) / ProcW;
-                float centerPrior = 1f - 0.25f * Mathf.Abs(nx - 0.5f);
+                float centerPrior = 1f - 0.35f * Mathf.Abs(nx - 0.5f);
                 float tempPrior = 1f;
                 if (hasFace)
                 {
                     float dx = nx - faceX;
                     float dy = ny - faceY;
-                    tempPrior = 0.80f + 0.25f * Mathf.Exp(-(dx * dx + dy * dy) / 0.03f);
+                    tempPrior = 0.55f + 0.50f * Mathf.Exp(-(dx * dx + dy * dy) / 0.015f);
                 }
 
                 float score = avg * centerPrior * tempPrior;
@@ -531,7 +545,20 @@ public class SeaWebcamWheelTracker : MonoBehaviour, ILandmarkSource
             }
         }
 
-        if (bestVal < 0.18f) return;
+        if (bestVal < 0.20f)
+        {
+            if (hasFace)
+            {
+                faceLostTimer += dt;
+                if (faceLostTimer > 1.8f)
+                {
+                    hasFace = false;
+                    hasPersonalSkin = false;
+                    faceLostTimer = 0f;
+                }
+            }
+            return;
+        }
 
         // Weighted centroid & personal skin Cb/Cr sampling inside detected face window
         float wSum = 0f, cx = 0f, cy = 0f;
@@ -557,7 +584,9 @@ public class SeaWebcamWheelTracker : MonoBehaviour, ILandmarkSource
             }
         }
 
-        if (wSum > 6f)
+        // Require substantial foreground face mass (rejects small distant background faces in exhibitions)
+        float minFaceMass = hasFace ? 9f : 14f;
+        if (wSum > minFaceMass)
         {
             float nx = (cx / wSum + 0.5f) / ProcW;
             float ny = (cy / wSum + 0.5f) / ProcH;
@@ -571,6 +600,7 @@ public class SeaWebcamWheelTracker : MonoBehaviour, ILandmarkSource
             faceRx = Mathf.Lerp(faceRx, targetRx, alpha * 0.5f);
             faceRy = Mathf.Lerp(faceRy, targetRy, alpha * 0.5f);
             hasFace = true;
+            faceLostTimer = 0f;
 
             float skinAlpha = hasPersonalSkin ? (1f - Mathf.Exp(-dt * 2f)) : 1f;
             personalCb = Mathf.Lerp(personalCb, cbSum / wSum, skinAlpha);
@@ -578,15 +608,37 @@ public class SeaWebcamWheelTracker : MonoBehaviour, ILandmarkSource
             personalY = Mathf.Lerp(personalY, ySum / wSum, skinAlpha);
             hasPersonalSkin = true;
         }
+        else if (hasFace)
+        {
+            faceLostTimer += dt;
+            if (faceLostTimer > 1.8f)
+            {
+                hasFace = false;
+                hasPersonalSkin = false;
+                faceLostTimer = 0f;
+            }
+        }
     }
 
     private void ExtractSteeringHands(float dt)
     {
+        // Do not search for disembodied hands if no foreground player is present in the podium!
+        if (!hasFace)
+        {
+            leftHandDetected = false;
+            rightHandDetected = false;
+            return;
+        }
+
         const int hr = 4; // 9x9 box (~7.5% width x 13% height)
         float boxArea = (2 * hr + 1) * (2 * hr + 1);
 
         int yMin = Mathf.Max(hr + 2, Mathf.RoundToInt(ProcH * Mathf.Max(0.10f, faceY - faceRy * 0.45f)));
-        int yMax = Mathf.Min(ProcH - hr - 3, Mathf.RoundToInt(ProcH * 0.96f));
+        int yMax = Mathf.Min(ProcH - hr - 3, Mathf.RoundToInt(ProcH * Mathf.Min(0.95f, faceY + faceRy * 5.2f)));
+
+        // Restrict hand search strictly to the locked foreground player's torso-width corridor
+        // so side spectators standing near the booth cannot inject their hands into the steering wheel!
+        float playerReachX = Mathf.Clamp(faceRx * 3.9f, 0.22f, 0.34f);
 
         // Raw camera image: Player's LEFT hand is on the +X side (> faceX); RIGHT hand is on the -X side (< faceX).
         int facePx = Mathf.Clamp(Mathf.RoundToInt(faceX * ProcW), hr + 6, ProcW - hr - 7);
@@ -594,12 +646,12 @@ public class SeaWebcamWheelTracker : MonoBehaviour, ILandmarkSource
 
         // Search Player's LEFT hand (+X side in raw image)
         int lMinX = Mathf.Clamp(facePx - overlapMargin, hr + 2, ProcW - hr - 3);
-        int lMaxX = Mathf.Min(ProcW - hr - 3, Mathf.RoundToInt(ProcW * Mathf.Min(0.96f, faceX + 0.45f)));
+        int lMaxX = Mathf.Min(ProcW - hr - 3, Mathf.RoundToInt(ProcW * Mathf.Min(0.95f, faceX + playerReachX)));
         bool lFound = FindBestHandPeak(lMinX, lMaxX, yMin, yMax, hr, boxArea,
             leftHandDetected, leftHandRaw, false, Vector2.zero, out Vector2 lPos, out float lConf);
 
         // Search Player's RIGHT hand (-X side in raw image), enforcing minimum separation from Left hand
-        int rMinX = Mathf.Max(hr + 2, Mathf.RoundToInt(ProcW * Mathf.Max(0.04f, faceX - 0.45f)));
+        int rMinX = Mathf.Max(hr + 2, Mathf.RoundToInt(ProcW * Mathf.Max(0.05f, faceX - playerReachX)));
         int rMaxX = Mathf.Clamp(facePx + overlapMargin, hr + 2, ProcW - hr - 3);
         bool rFound = FindBestHandPeak(rMinX, rMaxX, yMin, yMax, hr, boxArea,
             rightHandDetected, rightHandRaw, lFound, lPos, out Vector2 rPos, out float rConf);

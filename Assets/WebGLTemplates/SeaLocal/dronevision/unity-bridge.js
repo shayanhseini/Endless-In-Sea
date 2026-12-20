@@ -15,7 +15,7 @@
 // All overlay elements use pointer-events:none: they never block Unity's UI.
 
 import { VisionFeed } from './vision-feed.js';
-import { drawOverlay, bodyBox, drawBodyFrame } from './overlay.js';
+import { drawOverlay, bodyBox, drawBodyFrame, drawStageZone } from './overlay.js';
 import { BUFFER_LENGTH, packFeed } from './feed-buffer.js';
 
 const PHASE = ['searching', 'detected', 'locked'];
@@ -102,6 +102,7 @@ function createView(cfg) {
     canvas: root.querySelector('canvas'), msg: root.querySelector('#dv-msg'), box: null,
     statusBox: root.querySelector('#dv-box'), state: root.querySelector('#dv-state'), keysEl: root.querySelector('#dv-keys'),
     toast: root.querySelector('#dv-toast'), toastTimer: 0, wheelMode,
+    stageZone: typeof cfg.stageZone === 'number' && cfg.stageZone > 0.2 ? cfg.stageZone : 0.54,
     mode: 'lobby', corner: cfg.previewCorner || 'top-left', labels: cfg.previewLabels !== false,
     showBox: cfg.statusBox !== false, lastText: '', lastBox: '' };
   // Steering wheel mode shows ONLY Left / Right indicators (bits 2, 1)
@@ -136,10 +137,15 @@ function paintClasses(v) {
 
 function paintBox(v) {
   const state = ui.phase === 'locked' ? 'on' : ui.phase === 'detected' ? 'wait' : 'off';
-  const text = ui.phase === 'locked' ? (ui.held ? 'فرمون متصل ✓' : 'دست‌ها را مثل فرمون بالا بیاورید')
+  const crowd = feed && feed.poses && feed.poses.length > 1;
+  const text = ui.phase === 'locked'
+    ? (ui.held ? (crowd ? 'فرمون متصل ✓ · قفل بازیکن' : 'فرمون متصل ✓') : 'دست‌ها را مثل فرمون بالا بیاورید')
     : ui.phase === 'detected' ? (ui.held ? 'در حال قفل روی فرمون…' : 'دست‌ها را مثل فرمون بالا بیاورید')
-    : (ERROR_TEXT[feed && feed.status] ? 'دوربین قطع' : 'روبه‌روی دوربین بایستید');
-  const key = state + text + ui.keys;
+    : (ERROR_TEXT[feed && feed.status] ? 'دوربین قطع'
+      : ui.hint === 3 ? 'کمی نزدیک‌تر به دوربین بیایید'
+      : ui.hint === 4 ? 'در وسط کادر بایستید'
+      : 'روبه‌روی دوربین بایستید');
+  const key = state + text + ui.keys + (crowd ? 'c' : '');
   if (key === v.lastBox) return;
   v.lastBox = key;
   v.statusBox.className = state;
@@ -172,6 +178,16 @@ function draw(v, now) {
   }
   const ctx = v.ctx;
   ctx.clearRect(0, 0, v.canvas.width, v.canvas.height);
+  if (ui.phase === 'searching') {
+    drawStageZone(ctx, v.stageZone);
+  }
+  // Render faint dashed gray ghost silhouettes on ignored bystanders so visitors & booth staff see crowd rejection live
+  if (feed.poses && feed.poses.length > 1) {
+    for (let i = 0; i < feed.poses.length; i++) {
+      if (i === ui.op) continue;
+      drawOverlay(ctx, feed.poses[i], { side: 0, vert: 0, held: false }, { clear: false, ghost: true });
+    }
+  }
   const player = ui.op >= 0 ? feed.poses[ui.op] : null;
   v.box = bodyBox(player, v.box);
   if (!player) v.box = null;
@@ -204,6 +220,10 @@ async function nextCamera() {
 
 window.addEventListener('keydown', e => {
   if (e.ctrlKey && e.shiftKey && (e.code === 'KeyC')) { e.preventDefault(); nextCamera(); }
+  else if (!e.ctrlKey && !e.altKey && !e.metaKey && e.code === 'KeyR') {
+    const tag = (document.activeElement && document.activeElement.tagName || '').toLowerCase();
+    if (tag !== 'input' && tag !== 'textarea') toast('قفل بازیکن ریست شد · آماده نفر بعدی');
+  }
 }, true);
 
 async function cameraFromUrl() {
@@ -223,7 +243,7 @@ const api = {
     feed = new VisionFeed({
       model: cfg.model === 'full' ? 'full' : 'lite',   // lite: same strokes as the reference on the PC, half the CPU of full
       delegate: cfg.delegate || 'auto',                // auto = CPU on desktops (no GPU shared with the game), probe on phones
-      numPoses: cfg.numPoses || 1, maxFps: cfg.maxFps || 30, video: view.video,
+      numPoses: cfg.numPoses || 3, maxFps: cfg.maxFps || 30, video: view.video,
       width: cfg.width || 640, height: cfg.height || 360,   // 16:9; bigger frames measured the same model time and landmarks
     });
     window.DroneVisionFeed = feed; // for debugging from the console
