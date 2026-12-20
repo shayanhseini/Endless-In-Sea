@@ -12372,8 +12372,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::GameMusicController
   waitingSource: {fileID: 654212993}
   gameSource: {fileID: 333628630}
-  waitingVolume: 1
-  gameVolume: 1
+  waitingVolume: 0.46
+  gameVolume: 0.5
   fadeDuration: 1
 --- !u!1 &565396953
 GameObject:
@@ -13880,7 +13880,7 @@ AudioSource:
   m_audioClip: {fileID: 0}
   m_Resource: {fileID: 0}
   m_PlayOnAwake: 0
-  m_Volume: 0.35
+  m_Volume: 0.68
   m_Pitch: 1
   Loop: 0
   Mute: 0
@@ -20096,8 +20096,8 @@ Transform:
   m_GameObject: {fileID: 864668013}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0.45, z: 0.48}
-  m_LocalScale: {x: 2.8, y: 1.7, z: 4.4}
+  m_LocalPosition: {x: 0, y: 0.62, z: 0.25}
+  m_LocalScale: {x: 2.55, y: 2.25, z: 5.2}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 543450652897091376}
@@ -20110,8 +20110,8 @@ MeshRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 864668013}
   m_Enabled: 1
-  m_CastShadows: 1
-  m_ReceiveShadows: 1
+  m_CastShadows: 0
+  m_ReceiveShadows: 0
   m_DynamicOccludee: 1
   m_StaticShadowCaster: 0
   m_MotionVectors: 1
@@ -31079,6 +31079,62 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1288738100}
   m_Mesh: {fileID: 10206, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &1289269098
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1289269099}
+  - component: {fileID: 1289269100}
+  m_Layer: 0
+  m_Name: SeaDynamicAudio
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1289269099
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1289269098}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 8249100717123085968}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1289269100
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1289269098}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fefa4fd1d702aba42a79bc496e706757, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SeaDynamicAudioController
+  speedboatEngineClip: {fileID: 8300000, guid: 2e7cf0aa4ffceba4ca046d5120264c2f, type: 3}
+  usvEngineClip: {fileID: 8300000, guid: eb1834eef4af7a04f8c278e8008a2865, type: 3}
+  seaRushClip: {fileID: 8300000, guid: b9303798c534b094396f635aa0d05435, type: 3}
+  shieldHumClip: {fileID: 8300000, guid: 32e4b4aeb491ab44191ecdbf9e227990, type: 3}
+  waveSlamClips:
+  - {fileID: 8300000, guid: 509549a1e30940046ac930b6368e1554, type: 3}
+  - {fileID: 8300000, guid: f81692366d4ff18439762aedce43272f, type: 3}
+  - {fileID: 8300000, guid: c7f0dcf69a940b843b8a2d463a627fd4, type: 3}
+  shieldShatterClip: {fileID: 8300000, guid: f73ef923d34449e43bf99aac7e715192, type: 3}
+  shieldExtendClip: {fileID: 8300000, guid: 6d2690616b426ea4392c1ffbf99d08d8, type: 3}
+  boostExtendClip: {fileID: 8300000, guid: 3eec75b55cdde274383bff6004c04694, type: 3}
+  targetLockPingClip: {fileID: 8300000, guid: 36184fb46bcc9364c80930bed8cfeacf, type: 3}
 --- !u!1 &1289363013
 GameObject:
   m_ObjectHideFlags: 0
@@ -31214,7 +31270,7 @@ AudioSource:
   m_audioClip: {fileID: 0}
   m_Resource: {fileID: 0}
   m_PlayOnAwake: 0
-  m_Volume: 0.35
+  m_Volume: 0.68
   m_Pitch: 1
   Loop: 0
   Mute: 0
@@ -32438,6 +32494,8 @@ MonoBehaviour:
   - {fileID: 1556594231}
   recordsCloseButton: {fileID: 1711735975}
   recordsClearButton: {fileID: 909118169}
+  enableHandsFreeCvAutoStart: 1
+  cvAutoStartHoldSeconds: 2.2
 --- !u!114 &1314817165
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -51146,8 +51204,8 @@ Transform:
   m_GameObject: {fileID: 919132148891567498}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: -0.48}
-  m_LocalScale: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 1
   m_Children:
   - {fileID: 864668014}
@@ -57892,6 +57950,7 @@ Transform:
   - {fileID: 156382562}
   - {fileID: 1564579043}
   - {fileID: 829417022}
+  - {fileID: 1289269099}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &8270941369986301637
@@ -58184,10 +58243,12 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ShieldController
   shieldDuration: 6
   maxDuration: 15
-  visualLeadTime: 0.25
+  visualLeadTime: 0.28
+  warningThreshold: 2.5
   shieldVisual: {fileID: 919132148891567498}
-  shieldScale: 1.5
-  scaleDuration: 0.25
+  haloRingMaterial: {fileID: 2100000, guid: c0016c2e164ee514e88bdbaf5b61304f, type: 2}
+  shieldScale: 1
+  scaleDuration: 0.28
 --- !u!65 &9071348200630908511
 BoxCollider:
   m_ObjectHideFlags: 0

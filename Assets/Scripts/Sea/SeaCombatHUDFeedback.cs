@@ -38,6 +38,7 @@ public class SeaCombatHUDFeedback : MonoBehaviour
     private TMP_Text targetDistLabel;
     private TMP_Text targetStatusLabel;
     private string lastTargetStatusMsg = "";
+    private bool wasTargetAligned;
 
     private Color flashColor;
     private float flashPeakAlpha;
@@ -116,6 +117,7 @@ public class SeaCombatHUDFeedback : MonoBehaviour
     private void OnRoundEnded()
     {
         finalBayAnnounced = false;
+        wasTargetAligned = false;
         if (missileSidePillObj != null) missileSidePillObj.SetActive(false);
         if (missileDiamondRt != null) missileDiamondRt.gameObject.SetActive(false);
         if (targetReticleObj != null) targetReticleObj.SetActive(false);
@@ -461,6 +463,10 @@ public class SeaCombatHUDFeedback : MonoBehaviour
             SetRtlText(targetStatusLabel, statusMsg);
             targetStatusLabel.color = reticleCol;
         }
+
+        if (aligned && !wasTargetAligned)
+            SeaDynamicAudioController.PlayTargetLockPing(locked: true);
+        wasTargetAligned = aligned;
     }
 
     private bool TryProjectToCanvas(Vector3 worldPos, out Vector2 canvasLocalPos, out bool inFront)

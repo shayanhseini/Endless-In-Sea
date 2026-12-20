@@ -83,6 +83,21 @@ public static class BuildWebGL
             return;
         }
 
+        if (content == "upgrade_audio_and_shield")
+        {
+            if (EditorApplication.isPlaying || EditorApplication.isPlayingOrWillChangePlaymode)
+            {
+                Debug.Log("[BuildWebGL] Exiting Play Mode before upgrading Audio & Energy Shield...");
+                EditorApplication.isPlaying = false;
+                File.WriteAllText(TriggerPath, "upgrade_audio_and_shield");
+                return;
+            }
+            Debug.Log("[BuildWebGL] Running SeaAudioAndShieldUpgrader.Execute()...");
+            SeaAudioAndShieldUpgrader.Execute();
+            File.WriteAllText(StatusPath, "AUDIO_AND_SHIELD_UPGRADED");
+            return;
+        }
+
         if (content == "apply_sea_polish_pack")
         {
             if (EditorApplication.isPlaying || EditorApplication.isPlayingOrWillChangePlaymode)
@@ -233,6 +248,13 @@ public static class BuildWebGL
             Debug.Log("[BuildWebGL] AssetDatabase.Refresh() requested...");
             AssetDatabase.Refresh();
             File.WriteAllText(StatusPath, "REFRESHED");
+            return;
+        }
+
+        if (content != "build" && content != "manual")
+        {
+            Debug.LogWarning($"[BuildWebGL] Ignored unknown trigger '{content}'.");
+            File.WriteAllText(StatusPath, $"UNKNOWN_TRIGGER:{content}");
             return;
         }
 

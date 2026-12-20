@@ -59,6 +59,7 @@ public class PlaneInteraction : MonoBehaviour
             bool isUsv = VesselSelectionManager.SelectedVessel == VesselType.USV;
             CameraWaterSplashController.TriggerWaveSplash(0.95f, isUsv, 0f);
             SeaCombatHUDFeedback.TriggerShieldBreakFlash();
+            SeaDynamicAudioController.PlayShieldShatter();
             SeaDynamicAudioController.PlayWaveSlam(0.95f, isUsv);
             if (gameAudioController != null)
                 gameAudioController.PlayExplosionSound(this.transform);
