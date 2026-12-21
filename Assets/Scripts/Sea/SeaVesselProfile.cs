@@ -86,7 +86,7 @@ public struct SeaVesselProfile
             inputResponsiveness = 9.0f,
             driftSlipFactor = 0.12f,
 
-            worldSpeedMultiplier = 0.96f,
+            worldSpeedMultiplier = 1.02f,
 
             maxTurnRollDeg = 4.5f,
             rollStiffness = 55f,

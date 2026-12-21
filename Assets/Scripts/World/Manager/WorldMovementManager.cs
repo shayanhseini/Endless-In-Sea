@@ -30,6 +30,14 @@ public class WorldMovementManager : MonoBehaviour
 
     public bool IsMovementEnabled { get; private set; }
 
+    // Smooth launch acceleration ramp (avoids startling first-time CV players) & Near-Miss mini-surge
+    private float launchElapsed;
+    private float launchRampDuration = 1.35f;
+    private float launchRampFactor = 1f;
+    private float nearMissTimer;
+    private float nearMissDuration = 0.90f;
+    private float nearMissBonus = 0.20f;
+
 
     private void Awake()
     {
@@ -58,17 +66,43 @@ public class WorldMovementManager : MonoBehaviour
 
     private void Update()
     {
-        if (!IsMovementEnabled || difficultyManager == null)
+        if (!IsMovementEnabled)
             return;
 
-        progressThrottleTimer += Time.deltaTime;
-        if (progressThrottleTimer >= PROGRESS_THROTTLE_INTERVAL)
+        bool speedDirty = false;
+        if (launchElapsed < launchRampDuration)
         {
-            progressThrottleTimer = 0f;
-            difficultyManager.UpdateProgress();
-            BaseWorldSpeed = difficultyManager.GetCurrentTargetBaseSpeed();
-            UpdateWorldSpeed();
+            launchElapsed += Time.deltaTime;
+            float t = Mathf.Clamp01(launchElapsed / Mathf.Max(0.05f, launchRampDuration));
+            launchRampFactor = Mathf.Lerp(0.34f, 1f, Mathf.SmoothStep(0f, 1f, t));
+            speedDirty = true;
         }
+        else if (launchRampFactor < 0.999f)
+        {
+            launchRampFactor = 1f;
+            speedDirty = true;
+        }
+
+        if (nearMissTimer > 0f)
+        {
+            nearMissTimer = Mathf.Max(0f, nearMissTimer - Time.deltaTime);
+            speedDirty = true;
+        }
+
+        if (difficultyManager != null)
+        {
+            progressThrottleTimer += Time.deltaTime;
+            if (progressThrottleTimer >= PROGRESS_THROTTLE_INTERVAL)
+            {
+                progressThrottleTimer = 0f;
+                difficultyManager.UpdateProgress();
+                BaseWorldSpeed = difficultyManager.GetCurrentTargetBaseSpeed();
+                speedDirty = true;
+            }
+        }
+
+        if (speedDirty)
+            UpdateWorldSpeed();
     }
 
 
@@ -97,6 +131,14 @@ public class WorldMovementManager : MonoBehaviour
     private void StartMovement()
     {
         IsMovementEnabled = true;
+        launchElapsed = 0f;
+        launchRampFactor = 0.34f;
+        nearMissTimer = 0f;
+        if (difficultyManager != null)
+        {
+            difficultyManager.UpdateProgress();
+            BaseWorldSpeed = difficultyManager.GetCurrentTargetBaseSpeed();
+        }
         UpdateWorldSpeed();
     }
 
@@ -104,6 +146,16 @@ public class WorldMovementManager : MonoBehaviour
     private void StopMovement()
     {
         IsMovementEnabled = false;
+        nearMissTimer = 0f;
+    }
+
+    public void TriggerNearMissSurge(float bonus = 0.20f, float duration = 0.90f)
+    {
+        if (!IsMovementEnabled) return;
+        nearMissBonus = Mathf.Clamp(bonus, 0.05f, 0.35f);
+        nearMissDuration = Mathf.Max(0.25f, duration);
+        nearMissTimer = nearMissDuration;
+        UpdateWorldSpeed();
     }
 
 
@@ -178,11 +230,19 @@ public class WorldMovementManager : MonoBehaviour
     }
 
 
+    public bool IsNearMissSurgeActive => nearMissTimer > 0f;
+
     private void UpdateWorldSpeed()
     {
+        float nearMissMult = nearMissTimer > 0f
+            ? 1f + nearMissBonus * Mathf.Clamp01(nearMissTimer / Mathf.Max(0.05f, nearMissDuration))
+            : 1f;
+
         WorldSpeed =
             BaseWorldSpeed *
             SpeedMultiplier *
-            VesselSpeedMultiplier;
+            VesselSpeedMultiplier *
+            launchRampFactor *
+            nearMissMult;
     }
 }

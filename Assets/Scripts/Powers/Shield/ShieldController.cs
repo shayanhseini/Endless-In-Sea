@@ -15,7 +15,9 @@ public class ShieldController : MonoBehaviour
 {
     [Header("Settings")]
     [SerializeField] private float shieldDuration = 6f;
-    [SerializeField] private float maxDuration = 15f;
+    [SerializeField] private float maxDuration = 16f;
+    [SerializeField] private float usvDurationMultiplier = 1.30f;
+    [SerializeField] private float usvStartingShieldDuration = 5.5f;
     [SerializeField] private float visualLeadTime = 0.28f;
     [SerializeField] private float warningThreshold = 2.5f;
 
@@ -54,9 +56,14 @@ public class ShieldController : MonoBehaviour
     private Vector3 fittedRingPos = new Vector3(0f, 0.14f, 0.25f);
     private Vector3 fittedRingScale = new Vector3(1.18f, 1.0f, 2.42f);
 
+    private float EffectiveDuration =>
+        VesselSelectionManager.SelectedVessel == VesselType.USV
+            ? shieldDuration * usvDurationMultiplier
+            : shieldDuration;
+
     public bool IsActive => remainingTime > 0f;
     public float RemainingTime => Mathf.Max(0f, remainingTime);
-    public float Duration => shieldDuration;
+    public float Duration => EffectiveDuration;
 
     private void Awake()
     {
@@ -84,6 +91,7 @@ public class ShieldController : MonoBehaviour
 
     private void OnEnable()
     {
+        GameEvents.GameStarted += HandleGameStarted;
         GameEvents.GameOver += ForceDeactivate;
         GameEvents.Victory += ForceDeactivate;
         VesselSelectionManager.VesselChanged += HandleVesselChanged;
@@ -91,9 +99,31 @@ public class ShieldController : MonoBehaviour
 
     private void OnDisable()
     {
+        GameEvents.GameStarted -= HandleGameStarted;
         GameEvents.GameOver -= ForceDeactivate;
         GameEvents.Victory -= ForceDeactivate;
         VesselSelectionManager.VesselChanged -= HandleVesselChanged;
+    }
+
+    private void HandleGameStarted()
+    {
+        if (VesselSelectionManager.SelectedVessel == VesselType.USV && usvStartingShieldDuration > 0.1f)
+        {
+            ActivateStarterArmor(usvStartingShieldDuration);
+        }
+    }
+
+    private void ActivateStarterArmor(float customDuration)
+    {
+        remainingTime = customDuration;
+        visualDeactivated = false;
+        isShattering = false;
+        rechargeWaveTimer = -1f;
+
+        ApplyVesselFit(VesselType.USV);
+        StartDeployAnimation();
+        GameEvents.RaiseShieldActivated();
+        SeaCombatHUDFeedback.ShowFloatingToast("سپر زرهی شهپاد فعال!", new Color(0.28f, 0.94f, 1.0f, 1f));
     }
 
     private void HandleVesselChanged(VesselType type)
@@ -293,13 +323,20 @@ public class ShieldController : MonoBehaviour
 
     public void Activate()
     {
+        float addDur = EffectiveDuration;
+        float capDur = Mathf.Max(addDur, maxDuration);
+
         // Picking up a Shield while already active MUST NOT stack shields — ONLY extend remaining time!
         if (IsActive)
         {
-            remainingTime = Mathf.Min(remainingTime + shieldDuration, Mathf.Max(shieldDuration, maxDuration));
+            remainingTime = Mathf.Min(remainingTime + addDur, capDur);
             rechargeWaveTimer = 0f;
             SeaDynamicAudioController.PlayAbilityExtend(isBoost: false);
             SeaCombatHUDFeedback.TriggerAbilityExtendFlash(isBoost: false);
+            SeaCombatHUDFeedback.ShowFloatingToast(
+                $"+{Mathf.RoundToInt(addDur)}s تمدید سپر دفاعی!",
+                new Color(0.28f, 0.94f, 1.0f, 1f)
+            );
 
             if (visualDeactivated && shieldVisual != null)
             {
@@ -309,7 +346,7 @@ public class ShieldController : MonoBehaviour
             return;
         }
 
-        remainingTime = shieldDuration;
+        remainingTime = addDur;
         visualDeactivated = false;
         isShattering = false;
         rechargeWaveTimer = -1f;
@@ -317,6 +354,10 @@ public class ShieldController : MonoBehaviour
         ApplyVesselFit(VesselSelectionManager.SelectedVessel);
         StartDeployAnimation();
         GameEvents.RaiseShieldActivated();
+        SeaCombatHUDFeedback.ShowFloatingToast(
+            $"سپر دفاعی ({Mathf.RoundToInt(addDur)}s)",
+            new Color(0.28f, 0.94f, 1.0f, 1f)
+        );
     }
 
     public void Consume()

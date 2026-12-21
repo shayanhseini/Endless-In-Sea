@@ -40,6 +40,16 @@ public class SeaCombatHUDFeedback : MonoBehaviour
     private string lastTargetStatusMsg = "";
     private bool wasTargetAligned;
 
+    // Floating Tactical Toast Callout (Launch, Ability Pickup/Extend, Near-Miss, Direct Hit)
+    private GameObject toastObj;
+    private RectTransform toastRt;
+    private CanvasGroup toastCg;
+    private Image toastAccentImg;
+    private TMP_Text toastLabel;
+    private float toastElapsed;
+    private float toastDuration = 1.45f;
+    private bool toastActive;
+
     private Color flashColor;
     private float flashPeakAlpha;
     private float flashElapsed;
@@ -89,6 +99,7 @@ public class SeaCombatHUDFeedback : MonoBehaviour
 
     private void OnEnable()
     {
+        GameEvents.GameStarted += OnGameStarted;
         GameEvents.ShieldActivated += OnShieldOn;
         GameEvents.SpeedBoostActivated += OnBoostOn;
         GameEvents.FinalGroundActivated += OnFinalGroundActivated;
@@ -98,11 +109,19 @@ public class SeaCombatHUDFeedback : MonoBehaviour
 
     private void OnDisable()
     {
+        GameEvents.GameStarted -= OnGameStarted;
         GameEvents.ShieldActivated -= OnShieldOn;
         GameEvents.SpeedBoostActivated -= OnBoostOn;
         GameEvents.FinalGroundActivated -= OnFinalGroundActivated;
         GameEvents.GameOver -= OnRoundEnded;
         GameEvents.Victory -= OnRoundEnded;
+    }
+
+    private void OnGameStarted()
+    {
+        // Speedboat gets a crisp launch callout; USV receives its starter tactical armor callout from ShieldController
+        if (VesselSelectionManager.SelectedVessel != VesselType.USV)
+            ShowFloatingToast("حرکت!  به سوی ناو هدف", GoldBoost, 1.30f);
     }
 
     private void OnDestroy()
@@ -134,6 +153,34 @@ public class SeaCombatHUDFeedback : MonoBehaviour
     {
         SeaCombatHUDFeedback ctrl = EnsureInstance();
         if (ctrl != null) ctrl.TriggerEdgeFlash(isBoost ? GoldBoost : CyanShield, 0.30f, 0.36f);
+    }
+
+    public static void ShowFloatingToast(string persianMessage, Color accentColor, float duration = 1.45f)
+    {
+        if (string.IsNullOrEmpty(persianMessage)) return;
+        SeaCombatHUDFeedback ctrl = EnsureInstance();
+        if (ctrl != null) ctrl.ShowToastInternal(persianMessage, accentColor, duration);
+    }
+
+    private void ShowToastInternal(string persianMessage, Color accentColor, float duration)
+    {
+        InitializeIfNeeded();
+        if (toastObj == null || toastLabel == null) return;
+
+        SetRtlText(toastLabel, persianMessage);
+        toastLabel.color = Color.Lerp(Color.white, accentColor, 0.22f);
+        if (toastAccentImg != null) toastAccentImg.color = accentColor;
+
+        toastDuration = Mathf.Max(0.75f, duration);
+        toastElapsed = 0f;
+        toastActive = true;
+        toastObj.SetActive(true);
+        if (toastCg != null) toastCg.alpha = 0f;
+        if (toastRt != null)
+        {
+            toastRt.anchoredPosition = new Vector2(0f, 276f);
+            toastRt.localScale = Vector3.one * 0.88f;
+        }
     }
 
     public void TriggerEdgeFlash(Color color, float peakAlpha, float duration)
@@ -252,6 +299,39 @@ public class SeaCombatHUDFeedback : MonoBehaviour
             Vector2.zero, new Vector2(188f, 26f), TextAlignmentOptions.Center);
 
         targetReticleObj.SetActive(false);
+
+        // 4. Floating Tactical Glass Toast Callout (cleanly below Top-Center Map Visor, never blocks horizon)
+        Sprite toastPillSprite = CreateGlassPillSprite(360, 56, new Color(0.56f, 0.88f, 1.0f, 0.45f));
+        toastObj = new GameObject("FloatingTacticalToast", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(CanvasGroup));
+        toastObj.transform.SetParent(transform, false);
+        toastRt = toastObj.GetComponent<RectTransform>();
+        toastRt.anchorMin = toastRt.anchorMax = toastRt.pivot = new Vector2(0.5f, 0.5f);
+        toastRt.anchoredPosition = new Vector2(0f, 294f);
+        toastRt.sizeDelta = new Vector2(330f, 48f);
+        Image toastBg = toastObj.GetComponent<Image>();
+        toastBg.sprite = toastPillSprite;
+        toastBg.color = Color.white;
+        toastBg.raycastTarget = false;
+        toastCg = toastObj.GetComponent<CanvasGroup>();
+        toastCg.alpha = 0f;
+        toastCg.interactable = false;
+        toastCg.blocksRaycasts = false;
+
+        GameObject accBar = new GameObject("AccentLine", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        accBar.transform.SetParent(toastObj.transform, false);
+        RectTransform accRt = accBar.GetComponent<RectTransform>();
+        accRt.anchorMin = new Vector2(0.18f, 0f);
+        accRt.anchorMax = new Vector2(0.82f, 0f);
+        accRt.pivot = new Vector2(0.5f, 0f);
+        accRt.anchoredPosition = new Vector2(0f, 2f);
+        accRt.sizeDelta = new Vector2(0f, 3.5f);
+        toastAccentImg = accBar.GetComponent<Image>();
+        toastAccentImg.color = GoldBoost;
+        toastAccentImg.raycastTarget = false;
+
+        toastLabel = CreateRtlText(toastObj.transform, "ToastLabel", "", 21f, Color.white,
+            new Vector2(0f, 2f), new Vector2(304f, 36f), TextAlignmentOptions.Center);
+        toastObj.SetActive(false);
     }
 
     private void LateUpdate()
@@ -259,6 +339,7 @@ public class SeaCombatHUDFeedback : MonoBehaviour
         if (!initialized) return;
 
         UpdateEdgeFlashes();
+        UpdateFloatingToast();
 
         if (gameManager == null) gameManager = FindFirstObjectByType<GameManager>();
         bool playing = gameManager != null && gameManager.State == GameState.Playing && Time.timeScale > 0.01f;
@@ -304,6 +385,52 @@ public class SeaCombatHUDFeedback : MonoBehaviour
         float t = flashElapsed / flashDuration;
         float env = Mathf.Clamp01(t / 0.14f) * Mathf.Pow(1f - t, 1.75f);
         edgeVignetteImg.color = new Color(flashColor.r, flashColor.g, flashColor.b, flashPeakAlpha * env);
+    }
+
+    private void UpdateFloatingToast()
+    {
+        if (!toastActive || toastObj == null || toastRt == null || toastCg == null)
+            return;
+
+        toastElapsed += Time.unscaledDeltaTime;
+        if (toastElapsed >= toastDuration)
+        {
+            toastActive = false;
+            toastCg.alpha = 0f;
+            toastObj.SetActive(false);
+            return;
+        }
+
+        const float inDur = 0.16f;
+        const float outDur = 0.28f;
+        float alpha;
+        float yPos = 294f;
+        float scale = 1f;
+
+        if (toastElapsed < inDur)
+        {
+            float u = toastElapsed / inDur;
+            float ease = 1f - (1f - u) * (1f - u);
+            alpha = ease;
+            yPos = Mathf.Lerp(276f, 294f, ease);
+            scale = Mathf.Lerp(0.88f, 1.02f, ease);
+        }
+        else if (toastElapsed > toastDuration - outDur)
+        {
+            float u = Mathf.Clamp01((toastElapsed - (toastDuration - outDur)) / outDur);
+            alpha = 1f - u * u;
+            yPos = Mathf.Lerp(294f, 308f, u);
+            scale = Mathf.Lerp(1.0f, 0.96f, u);
+        }
+        else
+        {
+            alpha = 1f;
+            scale = Mathf.Lerp(toastRt.localScale.x, 1.0f, 1f - Mathf.Exp(-14f * Time.unscaledDeltaTime));
+        }
+
+        toastCg.alpha = alpha;
+        toastRt.anchoredPosition = new Vector2(0f, yPos);
+        toastRt.localScale = new Vector3(scale, scale, 1f);
     }
 
     private void UpdateBoostRim()

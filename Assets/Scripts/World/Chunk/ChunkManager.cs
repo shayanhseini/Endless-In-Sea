@@ -75,12 +75,33 @@ public class ChunkManager : MonoBehaviour
     {
         GameEvents.GameTimeFinished +=
             HandleGameTimeFinished;
+        DifficultyManager.DifficultyChanged +=
+            HandleDifficultyChanged;
     }
     
     private void OnDisable()
     {
         GameEvents.GameTimeFinished -=
             HandleGameTimeFinished;
+        DifficultyManager.DifficultyChanged -=
+            HandleDifficultyChanged;
+    }
+
+    private void HandleDifficultyChanged()
+    {
+        if (finalGroundActivated || chunks == null || difficultyManager == null)
+            return;
+
+        if (gameManager != null && gameManager.State != GameState.Waiting)
+            return;
+
+        difficultyManager.UpdateProgress();
+        GroundType gt = gameManager != null ? gameManager.CurrentGroundType : GroundType.Sea;
+        for (int i = 0; i < chunks.Length; i++)
+        {
+            if (chunks[i] != null)
+                chunks[i].ResetContent(difficultyManager, gt);
+        }
     }
     
     private void HandleGameTimeFinished()

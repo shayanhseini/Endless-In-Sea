@@ -135,10 +135,14 @@ public class SeaUIController : MonoBehaviour
     [SerializeField] private Button recordsCloseButton;
     [SerializeField] private Button recordsClearButton;
 
-    [Header("Hands-Free Kiosk CV Auto-Start")]
+    [Header("Hands-Free Kiosk CV Auto-Start & Idle Return")]
     [Tooltip("Automatically starts the mission when the player holds both hands on the steering wheel continuously on the Start Menu.")]
     [SerializeField] private bool enableHandsFreeCvAutoStart = true;
     [SerializeField] private float cvAutoStartHoldSeconds = 2.2f;
+    [SerializeField] private float cvVesselSelectHoldSeconds = 0.65f;
+    [SerializeField] private bool enableKioskEndAutoReturn = true;
+    [SerializeField] private float kioskDefeatAutoReturnSeconds = 15f;
+    [SerializeField] private float kioskVictoryAutoReturnSeconds = 26f;
 
     // Unified Hormuz Naval Tactical Glass Palette
     private static readonly Color SlateIdle = new Color(0.84f, 0.90f, 0.96f, 0.88f);
@@ -176,12 +180,31 @@ public class SeaUIController : MonoBehaviour
     private RTLTextMeshPro rtlNamePlaceholder;
     private Image nameInputBgImage;
 
-    // Hands-Free Steering-Wheel Auto-Start Countdown UI on Start Menu
+    // Hands-Free Steering-Wheel Auto-Start & Vessel Selection on Start Menu
     private GameObject cvAutoStartPill;
     private Image cvAutoStartBarFill;
     private RTLTextMeshPro cvAutoStartLabel;
     private float cvAutoStartTimer;
     private int lastCvCountdownSec = -1;
+    private float cvVesselTiltTimer;
+    private int cvVesselTiltDir; // -1 left (Speedboat), +1 right (USV), 0 neutral
+    private string lastCvStartLabel = "";
+
+    // Kiosk EndPanel Auto-Return + Hands-Free CV Retry Footer
+    private GameObject endKioskPill;
+    private Image endKioskBarFill;
+    private RTLTextMeshPro endKioskLabel;
+    private float endIdleRemaining;
+    private float endIdleMax = 15f;
+    private float endCvRetryTimer;
+    private string lastEndKioskMsg = "";
+    private Vector2 lastEndPointerPos;
+
+    // Ability Chip Elastic Bounce Pop
+    private float shieldBounceTimer;
+    private float boostBounceTimer;
+    private float lastShieldRawRem;
+    private float lastBoostRawRem;
 
     private Coroutine warningCoroutine;
     private Coroutine fadeCoroutine;
@@ -230,6 +253,7 @@ public class SeaUIController : MonoBehaviour
         EnsureBadgeTimerLabels();
         SetupRtlNameInput();
         EnsureCvAutoStartIndicator();
+        EnsureEndKioskFooter();
         UpdateShieldVisual(false);
         UpdateBoostVisual(false);
         ResetMissionBanner();
@@ -515,6 +539,69 @@ public class SeaUIController : MonoBehaviour
         cvAutoStartPill.SetActive(false);
     }
 
+    private void EnsureEndKioskFooter()
+    {
+        if (endPanel == null || endKioskPill != null)
+            return;
+
+        TMP_FontAsset sharedFont = GetSharedFont();
+
+        endKioskPill = new GameObject("EndKioskFooterPill", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        endKioskPill.transform.SetParent(endPanel.transform, false);
+        RectTransform rt = endKioskPill.GetComponent<RectTransform>();
+        rt.anchorMin = new Vector2(0.5f, 0f);
+        rt.anchorMax = new Vector2(0.5f, 0f);
+        rt.pivot = new Vector2(0.5f, 0f);
+        rt.anchoredPosition = new Vector2(0f, 34f);
+        rt.sizeDelta = new Vector2(450f, 44f);
+
+        Image bg = endKioskPill.GetComponent<Image>();
+        bg.color = new Color(0.05f, 0.12f, 0.20f, 0.90f);
+        bg.raycastTarget = false;
+
+        GameObject track = new GameObject("FillTrack", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        track.transform.SetParent(endKioskPill.transform, false);
+        RectTransform trt = track.GetComponent<RectTransform>();
+        trt.anchorMin = new Vector2(0f, 0f);
+        trt.anchorMax = new Vector2(1f, 0f);
+        trt.pivot = new Vector2(0.5f, 0f);
+        trt.offsetMin = new Vector2(8f, 3f);
+        trt.offsetMax = new Vector2(-8f, 7f);
+        track.GetComponent<Image>().color = new Color(1f, 1f, 1f, 0.14f);
+        track.GetComponent<Image>().raycastTarget = false;
+
+        GameObject fill = new GameObject("Fill", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        fill.transform.SetParent(track.transform, false);
+        RectTransform frt = fill.GetComponent<RectTransform>();
+        frt.anchorMin = Vector2.zero;
+        frt.anchorMax = Vector2.one;
+        frt.offsetMin = Vector2.zero;
+        frt.offsetMax = Vector2.zero;
+        endKioskBarFill = fill.GetComponent<Image>();
+        endKioskBarFill.color = IceCyan;
+        endKioskBarFill.raycastTarget = false;
+
+        GameObject lblGo = new GameObject("Label", typeof(RectTransform), typeof(CanvasRenderer), typeof(RTLTextMeshPro));
+        lblGo.transform.SetParent(endKioskPill.transform, false);
+        RectTransform textRt = lblGo.GetComponent<RectTransform>();
+        textRt.anchorMin = Vector2.zero;
+        textRt.anchorMax = Vector2.one;
+        textRt.offsetMin = new Vector2(12f, 8f);
+        textRt.offsetMax = new Vector2(-12f, -2f);
+        endKioskLabel = lblGo.GetComponent<RTLTextMeshPro>();
+        if (sharedFont != null) endKioskLabel.font = sharedFont;
+        endKioskLabel.Farsi = true;
+        endKioskLabel.PreserveNumbers = false;
+        endKioskLabel.FixTags = true;
+        endKioskLabel.fontSize = 16f;
+        endKioskLabel.fontStyle = FontStyles.Bold;
+        endKioskLabel.alignment = TextAlignmentOptions.Center;
+        endKioskLabel.color = SoftWhite;
+        endKioskLabel.raycastTarget = false;
+        endKioskLabel.text = "";
+        endKioskPill.SetActive(false);
+    }
+
     private void UpdateHandsFreeCvAutoStart()
     {
         bool canAutoStart = enableHandsFreeCvAutoStart
@@ -530,12 +617,64 @@ public class SeaUIController : MonoBehaviour
         if (!canAutoStart)
         {
             cvAutoStartTimer = 0f;
+            cvVesselTiltTimer = 0f;
+            cvVesselTiltDir = 0;
             lastCvCountdownSec = -1;
+            lastCvStartLabel = "";
             if (cvAutoStartPill != null && cvAutoStartPill.activeSelf)
                 cvAutoStartPill.SetActive(false);
             return;
         }
 
+        DroneVision.DroneVisionInput vision = DroneVision.DroneVisionInput.Instance;
+        float steer = vision.steeringWheelMode ? vision.Roll : vision.Horizontal;
+
+        // Hands-Free Vessel Selection on Start Menu:
+        // Tilt wheel RIGHT (> 0.45) to pick USV (right card), LEFT (< -0.45) to pick Speedboat (left card)!
+        if (Mathf.Abs(steer) > 0.45f)
+        {
+            int dir = steer > 0f ? 1 : -1;
+            if (dir != cvVesselTiltDir)
+            {
+                cvVesselTiltDir = dir;
+                cvVesselTiltTimer = 0f;
+            }
+            cvVesselTiltTimer += Time.unscaledDeltaTime;
+            cvAutoStartTimer = Mathf.Max(0f, cvAutoStartTimer - Time.unscaledDeltaTime * 1.5f);
+
+            float tiltProgress = Mathf.Clamp01(cvVesselTiltTimer / Mathf.Max(0.25f, cvVesselSelectHoldSeconds));
+            if (cvAutoStartPill != null)
+            {
+                if (!cvAutoStartPill.activeSelf) cvAutoStartPill.SetActive(true);
+                if (cvAutoStartBarFill != null)
+                {
+                    cvAutoStartBarFill.color = IceCyan;
+                    RectTransform frt = cvAutoStartBarFill.rectTransform;
+                    frt.anchorMin = new Vector2(1f - tiltProgress, 0f);
+                    frt.anchorMax = Vector2.one;
+                }
+                string msg = dir > 0 ? "انتخاب شهپاد با فرمون راست..." : "انتخاب قایق تندرو با فرمون چپ...";
+                if (msg != lastCvStartLabel && cvAutoStartLabel != null)
+                {
+                    lastCvStartLabel = msg;
+                    cvAutoStartLabel.color = IceCyan;
+                    SetText(cvAutoStartLabel, msg);
+                }
+            }
+
+            if (cvVesselTiltTimer >= cvVesselSelectHoldSeconds)
+            {
+                VesselType target = dir > 0 ? VesselType.USV : VesselType.Speedboat;
+                if (VesselSelectionManager.SelectedVessel != target)
+                    SelectVessel(target);
+                cvVesselTiltTimer = 0f;
+            }
+            return;
+        }
+
+        // Neutral/Level Steering Wheel (|steer| <= 0.45): charge Hands-Free Auto-Start!
+        cvVesselTiltDir = 0;
+        cvVesselTiltTimer = 0f;
         cvAutoStartTimer += Time.unscaledDeltaTime;
         float progress = Mathf.Clamp01(cvAutoStartTimer / Mathf.Max(0.5f, cvAutoStartHoldSeconds));
 
@@ -544,16 +683,23 @@ public class SeaUIController : MonoBehaviour
             if (!cvAutoStartPill.activeSelf) cvAutoStartPill.SetActive(true);
             if (cvAutoStartBarFill != null)
             {
+                cvAutoStartBarFill.color = SignalYellow;
                 RectTransform frt = cvAutoStartBarFill.rectTransform;
                 frt.anchorMin = new Vector2(1f - progress, 0f);
                 frt.anchorMax = Vector2.one;
             }
 
             int secLeft = Mathf.Max(1, Mathf.CeilToInt(cvAutoStartHoldSeconds - cvAutoStartTimer));
-            if (secLeft != lastCvCountdownSec && cvAutoStartLabel != null)
+            string msg = $"فرمون صاف: شروع خودکار ({secLeft})";
+            if (secLeft != lastCvCountdownSec || msg != lastCvStartLabel)
             {
                 lastCvCountdownSec = secLeft;
-                SetText(cvAutoStartLabel, $"شروع خودکار با فرمون... {secLeft}");
+                lastCvStartLabel = msg;
+                if (cvAutoStartLabel != null)
+                {
+                    cvAutoStartLabel.color = SignalYellow;
+                    SetText(cvAutoStartLabel, msg);
+                }
             }
         }
 
@@ -562,6 +708,123 @@ public class SeaUIController : MonoBehaviour
             cvAutoStartTimer = 0f;
             if (cvAutoStartPill != null) cvAutoStartPill.SetActive(false);
             StartGame();
+        }
+    }
+
+    private void UpdateEndPanelKioskFlow()
+    {
+        if (endPanel == null || !endPanel.activeSelf || isReturningToMenu)
+        {
+            endCvRetryTimer = 0f;
+            if (endKioskPill != null && endKioskPill.activeSelf)
+                endKioskPill.SetActive(false);
+            return;
+        }
+
+        bool recordsOpen = recordsPanel != null && recordsPanel.activeSelf;
+        bool typingName = endPlayerNameInput != null && endPlayerNameInput.isFocused;
+
+        if (recordsOpen || typingName)
+        {
+            // Pause kiosk auto-return & CV retry while player types their name or inspects leaderboard
+            endIdleRemaining = endIdleMax;
+            endCvRetryTimer = 0f;
+            if (endKioskPill != null && endKioskPill.activeSelf)
+                endKioskPill.SetActive(false);
+            return;
+        }
+
+        // Detect mouse/keyboard interaction to reset idle countdown smoothly
+        if (Mouse.current != null)
+        {
+            Vector2 pos = Mouse.current.position.ReadValue();
+            if (Mouse.current.leftButton.wasPressedThisFrame || (pos - lastEndPointerPos).sqrMagnitude > 64f)
+            {
+                lastEndPointerPos = pos;
+                endIdleRemaining = endIdleMax;
+            }
+        }
+        if (Keyboard.current != null && Keyboard.current.anyKey.wasPressedThisFrame)
+        {
+            endIdleRemaining = endIdleMax;
+        }
+
+        // 1. Hands-Free CV Retry on EndPanel: hold steering wheel raised & level for 2.2s
+        DroneVision.DroneVisionInput vision = DroneVision.DroneVisionInput.Instance;
+        bool cvReadyForRetry = enableHandsFreeCvAutoStart
+            && vision != null && vision.IsLocked && vision.WingsOpen
+            && Mathf.Abs(vision.steeringWheelMode ? vision.Roll : vision.Horizontal) <= 0.42f;
+
+        if (cvReadyForRetry)
+        {
+            endIdleRemaining = endIdleMax;
+            endCvRetryTimer += Time.unscaledDeltaTime;
+            float p = Mathf.Clamp01(endCvRetryTimer / Mathf.Max(0.5f, cvAutoStartHoldSeconds));
+            int sec = Mathf.Max(1, Mathf.CeilToInt(cvAutoStartHoldSeconds - endCvRetryTimer));
+
+            if (endKioskPill != null)
+            {
+                if (!endKioskPill.activeSelf) endKioskPill.SetActive(true);
+                if (endKioskBarFill != null)
+                {
+                    endKioskBarFill.color = SignalYellow;
+                    RectTransform frt = endKioskBarFill.rectTransform;
+                    frt.anchorMin = new Vector2(1f - p, 0f);
+                    frt.anchorMax = Vector2.one;
+                }
+                string msg = $"تلاش مجدد خودکار با فرمون... {sec}";
+                if (msg != lastEndKioskMsg && endKioskLabel != null)
+                {
+                    lastEndKioskMsg = msg;
+                    endKioskLabel.color = SignalYellow;
+                    SetText(endKioskLabel, msg);
+                }
+            }
+
+            if (endCvRetryTimer >= cvAutoStartHoldSeconds)
+            {
+                endCvRetryTimer = 0f;
+                OnPlayAgainClicked();
+            }
+            return;
+        }
+
+        endCvRetryTimer = 0f;
+
+        // 2. Kiosk Idle Auto-Return to Main Menu (resets CV lock for next exhibition visitor)
+        if (!enableKioskEndAutoReturn)
+        {
+            if (endKioskPill != null && endKioskPill.activeSelf)
+                endKioskPill.SetActive(false);
+            return;
+        }
+
+        endIdleRemaining -= Time.unscaledDeltaTime;
+        float ratio = Mathf.Clamp01(endIdleRemaining / Mathf.Max(1f, endIdleMax));
+        int secLeft = Mathf.Max(1, Mathf.CeilToInt(endIdleRemaining));
+
+        if (endKioskPill != null)
+        {
+            if (!endKioskPill.activeSelf) endKioskPill.SetActive(true);
+            if (endKioskBarFill != null)
+            {
+                endKioskBarFill.color = IceCyan;
+                RectTransform frt = endKioskBarFill.rectTransform;
+                frt.anchorMin = new Vector2(1f - ratio, 0f);
+                frt.anchorMax = Vector2.one;
+            }
+            string msg = $"بازگشت خودکار به منو تا {secLeft} ثانیه · فرمون بالا = تلاش مجدد";
+            if (msg != lastEndKioskMsg && endKioskLabel != null)
+            {
+                lastEndKioskMsg = msg;
+                endKioskLabel.color = SoftWhite;
+                SetText(endKioskLabel, msg);
+            }
+        }
+
+        if (endIdleRemaining <= 0f)
+        {
+            OnChangeVesselClicked();
         }
     }
 
@@ -626,6 +889,7 @@ public class SeaUIController : MonoBehaviour
     {
         HandleKeyboardShortcuts();
         UpdateHandsFreeCvAutoStart();
+        UpdateEndPanelKioskFlow();
 
         if (gameManager != null && gameManager.State == GameState.Playing && !isPaused)
         {
@@ -933,6 +1197,14 @@ public class SeaUIController : MonoBehaviour
         SetHudVisible(false);
         if (endPanel != null) endPanel.SetActive(true);
 
+        // Arm Kiosk Idle Auto-Return & Hands-Free CV Retry cleanly
+        endIdleMax = victory ? kioskVictoryAutoReturnSeconds : kioskDefeatAutoReturnSeconds;
+        endIdleRemaining = endIdleMax;
+        endCvRetryTimer = 0f;
+        lastEndKioskMsg = "";
+        if (Mouse.current != null)
+            lastEndPointerPos = Mouse.current.position.ReadValue();
+
         if (endTopAccent != null)
             endTopAccent.color = victory ? SignalYellow : AlertRed;
 
@@ -1224,12 +1496,16 @@ public class SeaUIController : MonoBehaviour
                 int sec = Mathf.Max(0, Mathf.CeilToInt(gameManager.RemainingTime));
                 if (sec != lastSecShown)
                 {
+                    bool hadPreviousSec = lastSecShown != int.MinValue;
                     lastSecShown = sec;
                     timerText.text = $"{sec / 60:00}:{sec % 60:00}";
                     bool urgentTime = sec <= 10;
                     timerText.color = urgentTime ? AlertRed : SignalYellow;
                     if (timerEdgeAccent != null)
                         timerEdgeAccent.color = urgentTime ? AlertRed : SignalYellow;
+
+                    if (hadPreviousSec && urgentTime && sec > 0)
+                        SeaDynamicAudioController.PlayCountdownTick(sec <= 3);
                 }
             }
 
@@ -1307,6 +1583,10 @@ public class SeaUIController : MonoBehaviour
         if (shieldController != null && shieldController.IsActive)
         {
             float rem = shieldController.RemainingTime;
+            if (rem > lastShieldRawRem + 0.45f)
+                shieldBounceTimer = 0.28f;
+            lastShieldRawRem = rem;
+
             int sec = Mathf.Max(1, Mathf.CeilToInt(rem));
             if (sec != lastShieldSecShown && shieldTimerLabel != null)
             {
@@ -1323,10 +1603,18 @@ public class SeaUIController : MonoBehaviour
                 brt.offsetMax = Vector2.zero;
             }
         }
+        else
+        {
+            lastShieldRawRem = 0f;
+        }
 
         if (speedPowerUpController != null && speedPowerUpController.IsActive)
         {
             float rem = speedPowerUpController.RemainingTime;
+            if (rem > lastBoostRawRem + 0.45f)
+                boostBounceTimer = 0.28f;
+            lastBoostRawRem = rem;
+
             int sec = Mathf.Max(1, Mathf.CeilToInt(rem));
             if (sec != lastBoostSecShown && boostTimerLabel != null)
             {
@@ -1343,6 +1631,28 @@ public class SeaUIController : MonoBehaviour
                 brt.offsetMax = Vector2.zero;
             }
         }
+        else
+        {
+            lastBoostRawRem = 0f;
+        }
+
+        AnimateAbilityChipBounce(shieldBadge, ref shieldBounceTimer);
+        AnimateAbilityChipBounce(boostBadge, ref boostBounceTimer);
+    }
+
+    private static void AnimateAbilityChipBounce(GameObject badge, ref float timer)
+    {
+        if (badge == null || !badge.activeSelf) return;
+        if (timer <= 0f)
+        {
+            badge.transform.localScale = Vector3.one;
+            return;
+        }
+
+        timer = Mathf.Max(0f, timer - Time.unscaledDeltaTime);
+        float t = 1f - (timer / 0.28f);
+        float sc = 1f + 0.18f * Mathf.Sin(t * Mathf.PI) * (1f - t * 0.4f);
+        badge.transform.localScale = new Vector3(sc, sc, 1f);
     }
 
     private static void AnimateRedPing(RectTransform rt, Image img, float phase)
@@ -1361,6 +1671,7 @@ public class SeaUIController : MonoBehaviour
         if (shieldBadgeBg != null) shieldBadgeBg.color = Color.white;
         if (shieldBadgeIcon != null) shieldBadgeIcon.color = active ? IceCyan : SoftWhite;
         if (!active && shieldTimerLabel != null) shieldTimerLabel.text = "";
+        if (active) shieldBounceTimer = 0.28f;
         LayoutActiveAbilityDock();
     }
 
@@ -1371,6 +1682,7 @@ public class SeaUIController : MonoBehaviour
         if (boostBadgeBg != null) boostBadgeBg.color = Color.white;
         if (boostBadgeIcon != null) boostBadgeIcon.color = active ? SignalYellow : SoftWhite;
         if (!active && boostTimerLabel != null) boostTimerLabel.text = "";
+        if (active) boostBounceTimer = 0.28f;
         LayoutActiveAbilityDock();
     }
 

@@ -1,3 +1,4 @@
+using System.Collections;
 using UnityEngine;
 
 public class PlaneInteraction : MonoBehaviour
@@ -16,16 +17,30 @@ public class PlaneInteraction : MonoBehaviour
 
     private float invulnerableUntilTime = -1f;
     private PlaneCameraController cameraController;
+    private bool endingSequenceStarted;
 
-    public bool IsInvulnerable => Time.time < invulnerableUntilTime;
+    public bool IsInvulnerable => Time.time < invulnerableUntilTime || endingSequenceStarted;
 
     private void Awake()
     {
         cameraController = FindFirstObjectByType<PlaneCameraController>();
+        endingSequenceStarted = false;
+    }
+
+    private void OnDestroy()
+    {
+        if (endingSequenceStarted && Time.timeScale > 0.01f && Time.timeScale < 0.99f)
+            Time.timeScale = 1f;
     }
 
     public void HitObstacle(bool win = false)
     {
+        if (endingSequenceStarted)
+            return;
+
+        if (gameManager != null && (gameManager.State != GameState.Playing || gameManager.IsEndingSequence))
+            return;
+
         if (cameraController == null)
             cameraController = FindFirstObjectByType<PlaneCameraController>();
 
@@ -33,13 +48,21 @@ public class PlaneInteraction : MonoBehaviour
 
         if (win)
         {
+            endingSequenceStarted = true;
+            if (gameManager != null)
+                gameManager.BeginEndingSequence();
+
             GameEvents.RaisePlaneHit();
             PlayHitEffect();
             if (cameraController != null)
-                cameraController.AddImpulseShake(0.55f, 0.42f);
+                cameraController.AddImpulseShake(0.60f, 0.56f);
+            CameraWaterSplashController.TriggerWaveSplash(1.0f, isUsv, 0f);
             if (gameAudioController != null)
                 gameAudioController.PlayExplosionSound(this.transform);
-            gameManager.Victory();
+            SeaDynamicAudioController.PlayVictorySting();
+            SeaCombatHUDFeedback.ShowFloatingToast("اصابت مستقیم به هدف!", new Color(1.0f, 0.84f, 0.22f, 1f));
+
+            StartCoroutine(CinematicVictoryRoutine());
             return;
         }
 
@@ -66,14 +89,65 @@ public class PlaneInteraction : MonoBehaviour
             return;
         }
 
+        endingSequenceStarted = true;
+        if (gameManager != null)
+            gameManager.BeginEndingSequence();
+
         GameEvents.RaisePlaneHit();
         PlayHitEffect();
         if (cameraController != null)
-            cameraController.AddImpulseShake(0.52f, 0.38f);
+            cameraController.AddImpulseShake(0.55f, 0.45f);
+        CameraWaterSplashController.TriggerWaveSplash(1.0f, isUsv, 0f);
         if (gameAudioController != null)
             gameAudioController.PlayExplosionSound(this.transform);
+        SeaDynamicAudioController.PlayDefeatSting();
 
-        gameManager.GameOver();
+        StartCoroutine(CinematicDefeatRoutine());
+    }
+
+    private IEnumerator CinematicVictoryRoutine()
+    {
+        // Dramatic impact freeze-frame + cinematic slow-motion bloom before EndPanel opens
+        Time.timeScale = 0.06f;
+        yield return new WaitForSecondsRealtime(0.06f);
+
+        Time.timeScale = 0.24f;
+        yield return new WaitForSecondsRealtime(0.62f);
+
+        float elapsed = 0f;
+        const float rampDur = 0.44f;
+        while (elapsed < rampDur)
+        {
+            elapsed += Time.unscaledDeltaTime;
+            float t = Mathf.Clamp01(elapsed / rampDur);
+            Time.timeScale = Mathf.Lerp(0.24f, 1.0f, t * t);
+            yield return null;
+        }
+
+        Time.timeScale = 1f;
+        if (gameManager != null)
+            gameManager.Victory();
+    }
+
+    private IEnumerator CinematicDefeatRoutine()
+    {
+        // Crisp 60ms kinetic hit-stop + brief slow-mo impact beat before Defeat EndPanel
+        Time.timeScale = 0.04f;
+        yield return new WaitForSecondsRealtime(0.06f);
+
+        float elapsed = 0f;
+        const float slowDur = 0.56f;
+        while (elapsed < slowDur)
+        {
+            elapsed += Time.unscaledDeltaTime;
+            float t = Mathf.Clamp01(elapsed / slowDur);
+            Time.timeScale = Mathf.Lerp(0.28f, 1.0f, t * t);
+            yield return null;
+        }
+
+        Time.timeScale = 1f;
+        if (gameManager != null)
+            gameManager.GameOver();
     }
 
     private void PlayHitEffect()

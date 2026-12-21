@@ -99,8 +99,9 @@ public class PlaneController : MonoBehaviour
 
         ApplyVessel(VesselSelectionManager.SelectedVessel);
 
-        // Attach 3D physical bow/stern spray VFX & ensure dynamic sea audio + combat HUD feedback exist
+        // Attach 3D physical bow/stern spray VFX, near-miss detector & ensure dynamic sea audio + combat HUD feedback exist
         boatSprayVfx = SeaBoatSprayVFX.AttachTo(this);
+        SeaNearMissDetector.AttachTo(this);
         SeaDynamicAudioController.EnsureInstance();
         SeaCombatHUDFeedback.EnsureInstance();
     }

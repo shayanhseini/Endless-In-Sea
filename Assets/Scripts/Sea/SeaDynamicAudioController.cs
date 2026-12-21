@@ -39,6 +39,12 @@ public class SeaDynamicAudioController : MonoBehaviour
     private AudioSource shieldHumSource;
     private AudioSource sfxSource;
 
+    private AudioClip countdownTickNormalClip;
+    private AudioClip countdownTickUrgentClip;
+    private AudioClip nearMissClip;
+    private AudioClip victoryStingClip;
+    private AudioClip defeatStingClip;
+
     private readonly List<AudioClip> runtimeSynthesizedClips = new List<AudioClip>();
 
     private WorldMovementManager worldMovement;
@@ -149,6 +155,12 @@ public class SeaDynamicAudioController : MonoBehaviour
         }
         PreloadClip(hullRockScrapeClip);
         PreloadClip(hullHeavyCrunchClip);
+
+        countdownTickNormalClip = RegisterSynth(SynthesizeCountdownTick(urgent: false));
+        countdownTickUrgentClip = RegisterSynth(SynthesizeCountdownTick(urgent: true));
+        nearMissClip = RegisterSynth(SynthesizeNearMissWhoosh());
+        victoryStingClip = RegisterSynth(SynthesizeVictorySting());
+        defeatStingClip = RegisterSynth(SynthesizeDefeatSting());
 
         engineSource = CreateSource("EngineLoop", loop: true, volume: 0.44f, priority: 40);
         seaRushSource = CreateSource("SeaRushLoop", loop: true, volume: 0.12f, priority: 100);
@@ -295,8 +307,9 @@ public class SeaDynamicAudioController : MonoBehaviour
             targetEngineVol = Mathf.Clamp01(0.70f + speedNorm * 0.14f + steerLoad * 0.05f + (isBoosting ? 0.08f : 0f));
         }
 
-        float engineSmooth = 1f - Mathf.Exp((isUsv ? -5.2f : -8.0f) * dt);
-        engineSource.pitch = Mathf.Lerp(engineSource.pitch, targetEnginePitch, engineSmooth);
+        float slowMoPitchScale = Mathf.Lerp(0.76f, 1.0f, Mathf.Clamp01(Time.timeScale));
+        float engineSmooth = 1f - Mathf.Exp((isUsv ? -5.2f : -8.0f) * Time.unscaledDeltaTime);
+        engineSource.pitch = Mathf.Lerp(engineSource.pitch, targetEnginePitch * slowMoPitchScale, engineSmooth);
         engineSource.volume = Mathf.Lerp(engineSource.volume, targetEngineVol, smooth);
 
         // 2. Real ocean surf & hull-rush ambience (subtle, never masks engine or music)
@@ -431,6 +444,157 @@ public class SeaDynamicAudioController : MonoBehaviour
             ctrl.sfxSource.pitch = (isUsv ? 0.88f : 0.98f) + Random.Range(-0.05f, 0.05f);
             ctrl.sfxSource.PlayOneShot(clip, 0.95f);
         }
+    }
+
+    /// <summary>Subtle naval bridge clock tick during the final 10 seconds of the mission.</summary>
+    public static void PlayCountdownTick(bool urgent)
+    {
+        SeaDynamicAudioController ctrl = EnsureInstance();
+        if (ctrl == null || ctrl.sfxSource == null) return;
+        AudioClip clip = urgent ? ctrl.countdownTickUrgentClip : ctrl.countdownTickNormalClip;
+        if (clip != null)
+        {
+            ctrl.sfxSource.pitch = 1.0f;
+            ctrl.sfxSource.PlayOneShot(clip, urgent ? 0.56f : 0.36f);
+        }
+    }
+
+    /// <summary>Snappy Doppler air-rush swoosh + reward chime on a close-call Near-Miss graze.</summary>
+    public static void PlayNearMiss()
+    {
+        SeaDynamicAudioController ctrl = EnsureInstance();
+        if (ctrl == null || ctrl.sfxSource == null || ctrl.nearMissClip == null) return;
+        ctrl.sfxSource.pitch = 1.0f + Random.Range(-0.04f, 0.06f);
+        ctrl.sfxSource.PlayOneShot(ctrl.nearMissClip, 0.72f);
+    }
+
+    /// <summary>Heroic naval harmonic brass fanfare on striking the Target Warship.</summary>
+    public static void PlayVictorySting()
+    {
+        SeaDynamicAudioController ctrl = EnsureInstance();
+        if (ctrl == null || ctrl.sfxSource == null || ctrl.victoryStingClip == null) return;
+        ctrl.sfxSource.pitch = 1.0f;
+        ctrl.sfxSource.PlayOneShot(ctrl.victoryStingClip, 0.78f);
+    }
+
+    /// <summary>Deep cinematic low horn / hull impact sting on mission failure.</summary>
+    public static void PlayDefeatSting()
+    {
+        SeaDynamicAudioController ctrl = EnsureInstance();
+        if (ctrl == null || ctrl.sfxSource == null || ctrl.defeatStingClip == null) return;
+        ctrl.sfxSource.pitch = 1.0f;
+        ctrl.sfxSource.PlayOneShot(ctrl.defeatStingClip, 0.76f);
+    }
+
+    private static AudioClip SynthesizeCountdownTick(bool urgent)
+    {
+        float dur = urgent ? 0.14f : 0.085f;
+        int n = Mathf.RoundToInt(SampleRate * dur);
+        float[] data = new float[n];
+        float f1 = urgent ? 1174.6f : 880f;
+        float f2 = urgent ? 1568.0f : 1320f;
+        for (int i = 0; i < n; i++)
+        {
+            float t = i / (float)SampleRate;
+            float env1 = Mathf.Clamp01(t / 0.004f) * Mathf.Exp(-t * (urgent ? 32f : 42f));
+            float sig = (Mathf.Sin(2f * Mathf.PI * f1 * t) * 0.72f + Mathf.Sin(2f * Mathf.PI * f2 * t) * 0.28f) * env1;
+            if (urgent && t > 0.062f)
+            {
+                float t2 = t - 0.062f;
+                float env2 = Mathf.Clamp01(t2 / 0.004f) * Mathf.Exp(-t2 * 38f);
+                sig += Mathf.Sin(2f * Mathf.PI * (f2 * 1.12f) * t2) * env2 * 0.55f;
+            }
+            data[i] = Mathf.Clamp(sig * 0.65f, -0.92f, 0.92f);
+        }
+        AudioClip clip = AudioClip.Create(urgent ? "CountdownTick_Urgent" : "CountdownTick_Normal", n, 1, SampleRate, false);
+        clip.SetData(data, 0);
+        return clip;
+    }
+
+    private static AudioClip SynthesizeNearMissWhoosh()
+    {
+        float dur = 0.30f;
+        int n = Mathf.RoundToInt(SampleRate * dur);
+        float[] data = new float[n];
+        uint rng = 91827364u;
+        float lp1 = 0f, lp2 = 0f;
+        float chimePhase = 0f;
+        for (int i = 0; i < n; i++)
+        {
+            float t = i / (float)SampleRate;
+            float u = t / dur;
+            float whooshEnv = Mathf.Sin(Mathf.PI * u) * Mathf.Exp(-u * 1.6f);
+            float noise = NextSignedNoise(ref rng);
+            float cut = Mathf.Lerp(0.42f, 0.10f, u);
+            lp1 += (noise - lp1) * cut;
+            lp2 += (lp1 - lp2) * (cut * 0.35f);
+            float whoosh = (lp1 - lp2) * whooshEnv * 1.15f;
+
+            float chimeFreq = Mathf.Lerp(640f, 1080f, u * u);
+            chimePhase += 2f * Mathf.PI * chimeFreq / SampleRate;
+            float chimeEnv = Mathf.Clamp01(t / 0.015f) * Mathf.Exp(-u * 3.8f);
+            float chime = (Mathf.Sin(chimePhase) * 0.55f + Mathf.Sin(chimePhase * 1.5f) * 0.20f) * chimeEnv * 0.45f;
+            data[i] = Mathf.Clamp(whoosh + chime, -0.95f, 0.95f);
+        }
+        AudioClip clip = AudioClip.Create("NearMissWhoosh_PCM", n, 1, SampleRate, false);
+        clip.SetData(data, 0);
+        return clip;
+    }
+
+    private static AudioClip SynthesizeVictorySting()
+    {
+        float dur = 1.45f;
+        int n = Mathf.RoundToInt(SampleRate * dur);
+        float[] data = new float[n];
+        // Heroic D-Major naval brass chord fanfare: D4 (293.7), A4 (440), D5 (587.3), F#5 (740)
+        float[] freqs = { 146.83f, 293.66f, 440.0f, 587.33f, 739.99f };
+        float[] weights = { 0.28f, 0.32f, 0.26f, 0.24f, 0.16f };
+        float[] delays = { 0.00f, 0.00f, 0.08f, 0.16f, 0.26f };
+
+        for (int i = 0; i < n; i++)
+        {
+            float t = i / (float)SampleRate;
+            float sum = 0f;
+            for (int k = 0; k < freqs.Length; k++)
+            {
+                float tk = t - delays[k];
+                if (tk < 0f) continue;
+                float attack = Mathf.Clamp01(tk / 0.055f);
+                float decay = Mathf.Exp(-tk * 1.75f);
+                float w = 2f * Mathf.PI * freqs[k] * tk;
+                // Warm brassy tone with soft 2nd & 3rd harmonics
+                float tone = Mathf.Sin(w) * 0.68f + Mathf.Sin(w * 2f) * 0.22f + Mathf.Sin(w * 3f) * 0.10f;
+                sum += tone * attack * decay * weights[k];
+            }
+            data[i] = Mathf.Clamp(sum * 0.85f, -0.95f, 0.95f);
+        }
+        AudioClip clip = AudioClip.Create("VictoryFanfare_PCM", n, 1, SampleRate, false);
+        clip.SetData(data, 0);
+        return clip;
+    }
+
+    private static AudioClip SynthesizeDefeatSting()
+    {
+        float dur = 1.15f;
+        int n = Mathf.RoundToInt(SampleRate * dur);
+        float[] data = new float[n];
+        float phase = 0f;
+        float subPhase = 0f;
+        for (int i = 0; i < n; i++)
+        {
+            float t = i / (float)SampleRate;
+            float u = t / dur;
+            float freq = Mathf.Lerp(122f, 68f, Mathf.SmoothStep(0f, 1f, u));
+            phase += 2f * Mathf.PI * freq / SampleRate;
+            subPhase += 2f * Mathf.PI * (freq * 0.5f) / SampleRate;
+
+            float env = Mathf.Clamp01(t / 0.035f) * Mathf.Exp(-t * 2.1f);
+            float horn = Mathf.Sin(phase) * 0.52f + Mathf.Sin(phase * 1.5f) * 0.18f + Mathf.Sin(phase * 2f) * 0.16f + Mathf.Sin(subPhase) * 0.36f;
+            data[i] = Mathf.Clamp(horn * env * 0.82f, -0.95f, 0.95f);
+        }
+        AudioClip clip = AudioClip.Create("DefeatHornSting_PCM", n, 1, SampleRate, false);
+        clip.SetData(data, 0);
+        return clip;
     }
 
     private static AudioClip SynthesizeHullBumpFallback(float durationSec)

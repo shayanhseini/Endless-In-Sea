@@ -54,6 +54,8 @@ public class GameManager : MonoBehaviour
     private float waitingTimer;
     private bool waitingForFirstInput = true;
 
+    public bool IsEndingSequence { get; private set; }
+
 
     private void Awake()
     {
@@ -75,6 +77,7 @@ public class GameManager : MonoBehaviour
 
         gameTimeFinished = false;
         timerLockedForFinalStrike = false;
+        IsEndingSequence = false;
         TimedOut = false;
         TargetMissed = false;
 
@@ -265,9 +268,15 @@ public class GameManager : MonoBehaviour
         timerLockedForFinalStrike = true;
     }
 
+    public void BeginEndingSequence()
+    {
+        timerLockedForFinalStrike = true;
+        IsEndingSequence = true;
+    }
+
     public void TriggerTargetMissed()
     {
-        if (State != GameState.Playing)
+        if (State != GameState.Playing || IsEndingSequence)
             return;
 
         TargetMissed = true;
@@ -298,9 +307,13 @@ public class GameManager : MonoBehaviour
         if (State != GameState.Playing)
             return;
 
+        Time.timeScale = 1f;
+        IsEndingSequence = false;
+
+        // Keep CV steering-wheel live on EndPanel so kiosk visitors can hands-free retry
         if (DroneVision.DroneVisionInput.Instance != null)
         {
-            DroneVision.DroneVisionInput.Instance.SetPaused(true);
+            DroneVision.DroneVisionInput.Instance.SetPaused(false);
         }
 
         State =
@@ -333,9 +346,13 @@ public class GameManager : MonoBehaviour
         if (State != GameState.Playing)
             return;
 
+        Time.timeScale = 1f;
+        IsEndingSequence = false;
+
+        // Keep CV steering-wheel live on EndPanel so kiosk visitors can hands-free retry
         if (DroneVision.DroneVisionInput.Instance != null)
         {
-            DroneVision.DroneVisionInput.Instance.SetPaused(true);
+            DroneVision.DroneVisionInput.Instance.SetPaused(false);
         }
 
         State =

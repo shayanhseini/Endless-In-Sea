@@ -129,7 +129,7 @@ public class PlaneCameraController : MonoBehaviour
 
         if (shakeRemaining > 0f)
         {
-            shakeRemaining = Mathf.Max(0f, shakeRemaining - Time.deltaTime);
+            shakeRemaining = Mathf.Max(0f, shakeRemaining - Time.unscaledDeltaTime);
             float decay = shakeDuration > 0.001f ? (shakeRemaining / shakeDuration) : 0f;
             float amp = shakeIntensity * decay * decay;
             float t = Time.unscaledTime * 38f;

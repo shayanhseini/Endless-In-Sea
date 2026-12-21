@@ -10,7 +10,8 @@ public class SpeedPowerUpController : MonoBehaviour
 
     [Header("Settings")]
     [SerializeField] private float duration = 6f;
-    [SerializeField] private float maxDuration = 15f;
+    [SerializeField] private float maxDuration = 16f;
+    [SerializeField] private float usvDurationMultiplier = 1.30f;
     [SerializeField] private float speedMultiplier = 1.90f;
     [SerializeField] private int bonusScore = 0;
 
@@ -27,9 +28,14 @@ public class SpeedPowerUpController : MonoBehaviour
     private Coroutine powerUpCoroutine;
     private Coroutine speedTransitionCoroutine;
 
+    private float EffectiveDuration =>
+        VesselSelectionManager.SelectedVessel == VesselType.USV
+            ? duration * usvDurationMultiplier
+            : duration;
+
     public bool IsActive { get; private set; }
     public float RemainingTime => IsActive ? Mathf.Max(0f, remainingTime) : 0f;
-    public float Duration => duration;
+    public float Duration => EffectiveDuration;
 
     private void Awake()
     {
@@ -59,17 +65,24 @@ public class SpeedPowerUpController : MonoBehaviour
 
     public void Activate()
     {
+        float addDur = EffectiveDuration;
+        float capDur = Mathf.Max(addDur, maxDuration);
+
         // Picking up Speed Boost while already active MUST NOT stack speed — ONLY extend remaining time!
         if (IsActive)
         {
-            remainingTime = Mathf.Min(remainingTime + duration, Mathf.Max(duration, maxDuration));
+            remainingTime = Mathf.Min(remainingTime + addDur, capDur);
             SeaDynamicAudioController.PlayAbilityExtend(isBoost: true);
             SeaCombatHUDFeedback.TriggerAbilityExtendFlash(isBoost: true);
+            SeaCombatHUDFeedback.ShowFloatingToast(
+                $"+{Mathf.RoundToInt(addDur)}s تمدید افزایش سرعت!",
+                new Color(1.0f, 0.78f, 0.20f, 1f)
+            );
             return;
         }
 
         IsActive = true;
-        remainingTime = duration;
+        remainingTime = addDur;
 
         SetParticleRate(particleMultiplier);
 
@@ -77,6 +90,10 @@ public class SpeedPowerUpController : MonoBehaviour
             planeCameraController.SetSpeedFOV(true);
 
         GameEvents.RaiseSpeedBoostActivated();
+        SeaCombatHUDFeedback.ShowFloatingToast(
+            $"افزایش سرعت ×{speedMultiplier:0.0}!",
+            new Color(1.0f, 0.78f, 0.20f, 1f)
+        );
 
         if (speedTransitionCoroutine != null)
             StopCoroutine(speedTransitionCoroutine);

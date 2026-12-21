@@ -14,8 +14,9 @@ public class GameMusicController : MonoBehaviour
     [SerializeField, Range(0f, 1f)]
     private float gameVolume = 0.74f;
 
-    [Header("Crossfade")]
+    [Header("Crossfade & Pause Ducking")]
     [SerializeField] private float fadeDuration = 1.0f;
+    [SerializeField, Range(0.05f, 1f)] private float pauseDuckFactor = 0.32f;
 
     private Coroutine crossfadeCoroutine;
     private bool inGameplayState;
@@ -45,19 +46,32 @@ public class GameMusicController : MonoBehaviour
 
     private void Update()
     {
-        // WebGL autoplay unlock recovery: ensure whichever track belongs to the current state actually plays
-        // once the user interacts with the page (browsers block Play() called during Awake before click).
-        if (Time.timeScale <= 0.01f)
+        AudioSource active = inGameplayState ? gameSource : waitingSource;
+        float baseTargetVol = inGameplayState ? gameVolume : waitingVolume;
+        bool isPaused = Time.timeScale <= 0.01f;
+
+        if (active == null || active.clip == null)
             return;
 
-        AudioSource active = inGameplayState ? gameSource : waitingSource;
-        float targetVol = inGameplayState ? gameVolume : waitingVolume;
-        if (active != null && active.clip != null)
+        if (isPaused)
         {
-            if (!active.isPlaying)
-                active.Play();
-            if (crossfadeCoroutine == null && active.volume < targetVol * 0.95f)
-                active.volume = targetVol;
+            // Smoothly duck background music while Pause Menu is open instead of hard cutting or staying loud
+            if (crossfadeCoroutine == null && active.isPlaying)
+            {
+                float duckedVol = baseTargetVol * pauseDuckFactor;
+                active.volume = Mathf.MoveTowards(active.volume, duckedVol, Time.unscaledDeltaTime * 2.2f);
+            }
+            return;
+        }
+
+        // WebGL autoplay unlock recovery: ensure whichever track belongs to the current state actually plays
+        // once the user interacts with the page (browsers block Play() called during Awake before click).
+        if (!active.isPlaying)
+            active.Play();
+
+        if (crossfadeCoroutine == null && Mathf.Abs(active.volume - baseTargetVol) > 0.004f)
+        {
+            active.volume = Mathf.MoveTowards(active.volume, baseTargetVol, Time.unscaledDeltaTime * 2.4f);
         }
     }
 

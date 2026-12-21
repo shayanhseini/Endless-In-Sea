@@ -1521,8 +1521,8 @@ public static class NavalCombatUIBuilder
             new Vector2(-24f, 108f), new Vector2(640f, 24f), SoftWhite, TextAlignmentOptions.Right);
 
         // Vessel Card 1 (Right): شهپاد (USV) with real Stability & Speed stat bars
-        CreateMenuVesselCard(rightPanel.transform, "Card_USV", "شهپاد", "موج‌شکن و پایدار", sprIconUSV,
-            "پایداری", 0.92f, "سرعت", 0.82f,
+        CreateMenuVesselCard(rightPanel.transform, "Card_USV", "شهپاد", "زرهی و پایدار · سپر اولیه", sprIconUSV,
+            "پایداری", 0.94f, "سرعت", 0.86f,
             new Vector2(174f, 30f), new Vector2(336f, 116f),
             out Button usvBtn, out Image usvBg, out Image usvAcc, out Image usvIcon, out TMP_Text usvTitle, out TMP_Text usvSub);
         so.FindProperty("usvCardButton").objectReferenceValue = usvBtn;

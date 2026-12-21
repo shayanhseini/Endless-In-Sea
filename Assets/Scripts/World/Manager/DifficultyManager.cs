@@ -10,6 +10,7 @@ public enum GameDifficulty
 public class DifficultyManager : MonoBehaviour
 {
     public static DifficultyManager Instance { get; private set; }
+    public static event System.Action DifficultyChanged;
 
     public static GameDifficulty SelectedDifficulty { get; private set; } = GameDifficulty.Normal;
     public static bool HasUserSelectedDifficulty { get; private set; } = false;
@@ -136,6 +137,7 @@ public class DifficultyManager : MonoBehaviour
         PlayerPrefs.SetInt("GameDifficulty", (int)currentDifficulty);
         PlayerPrefs.Save();
         UpdateProgress();
+        DifficultyChanged?.Invoke();
     }
 
     public void SetDifficulty(float sliderValue)
