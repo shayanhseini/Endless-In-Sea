@@ -125,10 +125,11 @@ public class WebGLAdaptiveQuality : MonoBehaviour
         if (data == null)
             return;
 
-        // Clip excessive far-distance rendering (default was 1000m) while keeping full visible runway (~6-8 chunks ahead)
-        if (cam.farClipPlane > 180f)
+        // Preserve full Persian Gulf horizon view distance (2800m) so Qeshm, Kish, Hormuz & distant ocean
+        // match the Unity Editor identically instead of clipping abruptly at 180m!
+        if (cam.farClipPlane < 2800f)
         {
-            cam.farClipPlane = 180f;
+            cam.farClipPlane = 2800f;
         }
 
         if (data.antialiasing == AntialiasingMode.TemporalAntiAliasing)
