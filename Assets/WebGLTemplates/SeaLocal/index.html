@@ -82,23 +82,6 @@
       line-height: 1.7;
       text-align: center;
     }
-    #fs-btn {
-      position: fixed;
-      bottom: 12px;
-      left: 264px;
-      z-index: 50;
-      padding: 6px 12px;
-      border: 1px solid rgba(255, 255, 255, 0.16);
-      border-radius: 8px;
-      background: rgba(15, 32, 49, 0.68);
-      color: rgba(255, 255, 255, 0.85);
-      font-size: 12px;
-      font-family: inherit;
-      cursor: pointer;
-      opacity: 0.42;
-      transition: opacity 0.2s;
-    }
-    #fs-btn:hover { opacity: 1; }
   </style>
 </head>
 <body>
@@ -112,8 +95,6 @@
     <div id="error-box"></div>
   </div>
 
-  <button id="fs-btn" type="button" title="تمام‌صفحه">تمام‌صفحه</button>
-
   <script type="module" src="dronevision/unity-bridge.js?v={{{ PRODUCT_VERSION }}}"></script>
   <script src="Build/{{{ LOADER_FILENAME }}}?v={{{ PRODUCT_VERSION }}}"></script>
   <script>
@@ -123,7 +104,6 @@
       var text = document.getElementById('loading-text');
       var overlay = document.getElementById('loading-overlay');
       var errorBox = document.getElementById('error-box');
-      var fsBtn = document.getElementById('fs-btn');
 
       if (window.location.protocol === 'file:') {
         errorBox.style.display = 'block';
@@ -167,11 +147,6 @@
           setTimeout(function () {
             if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
           }, 420);
-        }
-        if (fsBtn) {
-          fsBtn.addEventListener('click', function () {
-            unityInstance.SetFullscreen(1);
-          });
         }
       }).catch(function (err) {
         errorBox.style.display = 'block';
