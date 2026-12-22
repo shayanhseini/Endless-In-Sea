@@ -44,6 +44,7 @@ public class SeaDynamicAudioController : MonoBehaviour
     private AudioClip nearMissClip;
     private AudioClip victoryStingClip;
     private AudioClip defeatStingClip;
+    private AudioClip rocketLaunchClip;
 
     private readonly List<AudioClip> runtimeSynthesizedClips = new List<AudioClip>();
 
@@ -161,6 +162,7 @@ public class SeaDynamicAudioController : MonoBehaviour
         nearMissClip = RegisterSynth(SynthesizeNearMissWhoosh());
         victoryStingClip = RegisterSynth(SynthesizeVictorySting());
         defeatStingClip = RegisterSynth(SynthesizeDefeatSting());
+        rocketLaunchClip = RegisterSynth(SynthesizeRocketLaunch());
 
         engineSource = CreateSource("EngineLoop", loop: true, volume: 0.44f, priority: 40);
         seaRushSource = CreateSource("SeaRushLoop", loop: true, volume: 0.12f, priority: 100);
@@ -225,7 +227,8 @@ public class SeaDynamicAudioController : MonoBehaviour
         // Clean rev-up preview kick when switching vessels on Start Menu
         if (changed && engineSource != null)
         {
-            engineSource.pitch = type == VesselType.USV ? 1.04f : 0.96f;
+            SeaVesselProfile p = SeaVesselProfile.CreateProfile(type);
+            engineSource.pitch = (p.usesTurbineAudio ? 1.04f : 0.96f) + p.enginePitchBias;
             engineSource.volume = 0.72f;
         }
     }
@@ -233,7 +236,8 @@ public class SeaDynamicAudioController : MonoBehaviour
     private void ApplyVesselEngineClip(VesselType type)
     {
         if (engineSource == null) return;
-        AudioClip targetClip = type == VesselType.USV ? usvEngineClip : speedboatEngineClip;
+        SeaVesselProfile p = SeaVesselProfile.CreateProfile(type);
+        AudioClip targetClip = p.usesTurbineAudio ? usvEngineClip : speedboatEngineClip;
         if (targetClip == null) return;
 
         if (engineSource.clip != targetClip)
@@ -276,7 +280,9 @@ public class SeaDynamicAudioController : MonoBehaviour
         if (shieldController == null) shieldController = FindFirstObjectByType<ShieldController>();
 
         bool isPlaying = worldMovement != null && worldMovement.IsMovementEnabled;
-        bool isUsv = currentAudioVessel == VesselType.USV;
+        SeaVesselProfile activeProfile = SeaVesselProfile.CreateProfile(currentAudioVessel);
+        bool isUsv = activeProfile.usesTurbineAudio;
+        float pitchBias = activeProfile.enginePitchBias;
         bool isBoosting = speedPowerUp != null && speedPowerUp.IsActive;
         bool shieldActive = isPlaying && shieldController != null && shieldController.IsActive;
 
@@ -286,24 +292,22 @@ public class SeaDynamicAudioController : MonoBehaviour
         float dt = Time.deltaTime;
         float smooth = 1f - Mathf.Exp(-6.5f * dt);
 
-        // 1. Clean, Loud, Distinct Real Vessel Engine Acoustics (ZERO synthetic bubbling/gurgling!):
-        //    - Speedboat (قایق تندرو): clean sporty combustion outboard engine pitched deep-sporty (0.72..1.16)
-        //    - USV (شهپاد): clean deep stealth naval turbine / waterjet hum (0.90..1.24)
+        // 1. Clean, Loud, Distinct Real Vessel Engine Acoustics (4 vessels tailored via pitchBias + turbine vs motor):
         float targetEnginePitch;
         float targetEngineVol;
         if (!isPlaying)
         {
-            targetEnginePitch = isUsv ? 0.88f : 0.68f;
+            targetEnginePitch = (isUsv ? 0.88f : 0.68f) + pitchBias;
             targetEngineVol = isUsv ? 0.36f : 0.40f;
         }
         else if (isUsv)
         {
-            targetEnginePitch = Mathf.Lerp(0.92f, 1.22f, speedNorm) + steerLoad * 0.05f + (isBoosting ? 0.14f : 0f);
+            targetEnginePitch = Mathf.Lerp(0.92f, 1.22f, speedNorm) + pitchBias + steerLoad * 0.05f + (isBoosting ? 0.14f : 0f);
             targetEngineVol = Mathf.Clamp01(0.68f + speedNorm * 0.14f + steerLoad * 0.04f + (isBoosting ? 0.08f : 0f));
         }
         else
         {
-            targetEnginePitch = Mathf.Lerp(0.74f, 1.12f, speedNorm) + steerLoad * 0.12f + (isBoosting ? 0.18f : 0f);
+            targetEnginePitch = Mathf.Lerp(0.74f, 1.12f, speedNorm) + pitchBias + steerLoad * 0.12f + (isBoosting ? 0.18f : 0f);
             targetEngineVol = Mathf.Clamp01(0.70f + speedNorm * 0.14f + steerLoad * 0.05f + (isBoosting ? 0.08f : 0f));
         }
 
@@ -484,6 +488,44 @@ public class SeaDynamicAudioController : MonoBehaviour
         if (ctrl == null || ctrl.sfxSource == null || ctrl.defeatStingClip == null) return;
         ctrl.sfxSource.pitch = 1.0f;
         ctrl.sfxSource.PlayOneShot(ctrl.defeatStingClip, 0.76f);
+    }
+
+    /// <summary>Punchy naval missile ignition thump + roaring rocket motor whoosh for each salvo rocket.</summary>
+    public static void PlayRocketLaunch(int rocketIndex = 0)
+    {
+        SeaDynamicAudioController ctrl = EnsureInstance();
+        if (ctrl == null || ctrl.sfxSource == null || ctrl.rocketLaunchClip == null) return;
+        ctrl.sfxSource.pitch = 0.96f + (rocketIndex % 4) * 0.045f + Random.Range(-0.02f, 0.02f);
+        ctrl.sfxSource.PlayOneShot(ctrl.rocketLaunchClip, 0.88f);
+    }
+
+    private static AudioClip SynthesizeRocketLaunch()
+    {
+        float dur = 0.68f;
+        int n = Mathf.RoundToInt(SampleRate * dur);
+        float[] data = new float[n];
+        uint rng = 42918375u;
+        float lp1 = 0f, lp2 = 0f;
+        for (int i = 0; i < n; i++)
+        {
+            float t = i / (float)SampleRate;
+            float u = t / dur;
+            // Crisp pneumatic tube ignition thump (first 75ms)
+            float thumpEnv = Mathf.Clamp01(t / 0.006f) * Mathf.Exp(-t * 28f);
+            float thump = Mathf.Sin(2f * Mathf.PI * Mathf.Lerp(170f, 58f, Mathf.Clamp01(t / 0.09f)) * t) * thumpEnv * 0.85f;
+            // Pressurized solid-fuel rocket motor roar sweeping across frequency band
+            float noise = NextSignedNoise(ref rng);
+            float cut = Mathf.Lerp(0.46f, 0.14f, u);
+            lp1 += (noise - lp1) * cut;
+            lp2 += (lp1 - lp2) * (cut * 0.28f);
+            float roarEnv = Mathf.Clamp01(t / 0.022f) * Mathf.Exp(-u * 2.35f);
+            float hiss = (noise - lp1) * roarEnv * 0.24f;
+            float roar = (lp1 - lp2 * 0.5f) * roarEnv * 1.15f;
+            data[i] = Mathf.Clamp(thump + roar + hiss, -0.96f, 0.96f);
+        }
+        AudioClip clip = AudioClip.Create("RocketLaunch_PCM", n, 1, SampleRate, false);
+        clip.SetData(data, 0);
+        return clip;
     }
 
     private static AudioClip SynthesizeCountdownTick(bool urgent)

@@ -35,20 +35,34 @@ public class SeaUIController : MonoBehaviour
     [SerializeField] private TMP_Text startBestTimeText;
     [SerializeField] private Button startLeaderboardButton;
 
-    [Header("Start Menu — Vessel Selection")]
-    [SerializeField] private Button usvCardButton;
+    [Header("Start Menu — Vessel Selection (4 Playable Naval Vessels)")]
+    [SerializeField] private Button usvCardButton;       // ابومهدی مهندس (Almohandes)
     [SerializeField] private Image usvCardBg;
     [SerializeField] private Image usvCardAccent;
     [SerializeField] private Image usvCardIcon;
     [SerializeField] private TMP_Text usvCardTitle;
     [SerializeField] private TMP_Text usvCardSub;
 
-    [SerializeField] private Button speedboatCardButton;
+    [SerializeField] private Button speedboatCardButton; // طارق (Taregh)
     [SerializeField] private Image speedboatCardBg;
     [SerializeField] private Image speedboatCardAccent;
     [SerializeField] private Image speedboatCardIcon;
     [SerializeField] private TMP_Text speedboatCardTitle;
     [SerializeField] private TMP_Text speedboatCardSub;
+
+    [SerializeField] private Button heydarCardButton;    // حیدر ۱۱۰ (Heydar 110)
+    [SerializeField] private Image heydarCardBg;
+    [SerializeField] private Image heydarCardAccent;
+    [SerializeField] private Image heydarCardIcon;
+    [SerializeField] private TMP_Text heydarCardTitle;
+    [SerializeField] private TMP_Text heydarCardSub;
+
+    [SerializeField] private Button azarakhshCardButton; // آذرخش (Azarakhsh)
+    [SerializeField] private Image azarakhshCardBg;
+    [SerializeField] private Image azarakhshCardAccent;
+    [SerializeField] private Image azarakhshCardIcon;
+    [SerializeField] private TMP_Text azarakhshCardTitle;
+    [SerializeField] private TMP_Text azarakhshCardSub;
 
     [Header("Start Menu — Difficulty & Launch")]
     [SerializeField] private Button easyButton;
@@ -630,10 +644,10 @@ public class SeaUIController : MonoBehaviour
         float steer = vision.steeringWheelMode ? vision.Roll : vision.Horizontal;
 
         // Hands-Free Vessel Selection on Start Menu:
-        // Tilt wheel RIGHT (> 0.45) to pick USV (right card), LEFT (< -0.45) to pick Speedboat (left card)!
+        // Tilt wheel RIGHT (> 0.45) to cycle to previous/right vessel, LEFT (< -0.45) to cycle to next/left vessel!
         if (Mathf.Abs(steer) > 0.45f)
         {
-            int dir = steer > 0f ? 1 : -1;
+            int dir = steer > 0f ? -1 : 1; // RTL visual order: tilting left advances leftwards through the 4 cards
             if (dir != cvVesselTiltDir)
             {
                 cvVesselTiltDir = dir;
@@ -641,6 +655,10 @@ public class SeaUIController : MonoBehaviour
             }
             cvVesselTiltTimer += Time.unscaledDeltaTime;
             cvAutoStartTimer = Mathf.Max(0f, cvAutoStartTimer - Time.unscaledDeltaTime * 1.5f);
+
+            VesselType previewTarget = VesselSelectionManager.Instance != null
+                ? VesselSelectionManager.Instance.GetNextVesselInOrder(dir)
+                : VesselType.Taregh;
 
             float tiltProgress = Mathf.Clamp01(cvVesselTiltTimer / Mathf.Max(0.25f, cvVesselSelectHoldSeconds));
             if (cvAutoStartPill != null)
@@ -653,7 +671,7 @@ public class SeaUIController : MonoBehaviour
                     frt.anchorMin = new Vector2(1f - tiltProgress, 0f);
                     frt.anchorMax = Vector2.one;
                 }
-                string msg = dir > 0 ? "انتخاب شهپاد با فرمون راست..." : "انتخاب قایق تندرو با فرمون چپ...";
+                string msg = $"تغییر شناور به {SeaVesselProfile.GetPersianName(previewTarget)}...";
                 if (msg != lastCvStartLabel && cvAutoStartLabel != null)
                 {
                     lastCvStartLabel = msg;
@@ -664,9 +682,8 @@ public class SeaUIController : MonoBehaviour
 
             if (cvVesselTiltTimer >= cvVesselSelectHoldSeconds)
             {
-                VesselType target = dir > 0 ? VesselType.USV : VesselType.Speedboat;
-                if (VesselSelectionManager.SelectedVessel != target)
-                    SelectVessel(target);
+                if (VesselSelectionManager.SelectedVessel != previewTarget)
+                    SelectVessel(previewTarget);
                 cvVesselTiltTimer = 0f;
             }
             return;
@@ -834,10 +851,16 @@ public class SeaUIController : MonoBehaviour
             startLeaderboardButton.onClick.AddListener(OpenRecordsPanel);
 
         if (usvCardButton != null)
-            usvCardButton.onClick.AddListener(() => SelectVessel(VesselType.USV));
+            usvCardButton.onClick.AddListener(() => SelectVessel(VesselType.Almohandes));
 
         if (speedboatCardButton != null)
-            speedboatCardButton.onClick.AddListener(() => SelectVessel(VesselType.Speedboat));
+            speedboatCardButton.onClick.AddListener(() => SelectVessel(VesselType.Taregh));
+
+        if (heydarCardButton != null)
+            heydarCardButton.onClick.AddListener(() => SelectVessel(VesselType.Heydar110));
+
+        if (azarakhshCardButton != null)
+            azarakhshCardButton.onClick.AddListener(() => SelectVessel(VesselType.Azarakhsh));
 
         if (easyButton != null)
             easyButton.onClick.AddListener(() => SelectDifficulty(0));
@@ -1183,7 +1206,33 @@ public class SeaUIController : MonoBehaviour
     private void HandleGameOver()
     {
         SetPaused(false);
-        ShowEndScreen(victory: false);
+        if (isReturningToMenu) return;
+        isReturningToMenu = true;
+
+        // After defeat, show brief tactical callout and restart directly into active gameplay with the exact same vessel & difficulty!
+        bool timedOut = gameManager != null && gameManager.TimedOut;
+        bool missed = gameManager != null && gameManager.TargetMissed;
+        string defeatToast = timedOut
+            ? "زمان تمام شد · شروع مجدد عملیات..."
+            : (missed ? "هدف را از دست دادید · شروع مجدد..." : "شناور منهدم شد · شروع مجدد...");
+        SeaCombatHUDFeedback.ShowFloatingToast(defeatToast, AlertRed, 1.15f);
+
+        StartCoroutine(DirectDefeatRestartRoutine());
+    }
+
+    private IEnumerator DirectDefeatRestartRoutine()
+    {
+        yield return new WaitForSecondsRealtime(1.05f);
+
+        if (pausePanel != null) pausePanel.SetActive(false);
+        if (endPanel != null) endPanel.SetActive(false);
+        if (recordsPanel != null) recordsPanel.SetActive(false);
+        SetHudVisible(false);
+
+        isPaused = false;
+        Time.timeScale = 1f;
+        if (gameManager != null)
+            gameManager.RestartImmediate();
     }
 
     private void HandleVictory()
@@ -1222,13 +1271,13 @@ public class SeaUIController : MonoBehaviour
         {
             string lossSub = timedOut
                 ? "پیش از اتمام وقت به هدف نرسیدید"
-                : (missed ? "از کنار ناو هدف عبور کردید" : "برخورد با مانع دریایی");
-            SetText(endSubtitleText, victory ? "با موفقیت به ناو هدف کوبیدید" : lossSub);
+                : (missed ? "از کنار نفت‌کش هدف عبور کردید" : "برخورد با مانع دریایی");
+            SetText(endSubtitleText, victory ? "با موفقیت به نفت‌کش هدف کوبیدید" : lossSub);
         }
 
         VesselType vessel = VesselSelectionManager.SelectedVessel;
         if (endVesselText != null)
-            SetText(endVesselText, vessel == VesselType.USV ? "شناور: شهپاد" : "شناور: قایق تندرو");
+            SetText(endVesselText, $"شناور: {SeaVesselProfile.GetPersianName(vessel)}");
 
         float elapsed = gameManager != null ? gameManager.ElapsedTime : 0f;
         float remaining = gameManager != null ? gameManager.RemainingTime : 0f;
@@ -1331,7 +1380,7 @@ public class SeaUIController : MonoBehaviour
         if (alertTitleText != null)
         {
             alertTitleText.color = SignalYellow;
-            SetText(alertTitleText, "ناو هدف در دیدرس:");
+            SetText(alertTitleText, "نفت‌کش هدف در دیدرس:");
         }
         if (alertBodyText != null) SetText(alertBodyText, "مستقیم به هدف بکوبید!");
 
@@ -1452,10 +1501,10 @@ public class SeaUIController : MonoBehaviour
 
     private void RefreshVesselUI(VesselType selected)
     {
-        bool isUsv = selected == VesselType.USV;
-
-        StyleVesselCard(usvCardBg, usvCardAccent, usvCardIcon, usvCardTitle, usvCardSub, isUsv);
-        StyleVesselCard(speedboatCardBg, speedboatCardAccent, speedboatCardIcon, speedboatCardTitle, speedboatCardSub, !isUsv);
+        StyleVesselCard(usvCardBg, usvCardAccent, usvCardIcon, usvCardTitle, usvCardSub, selected == VesselType.Almohandes);
+        StyleVesselCard(speedboatCardBg, speedboatCardAccent, speedboatCardIcon, speedboatCardTitle, speedboatCardSub, selected == VesselType.Taregh);
+        StyleVesselCard(heydarCardBg, heydarCardAccent, heydarCardIcon, heydarCardTitle, heydarCardSub, selected == VesselType.Heydar110);
+        StyleVesselCard(azarakhshCardBg, azarakhshCardAccent, azarakhshCardIcon, azarakhshCardTitle, azarakhshCardSub, selected == VesselType.Azarakhsh);
     }
 
     private void StyleVesselCard(Image bg, Image accent, Image icon, TMP_Text title, TMP_Text sub, bool active)

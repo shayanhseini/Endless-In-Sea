@@ -74,6 +74,8 @@ public class SpeedPowerUpController : MonoBehaviour
             remainingTime = Mathf.Min(remainingTime + addDur, capDur);
             SeaDynamicAudioController.PlayAbilityExtend(isBoost: true);
             SeaCombatHUDFeedback.TriggerAbilityExtendFlash(isBoost: true);
+            SeaBoatSprayVFX spray = GetComponent<SeaBoatSprayVFX>();
+            if (spray != null) spray.EmitBoostSurgeBurst();
             SeaCombatHUDFeedback.ShowFloatingToast(
                 $"+{Mathf.RoundToInt(addDur)}s تمدید افزایش سرعت!",
                 new Color(1.0f, 0.78f, 0.20f, 1f)

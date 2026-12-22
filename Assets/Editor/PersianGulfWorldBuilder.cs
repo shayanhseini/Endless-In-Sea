@@ -134,6 +134,9 @@ public static class PersianGulfWorldBuilder
             RebuildChunkPrefabPersianGulf();
             RebuildGameScenePersianGulf();
 
+            if (AssetDatabase.IsValidFolder("Assets/PersianGulf/Props3D"))
+                PersianGulfProps3DInstaller.InstallAll();
+
             SeaWorldCurvatureController.ClearGlobalShaderValues();
 
             AssetDatabase.SaveAssets();
@@ -1068,17 +1071,9 @@ public static class PersianGulfWorldBuilder
         island.transform.SetParent(parent, false);
         island.transform.localPosition = new Vector3(0f, 0f, 6f);
 
-        // Smooth rounded golden coral sandbar islet (48m long x 5.2m wide — clean natural proportions!)
+        // Smooth rounded golden coral sandbar islet (48m long x 5.2m wide — lighthouse-free natural islet!)
         CreateMeshObj("IslandShoalSand", island.transform, meshSandbarIslet, new Vector3(0f, 0f, 0f), Vector3.zero, new Vector3(5.2f, 1.8f, 48f), matKishSand);
         CreateMeshObj("IslandRockMound", island.transform, meshSandbarIslet, new Vector3(0f, 0f, 1f), Vector3.zero, new Vector3(3.8f, 3.8f, 30f), matSandstoneOchre);
-
-        // Solidly grounded White & Red-Banded Persian Gulf Lighthouse (base anchored down at y=0!)
-        CreatePrimitive(PrimitiveType.Cylinder, "LighthouseBase", island.transform, new Vector3(0f, 2.4f, -8f), Vector3.zero, new Vector3(1.85f, 2.4f, 1.85f), matSandstoneLight);
-        CreatePrimitive(PrimitiveType.Cylinder, "LighthouseTowerLower", island.transform, new Vector3(0f, 5.8f, -8f), Vector3.zero, new Vector3(1.36f, 1.8f, 1.36f), matWhitePlaster);
-        CreatePrimitive(PrimitiveType.Cylinder, "LighthouseRedStripe", island.transform, new Vector3(0f, 7.6f, -8f), Vector3.zero, new Vector3(1.28f, 0.72f, 1.28f), matMineRedHazard);
-        CreatePrimitive(PrimitiveType.Cylinder, "LighthouseTowerUpper", island.transform, new Vector3(0f, 9.0f, -8f), Vector3.zero, new Vector3(1.20f, 0.80f, 1.20f), matWhitePlaster);
-        CreatePrimitive(PrimitiveType.Cylinder, "LighthouseGallery", island.transform, new Vector3(0f, 9.9f, -8f), Vector3.zero, new Vector3(1.70f, 0.26f, 1.70f), matBuoyDark);
-        CreatePrimitive(PrimitiveType.Sphere, "LighthouseBeacon", island.transform, new Vector3(0f, 10.9f, -8f), Vector3.zero, new Vector3(1.25f, 1.25f, 1.25f), matBuoyBeaconGlow);
 
         // Bow hazard trigger + forgiving coastline deflectors matching compact 48m sandbar
         GameObject bowHazard = new GameObject("IslandBowHazard");
@@ -1311,9 +1306,9 @@ public static class PersianGulfWorldBuilder
         if (pc == null) return;
         Transform player = pc.transform;
 
-        // 1. Speedboat (قایق تندرو) — Tactical Military Olive-Green & Gunmetal + Stern Pennant Flag
+        // 1. Speedboat (قایق تندرو) — Only colorize legacy greybox cubes; preserve real PBR 3D vessel prefabs!
         Transform boat = player.Find("Speedboat_Greyscale");
-        if (boat != null)
+        if (boat != null && player.Find("Vessel_Taregh") == null)
         {
             foreach (Renderer r in boat.GetComponentsInChildren<Renderer>(true))
             {
@@ -1342,9 +1337,9 @@ public static class PersianGulfWorldBuilder
             UpdateWakeGradient(boat);
         }
 
-        // 2. USV (شهپاد) — Stealth Naval Slate/Olive Wave-Piercing Hull + Glowing Amber EO Dome
+        // 2. USV (شهپاد) — Only colorize legacy greybox cubes; preserve real PBR 3D vessel prefabs!
         Transform usv = player.Find("USV_Shahpad_Greyscale");
-        if (usv != null)
+        if (usv != null && player.Find("Vessel_Almohandes") == null)
         {
             foreach (Renderer r in usv.GetComponentsInChildren<Renderer>(true))
             {
@@ -1457,9 +1452,6 @@ public static class PersianGulfWorldBuilder
             float h = 4.8f + (i % 3) * 2.2f;
             CreatePrimitive(PrimitiveType.Cube, $"QeshmPortBldg_{i}", qeshm.transform, new Vector3(44f, h * 0.5f, bz), Vector3.zero, new Vector3(7f, h, 9f), matHorizWhite);
         }
-        // Solidly grounded Qeshm comms/lighthouse tower (spans from y=0 straight up through mesa!)
-        CreatePrimitive(PrimitiveType.Cylinder, "QeshmRadarTower", qeshm.transform, new Vector3(12f, 11.5f, -24f), Vector3.zero, new Vector3(2.0f, 11.5f, 2.0f), matHorizWhite);
-        CreatePrimitive(PrimitiveType.Sphere, "QeshmTowerBeacon", qeshm.transform, new Vector3(12f, 23.6f, -24f), Vector3.zero, new Vector3(2.2f, 2.2f, 2.2f), matHorizBeaconGlow);
 
         // ---------------------------------------------------------------------
         // 2. جزیره هرمز (Hormuz Island) — Iconic LOW-MEDIUM Red-Ochre & Saffron Volcanic Island on far Starboard-Right
@@ -1470,10 +1462,8 @@ public static class PersianGulfWorldBuilder
 
         CreateMeshObj("Hormuz_RedVolcanicPeaks", hormuz.transform, meshHormuzPeaks, Vector3.zero, new Vector3(0f, -15f, 0f), new Vector3(135f, 21f, 145f), matHorizHormuzRed);
         CreateMeshObj("Hormuz_SaffronSpur", hormuz.transform, meshHormuzPeaks, new Vector3(-30f, 0f, 26f), new Vector3(0f, 28f, 0f), new Vector3(92f, 13f, 96f), matHorizHormuzSaffron);
-        // Historic Red Fort (قلعه هرمز) & Grounded White Lighthouse (both anchored cleanly at y=0!)
+        // Historic Red Fort (قلعه هرمز)
         CreatePrimitive(PrimitiveType.Cube, "HormuzFortWalls", hormuz.transform, new Vector3(-42f, 4.0f, -28f), new Vector3(0f, 18f, 0f), new Vector3(16f, 8.0f, 16f), matHorizSandstoneOchre);
-        CreatePrimitive(PrimitiveType.Cylinder, "HormuzLighthouse", hormuz.transform, new Vector3(-46f, 9.5f, -22f), Vector3.zero, new Vector3(2.1f, 9.5f, 2.1f), matHorizWhite);
-        CreatePrimitive(PrimitiveType.Sphere, "HormuzBeacon", hormuz.transform, new Vector3(-46f, 19.6f, -22f), Vector3.zero, new Vector3(2.2f, 2.2f, 2.2f), matHorizBeaconGlow);
 
         // ---------------------------------------------------------------------
         // 3. جزیره کیش (Kish Island) — Flat Golden Coral-Sand Island, Grounded White Skyline & Palm Oasis
@@ -1496,8 +1486,6 @@ public static class PersianGulfWorldBuilder
             float pz = -44f + i * 22f;
             CreatePrimitive(PrimitiveType.Sphere, $"KishPalmCluster_{i}", kish.transform, new Vector3(44f, 4.2f, pz), Vector3.zero, new Vector3(12f, 5.5f, 14f), matHorizPalmGreen);
         }
-        CreatePrimitive(PrimitiveType.Cylinder, "KishLighthouse", kish.transform, new Vector3(52f, 10.5f, -64f), Vector3.zero, new Vector3(2.2f, 10.5f, 2.2f), matHorizWhite);
-        CreatePrimitive(PrimitiveType.Sphere, "KishLighthouseGlow", kish.transform, new Vector3(52f, 21.6f, -64f), Vector3.zero, new Vector3(2.4f, 2.4f, 2.4f), matHorizBeaconGlow);
 
         // ---------------------------------------------------------------------
         // 4. جزیره لارک (Larak Island) — Low Golden-Ochre Island far Starboard-Forward

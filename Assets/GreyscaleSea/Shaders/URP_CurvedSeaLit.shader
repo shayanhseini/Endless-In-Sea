@@ -6,7 +6,12 @@ Shader "EndlessInSea/URP Curved Sea Lit"
         [MainColor] _BaseColor ("Base Color", Color) = (0.5, 0.5, 0.5, 1)
         _Metallic ("Metallic", Range(0.0, 1.0)) = 0.1
         _Smoothness ("Smoothness", Range(0.0, 1.0)) = 0.5
+        [NoScaleOffset] _MetallicGlossMap ("Metallic (R) Smoothness (A)", 2D) = "white" {}
+        [NoScaleOffset] _BumpMap ("Normal Map", 2D) = "bump" {}
+        _BumpScale ("Normal Scale", Float) = 1.0
+        [NoScaleOffset] _EmissionMap ("Emission Map", 2D) = "white" {}
         [HDR] _EmissionColor ("Emission Color", Color) = (0, 0, 0, 1)
+        [NoScaleOffset] _SkyCube ("Sky Reflection Cubemap", Cube) = "" {}
         _CurvatureScale ("Curvature Scale", Range(0.0, 1.0)) = 1.0
     }
 
@@ -31,6 +36,10 @@ Shader "EndlessInSea/URP Curved Sea Lit"
             #pragma multi_compile_fog
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
             #pragma multi_compile_instancing
+            #pragma shader_feature_local _NORMALMAP
+            #pragma shader_feature_local _METALLICSPECGLOSSMAP
+            #pragma shader_feature_local _EMISSION
+            #pragma shader_feature_local _SKYCUBE
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
@@ -43,6 +52,16 @@ Shader "EndlessInSea/URP Curved Sea Lit"
 
             TEXTURE2D(_BaseMap);
             SAMPLER(sampler_BaseMap);
+            TEXTURE2D(_BumpMap);
+            SAMPLER(sampler_BumpMap);
+            TEXTURE2D(_MetallicGlossMap);
+            SAMPLER(sampler_MetallicGlossMap);
+            TEXTURE2D(_EmissionMap);
+            SAMPLER(sampler_EmissionMap);
+            #ifdef _SKYCUBE
+            TEXTURECUBE(_SkyCube);
+            SAMPLER(sampler_SkyCube);
+            #endif
 
             CBUFFER_START(UnityPerMaterial)
                 float4 _BaseMap_ST;
@@ -50,6 +69,7 @@ Shader "EndlessInSea/URP Curved Sea Lit"
                 half4 _EmissionColor;
                 half _Metallic;
                 half _Smoothness;
+                half _BumpScale;
                 half _CurvatureScale;
             CBUFFER_END
 
@@ -57,6 +77,7 @@ Shader "EndlessInSea/URP Curved Sea Lit"
             {
                 float4 positionOS : POSITION;
                 float3 normalOS   : NORMAL;
+                float4 tangentOS  : TANGENT;
                 float2 uv         : TEXCOORD0;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
@@ -68,6 +89,9 @@ Shader "EndlessInSea/URP Curved Sea Lit"
                 float3 normalWS   : TEXCOORD1;
                 float3 positionWS : TEXCOORD2;
                 float  fogFactor  : TEXCOORD3;
+                #ifdef _NORMALMAP
+                float4 tangentWS  : TEXCOORD4;
+                #endif
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -103,6 +127,10 @@ Shader "EndlessInSea/URP Curved Sea Lit"
                 OUT.positionWS = posWS;
                 OUT.positionCS = TransformWorldToHClip(posWS);
                 OUT.normalWS = TransformObjectToWorldNormal(IN.normalOS);
+                #ifdef _NORMALMAP
+                float3 tanWS = TransformObjectToWorldDir(IN.tangentOS.xyz);
+                OUT.tangentWS = float4(tanWS, IN.tangentOS.w * GetOddNegativeScale());
+                #endif
                 OUT.uv = TRANSFORM_TEX(IN.uv, _BaseMap);
                 OUT.fogFactor = ComputeFogFactor(OUT.positionCS.z);
                 return OUT;
@@ -116,23 +144,59 @@ Shader "EndlessInSea/URP Curved Sea Lit"
                 half3 albedo = texCol.rgb * _BaseColor.rgb;
 
                 half3 N = normalize(IN.normalWS);
+                #ifdef _NORMALMAP
+                half3 T = normalize(IN.tangentWS.xyz);
+                half3 B = normalize(cross(N, T) * IN.tangentWS.w);
+                half3 normalTS = UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, IN.uv), _BumpScale);
+                N = normalize(T * normalTS.x + B * normalTS.y + N * normalTS.z);
+                #endif
+
+                half metallic = _Metallic;
+                half smoothness = _Smoothness;
+                #ifdef _METALLICSPECGLOSSMAP
+                half4 ms = SAMPLE_TEXTURE2D(_MetallicGlossMap, sampler_MetallicGlossMap, IN.uv);
+                metallic = saturate(ms.r * _Metallic);
+                smoothness = saturate(ms.a * _Smoothness);
+                #endif
+
                 half3 V = normalize(GetWorldSpaceViewDir(IN.positionWS));
 
                 Light mainLight = GetMainLight();
                 half3 L = normalize(mainLight.direction);
-                half NdotL = saturate(dot(N, L));
+                half rawNdotL = dot(N, L);
+                half NdotL = saturate(rawNdotL);
+                half wrapDiffuse = lerp(NdotL, saturate((rawNdotL + 0.28h) / 1.28h), 0.35h);
 
-                // Ambient hemisphere / SH lighting
-                half3 ambient = SampleSH(N) * albedo;
+                // Bright sunlit Persian Gulf hemisphere ambient + real HDRI cubemap reflections
+                half3 skyHemi = lerp(half3(0.32h, 0.50h, 0.60h), half3(0.76h, 0.86h, 0.96h), saturate(N.y * 0.5h + 0.5h));
+                half3 ambient = max(SampleSH(N), skyHemi * 0.88h) * albedo;
+
+                half3 R = reflect(-V, N);
+                half fresnel = pow(1.0h - saturate(dot(N, V)), 4.0h);
+                half3 skyGrad = lerp(half3(0.42h, 0.62h, 0.74h), half3(0.82h, 0.90h, 0.98h), saturate(R.y * 0.5h + 0.5h));
+                #ifdef _SKYCUBE
+                half mip = (1.0h - smoothness) * 4.5h;
+                half3 skyEnv = SAMPLE_TEXTURECUBE_LOD(_SkyCube, sampler_SkyCube, R, mip).rgb;
+                skyEnv = lerp(skyGrad, clamp(skyEnv, 0.15h, 2.2h), 0.75h);
+                #else
+                half3 skyEnv = skyGrad;
+                #endif
+                half3 envRefl = skyEnv * lerp(half3(0.24h, 0.24h, 0.24h), albedo, metallic) * (smoothness * 0.40h + fresnel * smoothness * 0.34h);
 
                 // Diffuse + Blinn-Phong specular scaled by Smoothness & Metallic
-                half3 diffuse = albedo * mainLight.color * NdotL;
+                half3 diffuse = albedo * mainLight.color * wrapDiffuse;
                 half3 H = normalize(L + V);
-                half specPow = exp2(1.0 + _Smoothness * 8.0);
-                half spec = pow(saturate(dot(N, H)), specPow) * (_Smoothness * 0.65h + _Metallic * 0.35h);
-                half3 specular = mainLight.color * spec * NdotL;
+                half specPow = exp2(1.0h + smoothness * 8.0h);
+                half spec = pow(saturate(dot(N, H)), specPow) * (smoothness * 0.65h + metallic * 0.42h);
+                half3 specColor = lerp(half3(1.0h, 1.0h, 1.0h), albedo, metallic);
+                half3 specular = mainLight.color * specColor * spec * NdotL;
 
-                half3 color = ambient + diffuse * (1.0h - _Metallic * 0.35h) + specular + _EmissionColor.rgb;
+                half3 emission = _EmissionColor.rgb;
+                #ifdef _EMISSION
+                emission *= SAMPLE_TEXTURE2D(_EmissionMap, sampler_EmissionMap, IN.uv).rgb;
+                #endif
+
+                half3 color = ambient + envRefl + diffuse * (1.0h - metallic * 0.26h) + specular + emission;
                 color = MixFog(color, IN.fogFactor);
 
                 return half4(color, 1.0h);
@@ -166,6 +230,7 @@ Shader "EndlessInSea/URP Curved Sea Lit"
                 half4 _EmissionColor;
                 half _Metallic;
                 half _Smoothness;
+                half _BumpScale;
                 half _CurvatureScale;
             CBUFFER_END
 
@@ -239,6 +304,7 @@ Shader "EndlessInSea/URP Curved Sea Lit"
                 half4 _EmissionColor;
                 half _Metallic;
                 half _Smoothness;
+                half _BumpScale;
                 half _CurvatureScale;
             CBUFFER_END
 

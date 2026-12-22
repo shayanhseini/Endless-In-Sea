@@ -1,8 +1,9 @@
 using UnityEngine;
 
 /// <summary>
-/// Deterministic multi-harmonic Gerstner-inspired sea surface simulator shared by
-/// player vessels, floating obstacles, pickups, and water visuals.
+/// Deterministic multi-harmonic sea surface simulator synchronized 1:1 with
+/// URP_CurvedPersianGulfWater.shader's vertex displacement so player vessels,
+/// mines, and pickups ALWAYS ride cleanly on top of the exact rendered waves.
 /// </summary>
 public class SeaWaveField : MonoBehaviour
 {
@@ -11,32 +12,21 @@ public class SeaWaveField : MonoBehaviour
     [Header("Sea Surface")]
     [SerializeField] private float seaLevel = -3f;
 
-    [Header("Primary Swell")]
-    [SerializeField] private float swellAmplitude = 0.24f;
-    [SerializeField] private float swellFrequencyZ = 0.16f;
-    [SerializeField] private float swellFrequencyX = 0.08f;
-    [SerializeField] private float swellSpeed = 1.9f;
-
-    [Header("Secondary Cross Wave")]
-    [SerializeField] private float crossAmplitude = 0.11f;
-    [SerializeField] private float crossFrequencyZ = 0.34f;
-    [SerializeField] private float crossFrequencyX = 0.28f;
-    [SerializeField] private float crossSpeed = 2.7f;
-
-    [Header("Surface Chop")]
-    [SerializeField] private float chopAmplitude = 0.055f;
-    [SerializeField] private float chopFrequencyZ = 0.72f;
-    [SerializeField] private float chopFrequencyX = 0.55f;
-    [SerializeField] private float chopSpeed = 4.6f;
+    [Header("Shader-Synced Swell Parameters (Matches URP_CurvedPersianGulfWater.shader)")]
+    [SerializeField] private float waveSpeed = 1.0f;
+    [SerializeField] private float waveSwellScale = 1.0f;
 
     [Header("World Travel Coupling")]
     [SerializeField] private WorldMovementManager worldMovement;
-    [SerializeField] private float travelScrollScale = 0.45f;
 
-    private float scrolledDistance;
+    private Transform cachedPlayer;
+    private float fallbackTravelDistance;
 
     public static float SeaLevel => Instance != null ? Instance.seaLevel : -3f;
-    public static float ScrolledDistance => Instance != null ? Instance.scrolledDistance : 0f;
+    public static float ScrolledDistance =>
+        SeaWorldCurvatureController.Instance != null
+            ? SeaWorldCurvatureController.Instance.TravelDistance
+            : (Instance != null ? Instance.fallbackTravelDistance : 0f);
 
     private void Awake()
     {
@@ -50,6 +40,9 @@ public class SeaWaveField : MonoBehaviour
 
         if (worldMovement == null)
             worldMovement = FindFirstObjectByType<WorldMovementManager>();
+
+        GameObject p = GameObject.FindGameObjectWithTag("Player");
+        if (p != null) cachedPlayer = p.transform;
     }
 
     private void OnDestroy()
@@ -60,13 +53,14 @@ public class SeaWaveField : MonoBehaviour
 
     private void Update()
     {
-        float speed = 3.5f;
-        if (worldMovement != null && worldMovement.IsMovementEnabled)
+        if (SeaWorldCurvatureController.Instance != null)
         {
-            speed = Mathf.Max(speed, worldMovement.WorldSpeed);
+            fallbackTravelDistance = SeaWorldCurvatureController.Instance.TravelDistance;
+            return;
         }
 
-        scrolledDistance += speed * travelScrollScale * Time.deltaTime;
+        if (worldMovement != null && worldMovement.IsMovementEnabled)
+            fallbackTravelDistance += worldMovement.WorldSpeed * Time.deltaTime;
     }
 
     public static float SampleHeight(float worldX, float worldZ)
@@ -79,27 +73,61 @@ public class SeaWaveField : MonoBehaviour
         if (Instance != null)
             return Instance.EvaluateHeight(worldX, worldZ, time);
 
-        float z = worldZ + time * 4f;
-        float w1 = Mathf.Sin(z * 0.16f + worldX * 0.08f + time * 1.9f) * 0.22f;
-        float w2 = Mathf.Sin(z * 0.34f - worldX * 0.28f + time * 2.7f) * 0.10f;
-        float w3 = Mathf.Sin(z * 0.72f + worldX * 0.55f - time * 4.6f) * 0.05f;
-        return -3f + w1 + w2 + w3;
+        return EvaluateShaderMatchedHeight(-3f, worldX, worldZ, -174.4f, 0f, time, 1f, 1f);
     }
 
     public float EvaluateHeight(float worldX, float worldZ, float time)
     {
-        float effectiveZ = worldZ + scrolledDistance;
+        float originZ = cachedPlayer != null ? cachedPlayer.position.z : -174.4f;
+        float travel = SeaWorldCurvatureController.Instance != null
+            ? SeaWorldCurvatureController.Instance.TravelDistance
+            : fallbackTravelDistance;
 
-        float swell = Mathf.Sin(effectiveZ * swellFrequencyZ + worldX * swellFrequencyX + time * swellSpeed) * swellAmplitude;
-        float cross = Mathf.Sin(effectiveZ * crossFrequencyZ - worldX * crossFrequencyX + time * crossSpeed) * crossAmplitude;
-        float chop = Mathf.Sin(effectiveZ * chopFrequencyZ + worldX * chopFrequencyX - time * chopSpeed) * chopAmplitude;
-
-        return seaLevel + swell + cross + chop;
+        return EvaluateShaderMatchedHeight(
+            seaLevel,
+            worldX,
+            worldZ,
+            originZ,
+            travel,
+            time,
+            waveSpeed,
+            waveSwellScale
+        );
     }
 
     /// <summary>
-    /// Samples wave height at 4 hull points (bow, stern, port, starboard) and returns
-    /// average height, pitch slope in degrees, and roll slope in degrees.
+    /// Exact C# mirror of URP_CurvedPersianGulfWater.shader vert() swell math:
+    ///   sCoord = TravelDistance + (origWS.z - originZ)
+    ///   rawSwell = sw1 * 0.11 + sw2 * 0.055 + sw3 * 0.035
+    /// </summary>
+    private static float EvaluateShaderMatchedHeight(
+        float baseSeaLevel,
+        float origX,
+        float origZ,
+        float originZ,
+        float travelDistance,
+        float time,
+        float speed,
+        float scale)
+    {
+        float dz = origZ - originZ;
+        float sCoord = travelDistance + dz;
+        float t = time * speed;
+
+        float sw1 = Mathf.Sin(sCoord * 0.13f + origX * 0.055f + t * 1.45f);
+        float sw2 = Mathf.Sin(sCoord * 0.24f - origX * 0.165f + t * 1.95f);
+        float sw3 = Mathf.Sin(origX * 0.21f + sCoord * 0.09f - t * 1.25f);
+
+        float rawSwell = sw1 * 0.11f + sw2 * 0.055f + sw3 * 0.035f;
+        float dzAhead = Mathf.Max(0f, dz);
+        float distAtten = Mathf.Clamp01(1f - dzAhead / 260f);
+
+        return baseSeaLevel + rawSwell * distAtten * scale;
+    }
+
+    /// <summary>
+    /// Samples wave height at 5 hull points (center, bow, stern, port, starboard) and returns
+    /// buoyant support height, pitch slope in degrees, and roll slope in degrees.
     /// </summary>
     public static void SampleHullSurface(
         float centerX,
@@ -111,19 +139,22 @@ public class SeaWaveField : MonoBehaviour
         out float waveRollDeg)
     {
         float t = Time.time;
+        float centerH = SampleHeight(centerX, centerZ, t);
         float bowH = SampleHeight(centerX, centerZ + halfLength, t);
         float sternH = SampleHeight(centerX, centerZ - halfLength, t);
         float portH = SampleHeight(centerX - halfBeam, centerZ, t);
         float starboardH = SampleHeight(centerX + halfBeam, centerZ, t);
 
-        avgHeight = (bowH + sternH + portH + starboardH) * 0.25f;
+        float fourPointAvg = (bowH + sternH + portH + starboardH) * 0.25f;
+        // Bias slightly toward whichever is higher (center crest vs hull average) so crests never swallow the hull
+        avgHeight = Mathf.Lerp(fourPointAvg, Mathf.Max(centerH, fourPointAvg), 0.45f);
 
         // Positive pitch in Unity tilts nose DOWN; if bow is higher than stern, nose tilts UP (negative X rotation)
-        float pitchSlope = (sternH - bowH) / Mathf.Max(0.25f, halfLength * 2f);
-        wavePitchDeg = Mathf.Atan(pitchSlope) * Mathf.Rad2Deg;
+        float pitchSlope = (sternH - bowH) / Mathf.Max(0.35f, halfLength * 2f);
+        wavePitchDeg = Mathf.Clamp(Mathf.Atan(pitchSlope) * Mathf.Rad2Deg, -8f, 8f);
 
         // Positive roll in Unity tilts port DOWN / starboard UP
-        float rollSlope = (starboardH - portH) / Mathf.Max(0.25f, halfBeam * 2f);
-        waveRollDeg = Mathf.Atan(rollSlope) * Mathf.Rad2Deg;
+        float rollSlope = (starboardH - portH) / Mathf.Max(0.35f, halfBeam * 2f);
+        waveRollDeg = Mathf.Clamp(Mathf.Atan(rollSlope) * Mathf.Rad2Deg, -8f, 8f);
     }
 }

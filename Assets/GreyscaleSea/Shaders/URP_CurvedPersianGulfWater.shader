@@ -31,6 +31,7 @@ Shader "EndlessInSea/URP Curved Persian Gulf Water"
         [HDR] _LaneHaloColor ("Sea-Lane Halo Color", Color) = (0.14, 0.92, 1.0, 1.0)
         [HDR] _LaneWarnColor ("Sea-Lane Proximity Color", Color) = (1.0, 0.78, 0.22, 1.0)
         _LaneHaloIntensity ("Sea-Lane Halo Intensity", Range(0.0, 2.5)) = 1.15
+        [NoScaleOffset] _SkyCube ("Sky Reflection Cubemap", Cube) = "" {}
     }
 
     SubShader
@@ -53,6 +54,7 @@ Shader "EndlessInSea/URP Curved Persian Gulf Water"
             #pragma fragment frag
             #pragma multi_compile_fog
             #pragma multi_compile_instancing
+            #pragma shader_feature_local _SKYCUBE
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
@@ -70,6 +72,10 @@ Shader "EndlessInSea/URP Curved Persian Gulf Water"
             SAMPLER(sampler_WaveNormalA);
             TEXTURE2D(_WaveFoamTex);
             SAMPLER(sampler_WaveFoamTex);
+            #ifdef _SKYCUBE
+            TEXTURECUBE(_SkyCube);
+            SAMPLER(sampler_SkyCube);
+            #endif
 
             CBUFFER_START(UnityPerMaterial)
                 half4 _DeepColor;
@@ -148,13 +154,13 @@ Shader "EndlessInSea/URP Curved Persian Gulf Water"
                 float sCoord;
                 float3 curvedWS = ApplyWorldCurve(origWS, sCoord);
 
-                // Realistic multi-directional ocean swell displacement (fades cleanly toward horizon)
+                // Realistic multi-directional Persian Gulf swell (synced 1:1 with SeaWaveField.cs!)
                 float t = _Time.y * _WaveSpeed;
                 float sw1 = sin(sCoord * 0.13 + origWS.x * 0.055 + t * 1.45);
                 float sw2 = sin(sCoord * 0.24 - origWS.x * 0.165 + t * 1.95);
                 float sw3 = sin(origWS.x * 0.21 + sCoord * 0.09 - t * 1.25);
 
-                float rawSwell = sw1 * 0.17 + sw2 * 0.085 + sw3 * 0.055;
+                float rawSwell = sw1 * 0.11 + sw2 * 0.055 + sw3 * 0.035;
                 float dzAhead = max(0.0, origWS.z - _WorldCurveGeo.w);
                 float distAtten = saturate(1.0 - dzAhead / 260.0);
                 curvedWS.y += rawSwell * distAtten * _WaveSwellScale;
@@ -232,12 +238,19 @@ Shader "EndlessInSea/URP Curved Persian Gulf Water"
                 // Lit water body with ambient sky hemisphere bounce
                 half3 litBody = waterBody * (SampleSH(N) * 0.75h + mainLight.color * (0.38h + 0.62h * NdotL)) + sssContribution * mainLight.color;
 
-                // 3. Physically plausible Schlick Fresnel reflecting sunlit Persian Gulf sky gradient
+                // 3. Physically plausible Schlick Fresnel reflecting REAL HDRI Skybox clouds & bright marine sky
                 half fresnel = 0.03h + 0.97h * pow(1.0h - NdotV, 4.2h);
                 half3 R = reflect(-V, N);
-                half skyGrad = saturate(R.y * 1.8h);
-                half3 skyReflect = lerp(_SkyHorizonColor.rgb, _SkyZenithColor.rgb, skyGrad);
-                half3 surfaceColor = lerp(litBody, skyReflect, saturate(fresnel * 0.88h));
+                half3 Rsky = normalize(half3(R.x, max(0.04h, R.y), R.z));
+                half skyGrad = saturate(Rsky.y * 1.8h);
+                half3 skyFallback = lerp(_SkyHorizonColor.rgb, _SkyZenithColor.rgb, skyGrad);
+                #ifdef _SKYCUBE
+                half3 skyEnv = SAMPLE_TEXTURECUBE_LOD(_SkyCube, sampler_SkyCube, Rsky, 1.35h).rgb * 1.15h;
+                half3 skyReflect = lerp(skyFallback, clamp(skyEnv, 0.25h, 2.0h), 0.72h);
+                #else
+                half3 skyReflect = skyFallback;
+                #endif
+                half3 surfaceColor = lerp(litBody, skyReflect, saturate(fresnel * 0.85h));
 
                 // 4. Crisp sparkling afternoon sun glints (sharp micro-facet glitter + warm broad sheen)
                 half3 H = normalize(L + V);

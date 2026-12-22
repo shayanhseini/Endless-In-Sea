@@ -173,13 +173,14 @@ public class SeaWorldCurvatureController : MonoBehaviour
         CurrentCurvature = EvalPathCurvature(TravelDistance);
         CurrentHeadingDeg = Mathf.Atan(slope0) * Mathf.Rad2Deg;
 
-        bool isUsv = VesselSelectionManager.SelectedVessel == VesselType.USV;
+        SeaVesselProfile profile = VesselSelectionManager.GetActiveProfile();
+        bool isHeavy = profile.isHeavyHull;
         float wakeSpeedNorm = 0.18f; // Subtle idle engine wash at start menu
         if (worldMovement != null && worldMovement.IsMovementEnabled)
         {
             wakeSpeedNorm = Mathf.Clamp(worldMovement.WorldSpeed / 12f, 0.65f, 1.85f);
         }
-        float halfBeam = isUsv ? 0.90f : 0.78f;
+        float halfBeam = profile.wakeHalfBeam > 0.1f ? profile.wakeHalfBeam : (isHeavy ? 0.86f : 0.74f);
 
         // Smooth lateral drift for curved wake tail & decay momentary wave-slam splash
         float targetDrift = playerController != null ? playerController.CurrentLateralNormalized : 0f;
@@ -188,12 +189,12 @@ public class SeaWorldCurvatureController : MonoBehaviour
         waveSlamFoam = Mathf.MoveTowards(waveSlamFoam, 0f, dt * 1.8f);
 
         // Stern origin sits cleanly BEHIND the transom/engines (never underneath the boat cabin!)
-        float sternOffset = isUsv ? 2.45f : 2.15f;
+        float sternOffset = profile.wakeSternOffset > 0.5f ? profile.wakeSternOffset : (isHeavy ? 2.50f : 2.25f);
 
         Shader.SetGlobalVector(WorldCurveGeoId, new Vector4(TravelDistance, pathX0, slope0, originZ));
         Shader.SetGlobalVector(WorldCurveShapeId, new Vector4(signedAmplitude, curveStartS, invCurveLength, halfCycles));
         Shader.SetGlobalVector(VesselWakeDataId, new Vector4(playerX, originZ, wakeSpeedNorm, halfBeam));
-        Shader.SetGlobalVector(VesselWakeStyleId, new Vector4(isUsv ? 1f : 0f, smoothedWakeDrift, sternOffset, waveSlamFoam));
+        Shader.SetGlobalVector(VesselWakeStyleId, new Vector4(isHeavy ? 1f : 0f, smoothedWakeDrift, sternOffset, waveSlamFoam));
     }
 
     public static void ClearGlobalShaderValues()

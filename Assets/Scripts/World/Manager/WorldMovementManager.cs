@@ -38,6 +38,12 @@ public class WorldMovementManager : MonoBehaviour
     private float nearMissDuration = 0.90f;
     private float nearMissBonus = 0.20f;
 
+    // Smooth deceleration brake during non-collision Standoff Rocket-Salvo Victory
+    private bool strikeBrakeActive;
+    private float strikeBrakeElapsed;
+    private float strikeBrakeDuration = 0.78f;
+    private float strikeBrakeFactor = 1f;
+
 
     private void Awake()
     {
@@ -89,6 +95,22 @@ public class WorldMovementManager : MonoBehaviour
             speedDirty = true;
         }
 
+        if (strikeBrakeActive)
+        {
+            strikeBrakeElapsed += Time.deltaTime;
+            float t = Mathf.Clamp01(strikeBrakeElapsed / Mathf.Max(0.1f, strikeBrakeDuration));
+            // Silky-smooth S-curve cosine coast-down: zero jerk at t=0 (keeps cruising while firing!)
+            // and zero snap at t=1 (glides effortlessly to a natural hydrodynamic stop on the waves!)
+            strikeBrakeFactor = 0.5f * (1f + Mathf.Cos(Mathf.PI * t));
+            if (t >= 1f)
+            {
+                strikeBrakeFactor = 0f;
+                strikeBrakeActive = false;
+                IsMovementEnabled = false;
+            }
+            speedDirty = true;
+        }
+
         if (difficultyManager != null)
         {
             progressThrottleTimer += Time.deltaTime;
@@ -134,6 +156,9 @@ public class WorldMovementManager : MonoBehaviour
         launchElapsed = 0f;
         launchRampFactor = 0.34f;
         nearMissTimer = 0f;
+        strikeBrakeActive = false;
+        strikeBrakeElapsed = 0f;
+        strikeBrakeFactor = 1f;
         if (difficultyManager != null)
         {
             difficultyManager.UpdateProgress();
@@ -147,6 +172,30 @@ public class WorldMovementManager : MonoBehaviour
     {
         IsMovementEnabled = false;
         nearMissTimer = 0f;
+        strikeBrakeActive = false;
+        strikeBrakeFactor = 0f;
+        WorldSpeed = 0f;
+    }
+
+    /// <summary>Smoothly eases forward sea motion to zero for the clean standoff rocket salvo victory.</summary>
+    public void SmoothBrakeForVictoryStrike(float duration = 0.85f)
+    {
+        if (strikeBrakeActive)
+            return;
+        strikeBrakeActive = true;
+        strikeBrakeElapsed = 0f;
+        strikeBrakeDuration = Mathf.Max(0.15f, duration);
+        nearMissTimer = 0f;
+    }
+
+    /// <summary>Immediately anchors world & Oil Tanker at exact zero speed so neither drifts closer at victory.</summary>
+    public void HardStopForVictory()
+    {
+        IsMovementEnabled = false;
+        strikeBrakeActive = false;
+        strikeBrakeFactor = 0f;
+        nearMissTimer = 0f;
+        WorldSpeed = 0f;
     }
 
     public void TriggerNearMissSurge(float bonus = 0.20f, float duration = 0.90f)
@@ -243,6 +292,7 @@ public class WorldMovementManager : MonoBehaviour
             SpeedMultiplier *
             VesselSpeedMultiplier *
             launchRampFactor *
-            nearMissMult;
+            nearMissMult *
+            strikeBrakeFactor;
     }
 }

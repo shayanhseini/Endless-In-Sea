@@ -114,7 +114,7 @@
 
       var screenW = window.innerWidth || window.screen.width || 1920;
       var rawDpr = window.devicePixelRatio || 1;
-      var dpr = Math.max(1.0, Math.min(rawDpr, 1920 / Math.max(1, screenW), 1.5));
+      var dpr = Math.max(1.0, Math.min(rawDpr, 1920 / Math.max(1, screenW), 1.25));
 
       createUnityInstance(canvas, {
         dataUrl: "Build/{{{ DATA_FILENAME }}}",

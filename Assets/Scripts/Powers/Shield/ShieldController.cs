@@ -56,10 +56,15 @@ public class ShieldController : MonoBehaviour
     private Vector3 fittedRingPos = new Vector3(0f, 0.14f, 0.25f);
     private Vector3 fittedRingScale = new Vector3(1.18f, 1.0f, 2.42f);
 
-    private float EffectiveDuration =>
-        VesselSelectionManager.SelectedVessel == VesselType.USV
-            ? shieldDuration * usvDurationMultiplier
-            : shieldDuration;
+    private float EffectiveDuration
+    {
+        get
+        {
+            SeaVesselProfile p = VesselSelectionManager.GetActiveProfile();
+            float mult = p.shieldDurationMultiplier > 0.1f ? p.shieldDurationMultiplier : 1f;
+            return shieldDuration * mult;
+        }
+    }
 
     public bool IsActive => remainingTime > 0f;
     public float RemainingTime => Mathf.Max(0f, remainingTime);
@@ -107,7 +112,8 @@ public class ShieldController : MonoBehaviour
 
     private void HandleGameStarted()
     {
-        if (VesselSelectionManager.SelectedVessel == VesselType.USV && usvStartingShieldDuration > 0.1f)
+        SeaVesselProfile p = VesselSelectionManager.GetActiveProfile();
+        if (p.hasStarterShield && usvStartingShieldDuration > 0.1f)
         {
             ActivateStarterArmor(usvStartingShieldDuration);
         }
@@ -120,10 +126,11 @@ public class ShieldController : MonoBehaviour
         isShattering = false;
         rechargeWaveTimer = -1f;
 
-        ApplyVesselFit(VesselType.USV);
+        VesselType activeType = VesselSelectionManager.SelectedVessel;
+        ApplyVesselFit(activeType);
         StartDeployAnimation();
         GameEvents.RaiseShieldActivated();
-        SeaCombatHUDFeedback.ShowFloatingToast("سپر زرهی شهپاد فعال!", new Color(0.28f, 0.94f, 1.0f, 1f));
+        SeaCombatHUDFeedback.ShowFloatingToast($"سپر زرهی {SeaVesselProfile.GetPersianName(activeType)} فعال!", new Color(0.28f, 0.94f, 1.0f, 1f));
     }
 
     private void HandleVesselChanged(VesselType type)
@@ -216,22 +223,11 @@ public class ShieldController : MonoBehaviour
 
     private void ApplyVesselFit(VesselType type)
     {
-        if (type == VesselType.USV)
-        {
-            // Wide low-profile stealth hull with side sponsons
-            fittedDomePos = new Vector3(0f, 0.54f, 0.26f);
-            fittedDomeScale = new Vector3(2.95f, 1.98f, 5.30f);
-            fittedRingPos = new Vector3(0f, 0.12f, 0.26f);
-            fittedRingScale = new Vector3(1.36f, 1.0f, 2.46f);
-        }
-        else
-        {
-            // Sleek planing Speedboat hull with radar arch & Iranian flag
-            fittedDomePos = new Vector3(0f, 0.62f, 0.25f);
-            fittedDomeScale = new Vector3(2.55f, 2.25f, 5.20f);
-            fittedRingPos = new Vector3(0f, 0.14f, 0.25f);
-            fittedRingScale = new Vector3(1.18f, 1.0f, 2.40f);
-        }
+        SeaVesselProfile p = SeaVesselProfile.CreateProfile(type);
+        fittedDomePos = p.shieldDomePos;
+        fittedDomeScale = p.shieldDomeScale;
+        fittedRingPos = p.shieldRingPos;
+        fittedRingScale = p.shieldRingScale;
 
         if (domeTransform != null)
         {

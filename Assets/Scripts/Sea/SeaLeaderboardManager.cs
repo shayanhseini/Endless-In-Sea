@@ -186,6 +186,6 @@ public static class SeaLeaderboardManager
 
     public static string GetVesselPersianName(int vesselType)
     {
-        return (VesselType)vesselType == VesselType.USV ? "شهپاد" : "قایق تندرو";
+        return SeaVesselProfile.GetPersianName((VesselType)Mathf.Clamp(vesselType, 0, SeaVesselProfile.VesselCount - 1));
     }
 }

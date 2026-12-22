@@ -1505,37 +1505,27 @@ public static class NavalCombatUIBuilder
         CreateRTLText(titleZone.transform, "GameSub", "عملیات شناورهای تندرو · تنگه هرمز", fontBold, 18f,
             new Vector2(-24f, -38f), new Vector2(410f, 26f), SoftWhite, TextAlignmentOptions.Right);
 
-        // 3. BOTTOM-RIGHT: AAA Vessel Showcase Deck + Unified Segmented Glass Difficulty Rail
+        // 3. BOTTOM-RIGHT: AAA 4-Vessel Showcase Deck (2x2 Grid) + Unified Segmented Glass Difficulty Rail
         GameObject rightPanel = new GameObject("BottomRightSelector", typeof(RectTransform));
         rightPanel.transform.SetParent(root.transform, false);
         RectTransform rrt = rightPanel.GetComponent<RectTransform>();
         rrt.anchorMin = rrt.anchorMax = rrt.pivot = new Vector2(1f, 0f);
-        rrt.anchoredPosition = new Vector2(-32f, 30f);
-        rrt.sizeDelta = new Vector2(700f, 240f);
+        rrt.anchoredPosition = new Vector2(-32f, 24f);
+        rrt.sizeDelta = new Vector2(700f, 304f);
 
         // Clean section header with glowing cyan indicator pip
         CreateSprite("VesselPip", rightPanel.transform,
             new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 0.5f),
             new Vector2(-10f, -12f), new Vector2(8f, 8f), sprDot, IceCyan, Image.Type.Simple);
         CreateRTLText(rightPanel.transform, "VesselCaption", "انتخاب شناور عملیاتی", fontExtraBold, 17f,
-            new Vector2(-24f, 108f), new Vector2(640f, 24f), SoftWhite, TextAlignmentOptions.Right);
+            new Vector2(-24f, 139f), new Vector2(640f, 24f), SoftWhite, TextAlignmentOptions.Right);
 
-        // Vessel Card 1 (Right): شهپاد (USV) with real Stability & Speed stat bars
-        CreateMenuVesselCard(rightPanel.transform, "Card_USV", "شهپاد", "زرهی و پایدار · سپر اولیه", sprIconUSV,
-            "پایداری", 0.94f, "سرعت", 0.86f,
-            new Vector2(174f, 30f), new Vector2(336f, 116f),
-            out Button usvBtn, out Image usvBg, out Image usvAcc, out Image usvIcon, out TMP_Text usvTitle, out TMP_Text usvSub);
-        so.FindProperty("usvCardButton").objectReferenceValue = usvBtn;
-        so.FindProperty("usvCardBg").objectReferenceValue = usvBg;
-        so.FindProperty("usvCardAccent").objectReferenceValue = usvAcc;
-        so.FindProperty("usvCardIcon").objectReferenceValue = usvIcon;
-        so.FindProperty("usvCardTitle").objectReferenceValue = usvTitle;
-        so.FindProperty("usvCardSub").objectReferenceValue = usvSub;
+        Vector2 cardSize = new Vector2(336f, 94f);
 
-        // Vessel Card 2 (Left): قایق تندرو (Speedboat) with Agility & Speed stat bars
-        CreateMenuVesselCard(rightPanel.transform, "Card_Speedboat", "قایق تندرو", "سریع، چابک و دریفت", sprIconSpeedboat,
-            "چابکی", 0.95f, "سرعت", 0.96f,
-            new Vector2(-174f, 30f), new Vector2(336f, 116f),
+        // Row 1 Right (RTL #1): طارق (قایق تندرو)
+        CreateMenuVesselCard(rightPanel.transform, "Card_Taregh", "طارق", "قایق تندرو · سریع و دریفت", sprIconSpeedboat,
+            "چابکی", 0.96f, "سرعت", 0.92f,
+            new Vector2(174f, 77f), cardSize,
             out Button boatBtn, out Image boatBg, out Image boatAcc, out Image boatIcon, out TMP_Text boatTitle, out TMP_Text boatSub);
         so.FindProperty("speedboatCardButton").objectReferenceValue = boatBtn;
         so.FindProperty("speedboatCardBg").objectReferenceValue = boatBg;
@@ -1544,13 +1534,49 @@ public static class NavalCombatUIBuilder
         so.FindProperty("speedboatCardTitle").objectReferenceValue = boatTitle;
         so.FindProperty("speedboatCardSub").objectReferenceValue = boatSub;
 
+        // Row 1 Left (RTL #2): حیدر ۱۱۰
+        CreateMenuVesselCard(rightPanel.transform, "Card_Heydar110", "حیدر ۱۱۰", "کاتاماران فوق‌سریع · رکوردشکن", sprIconSpeedboat,
+            "سرعت", 1.00f, "چابکی", 0.88f,
+            new Vector2(-174f, 77f), cardSize,
+            out Button heydarBtn, out Image heydarBg, out Image heydarAcc, out Image heydarIcon, out TMP_Text heydarTitle, out TMP_Text heydarSub);
+        so.FindProperty("heydarCardButton").objectReferenceValue = heydarBtn;
+        so.FindProperty("heydarCardBg").objectReferenceValue = heydarBg;
+        so.FindProperty("heydarCardAccent").objectReferenceValue = heydarAcc;
+        so.FindProperty("heydarCardIcon").objectReferenceValue = heydarIcon;
+        so.FindProperty("heydarCardTitle").objectReferenceValue = heydarTitle;
+        so.FindProperty("heydarCardSub").objectReferenceValue = heydarSub;
+
+        // Row 2 Right (RTL #3): آذرخش
+        CreateMenuVesselCard(rightPanel.transform, "Card_Azarakhsh", "آذرخش", "گشتی موشکی · متعادل و پایدار", sprIconUSV,
+            "پایداری", 0.88f, "سرعت", 0.86f,
+            new Vector2(174f, -25f), cardSize,
+            out Button azarakhshBtn, out Image azarakhshBg, out Image azarakhshAcc, out Image azarakhshIcon, out TMP_Text azarakhshTitle, out TMP_Text azarakhshSub);
+        so.FindProperty("azarakhshCardButton").objectReferenceValue = azarakhshBtn;
+        so.FindProperty("azarakhshCardBg").objectReferenceValue = azarakhshBg;
+        so.FindProperty("azarakhshCardAccent").objectReferenceValue = azarakhshAcc;
+        so.FindProperty("azarakhshCardIcon").objectReferenceValue = azarakhshIcon;
+        so.FindProperty("azarakhshCardTitle").objectReferenceValue = azarakhshTitle;
+        so.FindProperty("azarakhshCardSub").objectReferenceValue = azarakhshSub;
+
+        // Row 2 Left (RTL #4): ابومهدی مهندس
+        CreateMenuVesselCard(rightPanel.transform, "Card_Almohandes", "ابومهدی مهندس", "زرهی سنگین · سپر اولیه", sprIconUSV,
+            "زره", 0.98f, "سرعت", 0.80f,
+            new Vector2(-174f, -25f), cardSize,
+            out Button usvBtn, out Image usvBg, out Image usvAcc, out Image usvIcon, out TMP_Text usvTitle, out TMP_Text usvSub);
+        so.FindProperty("usvCardButton").objectReferenceValue = usvBtn;
+        so.FindProperty("usvCardBg").objectReferenceValue = usvBg;
+        so.FindProperty("usvCardAccent").objectReferenceValue = usvAcc;
+        so.FindProperty("usvCardIcon").objectReferenceValue = usvIcon;
+        so.FindProperty("usvCardTitle").objectReferenceValue = usvTitle;
+        so.FindProperty("usvCardSub").objectReferenceValue = usvSub;
+
         // Unified Segmented Glass Difficulty Selector Rail (modern console aesthetic)
         CreateRTLText(rightPanel.transform, "DiffCaption", "درجه سختی:", fontBold, 17f,
-            new Vector2(280f, -66f), new Vector2(124f, 32f), SoftWhite, TextAlignmentOptions.Right);
+            new Vector2(280f, -112f), new Vector2(124f, 32f), SoftWhite, TextAlignmentOptions.Right);
 
         GameObject diffRail = CreateSprite("DifficultyRail", rightPanel.transform,
             new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            new Vector2(-68f, -66f), new Vector2(548f, 50f), sprSegmentRail, PureWhite, Image.Type.Sliced);
+            new Vector2(-68f, -112f), new Vector2(548f, 50f), sprSegmentRail, PureWhite, Image.Type.Sliced);
 
         CreatePillButton(diffRail.transform, "Diff_Easy", "آسان", fontExtraBold, 19f,
             new Vector2(178f, 0f), new Vector2(174f, 40f), sprSegmentPill, new Color(1f, 1f, 1f, 0.01f), SoftWhite,
@@ -1614,24 +1640,24 @@ public static class NavalCombatUIBuilder
         // Sleek 4px vertical glowing selection edge on the right side (RTL primary edge)
         GameObject accObj = CreateSprite("AccentBar", obj.transform,
             new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f),
-            new Vector2(-4f, 14f), new Vector2(4.5f, 56f), sprWhite, SignalYellow, Image.Type.Simple);
+            new Vector2(-4f, 11f), new Vector2(4.5f, 44f), sprWhite, SignalYellow, Image.Type.Simple);
         accentBar = accObj.GetComponent<Image>();
 
         // Clean vessel silhouette icon in upper-left showcase area
         GameObject iconObj = CreateSprite("VesselIcon", obj.transform,
             new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0.5f, 0.5f),
-            new Vector2(48f, 18f), new Vector2(52f, 52f), iconSprite, PureWhite, Image.Type.Simple);
+            new Vector2(42f, 14f), new Vector2(42f, 42f), iconSprite, PureWhite, Image.Type.Simple);
         icon = iconObj.GetComponent<Image>();
 
         // Title & role descriptor on upper-right
-        title = CreateRTLText(obj.transform, "Title", titleText, fontBlack, 24f,
-            new Vector2(28f, 30f), new Vector2(210f, 32f), PureWhite, TextAlignmentOptions.Right);
-        sub = CreateRTLText(obj.transform, "Sub", subText, fontBold, 14.5f,
-            new Vector2(28f, 4f), new Vector2(210f, 22f), SoftWhite, TextAlignmentOptions.Right);
+        title = CreateRTLText(obj.transform, "Title", titleText, fontBlack, 21f,
+            new Vector2(24f, 23f), new Vector2(224f, 28f), PureWhite, TextAlignmentOptions.Right);
+        sub = CreateRTLText(obj.transform, "Sub", subText, fontBold, 13.5f,
+            new Vector2(24f, 1f), new Vector2(224f, 20f), SoftWhite, TextAlignmentOptions.Right);
 
         // Bottom recessed tray: 2 sleek tactical performance micro-bars (Modern Warships / Hydro Thunder touch!)
-        CreateCardMiniStat(obj.transform, "StatA", statALabel, statAVal, IceCyan, new Vector2(78f, -38f));
-        CreateCardMiniStat(obj.transform, "StatB", statBLabel, statBVal, SignalYellow, new Vector2(-84f, -38f));
+        CreateCardMiniStat(obj.transform, "StatA", statALabel, statAVal, IceCyan, new Vector2(78f, -31f));
+        CreateCardMiniStat(obj.transform, "StatB", statBLabel, statBVal, SignalYellow, new Vector2(-84f, -31f));
     }
 
     private static void CreateCardMiniStat(Transform parent, string name, string label, float fillRatio, Color barColor, Vector2 pos)

@@ -3,21 +3,30 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 
 /// <summary>
-/// Manages the player's selected watercraft (USV / Shahpad vs Speedboat), persists across rounds,
-/// and notifies PlaneController and UI immediately on change.
+/// Manages the player's selected Iranian naval watercraft (Taregh, Heydar 110, Azarakhsh, Almohandes),
+/// persists across rounds, and notifies PlaneController, ShieldController, Audio, and UI immediately on change.
 /// </summary>
 public class VesselSelectionManager : MonoBehaviour
 {
     private const string PrefKey = "SelectedSeaVessel";
 
+    // Display order matching the 2x2 RTL Showcase Deck (top-right -> top-left -> bottom-right -> bottom-left)
+    public static readonly VesselType[] DisplayOrder =
+    {
+        VesselType.Taregh,
+        VesselType.Heydar110,
+        VesselType.Azarakhsh,
+        VesselType.Almohandes
+    };
+
     public static VesselSelectionManager Instance { get; private set; }
-    public static VesselType SelectedVessel { get; private set; } = VesselType.Speedboat;
+    public static VesselType SelectedVessel { get; private set; } = VesselType.Taregh;
     public static bool HasLoadedSelection { get; private set; }
 
     public static event Action<VesselType> VesselChanged;
 
     [Header("Default Vessel")]
-    [SerializeField] private VesselType defaultVessel = VesselType.Speedboat;
+    [SerializeField] private VesselType defaultVessel = VesselType.Taregh;
 
     [Header("Quick Testing Hotkeys (Waiting State)")]
     [SerializeField] private bool allowKeyboardQuickSwitch = true;
@@ -51,17 +60,15 @@ public class VesselSelectionManager : MonoBehaviour
             return;
 
         if (Keyboard.current.digit1Key.wasPressedThisFrame)
-        {
-            SelectVessel(VesselType.USV);
-        }
+            SelectVessel(VesselType.Taregh);
         else if (Keyboard.current.digit2Key.wasPressedThisFrame)
-        {
-            SelectVessel(VesselType.Speedboat);
-        }
+            SelectVessel(VesselType.Heydar110);
+        else if (Keyboard.current.digit3Key.wasPressedThisFrame)
+            SelectVessel(VesselType.Azarakhsh);
+        else if (Keyboard.current.digit4Key.wasPressedThisFrame)
+            SelectVessel(VesselType.Almohandes);
         else if (Keyboard.current.tabKey.wasPressedThisFrame)
-        {
-            SelectVessel(SelectedVessel == VesselType.USV ? VesselType.Speedboat : VesselType.USV);
-        }
+            CycleVessel(1);
     }
 
     public void LoadSelection()
@@ -71,7 +78,7 @@ public class VesselSelectionManager : MonoBehaviour
             if (PlayerPrefs.HasKey(PrefKey))
             {
                 int saved = PlayerPrefs.GetInt(PrefKey, (int)defaultVessel);
-                SelectedVessel = (VesselType)Mathf.Clamp(saved, 0, 1);
+                SelectedVessel = (VesselType)Mathf.Clamp(saved, 0, SeaVesselProfile.VesselCount - 1);
             }
             else
             {
@@ -104,13 +111,25 @@ public class VesselSelectionManager : MonoBehaviour
 
     public void SelectVesselByIndex(int index)
     {
-        SelectVessel((VesselType)Mathf.Clamp(index, 0, 1));
+        SelectVessel((VesselType)Mathf.Clamp(index, 0, SeaVesselProfile.VesselCount - 1));
+    }
+
+    public VesselType GetNextVesselInOrder(int delta)
+    {
+        int curIdx = Array.IndexOf(DisplayOrder, SelectedVessel);
+        if (curIdx < 0) curIdx = 0;
+        int len = DisplayOrder.Length;
+        int nextIdx = ((curIdx + delta) % len + len) % len;
+        return DisplayOrder[nextIdx];
+    }
+
+    public void CycleVessel(int delta)
+    {
+        SelectVessel(GetNextVesselInOrder(delta));
     }
 
     public static SeaVesselProfile GetActiveProfile()
     {
-        return SelectedVessel == VesselType.USV
-            ? SeaVesselProfile.CreateUSVProfile()
-            : SeaVesselProfile.CreateSpeedboatProfile();
+        return SeaVesselProfile.CreateProfile(SelectedVessel);
     }
 }

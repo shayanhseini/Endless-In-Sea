@@ -61,7 +61,7 @@ public class SeaIslandDeflector : MonoBehaviour
 
         nextImpactFeedbackTime = Time.time + (isInitialContact ? 0.36f : 0.52f);
 
-        bool isUsv = vessel.ActiveVesselType == VesselType.USV;
+        bool isUsv = vessel.ActiveProfile.isHeavyHull;
         float dir = pushDirection;
         if (Mathf.Abs(dir) < 0.01f)
             dir = vessel.transform.position.x >= transform.position.x ? 1f : -1f;

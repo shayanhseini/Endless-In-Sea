@@ -16,14 +16,14 @@ public class PlaneCameraController : MonoBehaviour
     [SerializeField] private float rotationSmoothness = 5f;
 
     [Header("Sea Swell Bob")]
-    [SerializeField] private float bobAmount = 0.10f;
-    [SerializeField] private float bobSpeed = 1.4f;
+    [SerializeField] private float bobAmount = 0.04f;
+    [SerializeField] private float bobSpeed = 1.25f;
 
     [Header("FOV")]
     [SerializeField] private Camera targetCamera;
     [SerializeField] private float normalFOV = 62f;
-    [SerializeField] private float speedFOV = 74f;
-    [SerializeField] private float fovTransitionDuration = 0.25f;
+    [SerializeField] private float speedFOV = 76f;
+    [SerializeField] private float fovTransitionDuration = 0.22f;
 
     [Header("Cinematic Follow")]
     [SerializeField] private float cinematicFollowDistance = 8f;
@@ -126,6 +126,13 @@ public class PlaneCameraController : MonoBehaviour
         Vector3 targetPosition = initialPosition;
         targetPosition.x = currentFollowX;
         targetPosition.y += offsetY;
+
+        if (isSpeedBoostFovActive)
+        {
+            float bt = Time.time * 26f;
+            targetPosition.x += (Mathf.PerlinNoise(bt, 3.7f) - 0.5f) * 0.045f;
+            targetPosition.y += (Mathf.PerlinNoise(9.2f, bt) - 0.5f) * 0.035f;
+        }
 
         if (shakeRemaining > 0f)
         {

@@ -21,6 +21,12 @@ public class PlaneInteraction : MonoBehaviour
 
     public bool IsInvulnerable => Time.time < invulnerableUntilTime || endingSequenceStarted;
 
+    /// <summary>Marks the vessel immune during the clean standoff rocket-salvo victory sequence.</summary>
+    public void MarkEndingSequenceActive()
+    {
+        endingSequenceStarted = true;
+    }
+
     private void Awake()
     {
         cameraController = FindFirstObjectByType<PlaneCameraController>();
@@ -44,7 +50,7 @@ public class PlaneInteraction : MonoBehaviour
         if (cameraController == null)
             cameraController = FindFirstObjectByType<PlaneCameraController>();
 
-        bool isUsv = VesselSelectionManager.SelectedVessel == VesselType.USV;
+        bool isUsv = VesselSelectionManager.GetActiveProfile().isHeavyHull;
 
         if (win)
         {

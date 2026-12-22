@@ -232,7 +232,7 @@ public class CameraWaterSplashController : MonoBehaviour
 
     private void HandleSpeedBoostSplash()
     {
-        bool isUsv = VesselSelectionManager.SelectedVessel == VesselType.USV;
+        bool isUsv = VesselSelectionManager.GetActiveProfile().isHeavyHull;
         TriggerWaveSplash(isUsv ? 0.58f : 0.88f, isUsv, 0f);
     }
 

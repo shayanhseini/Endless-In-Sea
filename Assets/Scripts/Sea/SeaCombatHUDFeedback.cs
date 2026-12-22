@@ -18,6 +18,10 @@ public class SeaCombatHUDFeedback : MonoBehaviour
     private Canvas hudCanvas;
     private Image edgeVignetteImg;
     private Image boostRimImg;
+    private Image boostAirLinesA;
+    private Image boostAirLinesB;
+    private float boostAirWeight;
+    private float boostAirPunch;
 
     // Directional Missile Warning UI
     private GameObject missileSidePillObj;
@@ -119,9 +123,9 @@ public class SeaCombatHUDFeedback : MonoBehaviour
 
     private void OnGameStarted()
     {
-        // Speedboat gets a crisp launch callout; USV receives its starter tactical armor callout from ShieldController
-        if (VesselSelectionManager.SelectedVessel != VesselType.USV)
-            ShowFloatingToast("حرکت!  به سوی ناو هدف", GoldBoost, 1.30f);
+        // Fast attack boats get a crisp launch callout; starter-shield vessels (Almohandes) receive their armor callout from ShieldController
+        if (!VesselSelectionManager.GetActiveProfile().hasStarterShield)
+            ShowFloatingToast("حرکت!  به سوی نفت‌کش هدف", GoldBoost, 1.30f);
     }
 
     private void OnDestroy()
@@ -130,17 +134,25 @@ public class SeaCombatHUDFeedback : MonoBehaviour
     }
 
     private void OnShieldOn() => TriggerEdgeFlash(CyanShield, 0.34f, 0.45f);
-    private void OnBoostOn() => TriggerEdgeFlash(GoldBoost, 0.38f, 0.52f);
+    private void OnBoostOn()
+    {
+        TriggerEdgeFlash(GoldBoost, 0.42f, 0.56f);
+        boostAirPunch = 1.0f;
+    }
     private void OnFinalGroundActivated(Transform _) => finalBayAnnounced = true;
 
     private void OnRoundEnded()
     {
         finalBayAnnounced = false;
         wasTargetAligned = false;
+        boostAirWeight = 0f;
+        boostAirPunch = 0f;
         if (missileSidePillObj != null) missileSidePillObj.SetActive(false);
         if (missileDiamondRt != null) missileDiamondRt.gameObject.SetActive(false);
         if (targetReticleObj != null) targetReticleObj.SetActive(false);
         if (boostRimImg != null) boostRimImg.color = Color.clear;
+        if (boostAirLinesA != null) boostAirLinesA.color = Color.clear;
+        if (boostAirLinesB != null) boostAirLinesB.color = Color.clear;
     }
 
     public static void TriggerShieldBreakFlash()
@@ -152,7 +164,11 @@ public class SeaCombatHUDFeedback : MonoBehaviour
     public static void TriggerAbilityExtendFlash(bool isBoost)
     {
         SeaCombatHUDFeedback ctrl = EnsureInstance();
-        if (ctrl != null) ctrl.TriggerEdgeFlash(isBoost ? GoldBoost : CyanShield, 0.30f, 0.36f);
+        if (ctrl != null)
+        {
+            ctrl.TriggerEdgeFlash(isBoost ? GoldBoost : CyanShield, 0.34f, 0.40f);
+            if (isBoost) ctrl.boostAirPunch = 0.85f;
+        }
     }
 
     public static void ShowFloatingToast(string persianMessage, Color accentColor, float duration = 1.45f)
@@ -216,15 +232,19 @@ public class SeaCombatHUDFeedback : MonoBehaviour
         scaler.matchWidthOrHeight = 0.5f;
 
         Sprite vignetteSprite = CreateEdgeVignetteSprite(128);
+        Sprite speedLinesSprite = CreateRadialSpeedLinesSprite(512);
         Sprite diamondSprite = CreateDiamondSprite(64);
         Sprite reticleSprite = CreateTargetBracketSprite(128);
         Sprite dotSprite = CreateCircleSprite(32);
         Sprite alertPillSprite = CreateGlassPillSprite(256, 56, new Color(1.0f, 0.32f, 0.38f, 0.95f));
         Sprite slatePillSprite = CreateGlassPillSprite(256, 48, new Color(0.55f, 0.85f, 1.0f, 0.42f));
 
-        // 1. Edge Flash Vignette + Speed Boost Shimmer Rim
+        // 1. Edge Flash Vignette + Speed Boost Shimmer Rim + Dual Radial Aerial Speed-Lines Overlay
         edgeVignetteImg = CreateFullscreenImage("EdgeFlashVignette", vignetteSprite, Color.clear);
         boostRimImg = CreateFullscreenImage("BoostShimmerRim", vignetteSprite, Color.clear);
+        boostAirLinesA = CreateFullscreenImage("BoostAirSpeedLinesA", speedLinesSprite, Color.clear);
+        boostAirLinesB = CreateFullscreenImage("BoostAirSpeedLinesB", speedLinesSprite, Color.clear);
+        boostAirLinesB.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 11.5f);
 
         // 2. Directional Missile Warning Pill (moves smoothly Left / Right / Top-Center)
         missileSidePillObj = new GameObject("MissileThreatPill", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
@@ -349,6 +369,8 @@ public class SeaCombatHUDFeedback : MonoBehaviour
             if (missileDiamondRt != null && missileDiamondRt.gameObject.activeSelf) missileDiamondRt.gameObject.SetActive(false);
             if (targetReticleObj != null && targetReticleObj.activeSelf) targetReticleObj.SetActive(false);
             if (boostRimImg != null) boostRimImg.color = Color.clear;
+            if (boostAirLinesA != null) boostAirLinesA.color = Color.clear;
+            if (boostAirLinesB != null) boostAirLinesB.color = Color.clear;
             return;
         }
 
@@ -435,13 +457,50 @@ public class SeaCombatHUDFeedback : MonoBehaviour
 
     private void UpdateBoostRim()
     {
-        if (boostRimImg == null) return;
         if (speedPowerUp == null) speedPowerUp = FindFirstObjectByType<SpeedPowerUpController>();
         bool boosting = speedPowerUp != null && speedPowerUp.IsActive;
-        float targetA = boosting ? (0.14f + 0.06f * Mathf.Sin(Time.time * 10f)) : 0f;
-        Color cur = boostRimImg.color;
-        float nextA = Mathf.Lerp(cur.a, targetA, 1f - Mathf.Exp(-8f * Time.deltaTime));
-        boostRimImg.color = new Color(GoldBoost.r, GoldBoost.g, GoldBoost.b, nextA);
+        float dt = Time.deltaTime;
+
+        if (boostRimImg != null)
+        {
+            float targetA = boosting ? (0.16f + 0.06f * Mathf.Sin(Time.time * 10f)) : 0f;
+            Color cur = boostRimImg.color;
+            float nextA = Mathf.Lerp(cur.a, targetA, 1f - Mathf.Exp(-8f * dt));
+            boostRimImg.color = new Color(GoldBoost.r, GoldBoost.g, GoldBoost.b, nextA);
+        }
+
+        // Animated dual-layer peripheral aerial speed lines zooming outward across the sky/edges during boost!
+        float targetAir = boosting ? 1f : 0f;
+        boostAirWeight = Mathf.Lerp(boostAirWeight, targetAir, 1f - Mathf.Exp(-(boosting ? 11f : 5.5f) * dt));
+        boostAirPunch = Mathf.MoveTowards(boostAirPunch, 0f, dt * 2.2f);
+
+        if (boostAirLinesA != null && boostAirLinesB != null)
+        {
+            if (boostAirWeight < 0.005f)
+            {
+                boostAirLinesA.color = Color.clear;
+                boostAirLinesB.color = Color.clear;
+            }
+            else
+            {
+                float speedScale = 1f + boostAirPunch * 0.45f;
+                float phaseA = Mathf.Repeat(Time.time * 2.35f, 1f);
+                float phaseB = Mathf.Repeat(Time.time * 2.35f + 0.5f, 1f);
+
+                float scaleA = Mathf.Lerp(0.94f, 1.24f, phaseA);
+                float scaleB = Mathf.Lerp(0.94f, 1.24f, phaseB);
+                boostAirLinesA.rectTransform.localScale = new Vector3(scaleA, scaleA, 1f);
+                boostAirLinesB.rectTransform.localScale = new Vector3(scaleB, scaleB, 1f);
+
+                float envA = Mathf.Sin(phaseA * Mathf.PI);
+                float envB = Mathf.Sin(phaseB * Mathf.PI);
+                float baseAlpha = Mathf.Clamp01((0.52f + 0.24f * boostAirPunch) * boostAirWeight);
+
+                // Crisp wind-white with sunlit ice-cyan shimmer
+                boostAirLinesA.color = new Color(0.94f, 0.99f, 1.0f, baseAlpha * envA * speedScale);
+                boostAirLinesB.color = new Color(1.0f, 0.96f, 0.84f, baseAlpha * 0.85f * envB * speedScale);
+            }
+        }
     }
 
     private void UpdateMissileWarning()
@@ -537,7 +596,7 @@ public class SeaCombatHUDFeedback : MonoBehaviour
     {
         Transform targetTf = FinallTarget.ActiveTargetTransform;
         bool inFinalStretch = gameManager != null && (gameManager.CourseProgress >= 0.72f || finalBayAnnounced);
-        if (targetTf == null || !targetTf.gameObject.activeInHierarchy || !inFinalStretch || mainCam == null)
+        if (targetTf == null || !targetTf.gameObject.activeInHierarchy || !inFinalStretch || mainCam == null || SeaRocketStrikeController.IsStrikeActive)
         {
             if (targetReticleObj.activeSelf) targetReticleObj.SetActive(false);
             return;
@@ -563,12 +622,12 @@ public class SeaCombatHUDFeedback : MonoBehaviour
             Mathf.Clamp(canvasPos.x, -820f, 820f),
             Mathf.Clamp(canvasPos.y, -380f, 380f));
 
-        // Alignment check: Enemy Carrier strike collider half-width is ~6.9m
+        // Alignment check: Broadside-angled Oil Tanker standoff rocket corridor spans +-16.5m
         float playerX = playerTransform != null ? playerTransform.position.x : 0f;
         float deltaX = targetTf.position.x - playerX;
-        bool aligned = Mathf.Abs(deltaX) <= 6.2f;
+        bool aligned = Mathf.Abs(deltaX) <= 13.5f;
 
-        Color reticleCol = aligned ? LockedEmerald : (Mathf.Abs(deltaX) <= 9.2f ? GoldBoost : AlertCrimson);
+        Color reticleCol = aligned ? LockedEmerald : (Mathf.Abs(deltaX) <= 16.5f ? GoldBoost : AlertCrimson);
         targetBracketImg.color = reticleCol;
         targetCenterDotImg.color = aligned ? LockedEmerald : AlertCrimson;
         targetDistLabel.color = reticleCol;
@@ -585,7 +644,7 @@ public class SeaCombatHUDFeedback : MonoBehaviour
             : Quaternion.Euler(0f, 0f, Mathf.Sin(Time.time * 3f) * 8f);
 
         string statusMsg;
-        if (aligned) statusMsg = "قفل روی هدف · مستقیم!";
+        if (aligned) statusMsg = dist < 175f ? "قفل موشک · شلیک در ۱۲۰ متر!" : "قفل روی هدف · مستقیم!";
         else if (deltaX > 0f) statusMsg = "فرمون به راست ▶";
         else statusMsg = "◀ فرمون به چپ";
 
@@ -718,6 +777,85 @@ public class SeaCombatHUDFeedback : MonoBehaviour
                 px[y * size + x] = new Color(1f, 1f, 1f, a);
             }
         }
+        tex.SetPixels(px);
+        tex.Apply();
+        return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);
+    }
+
+    /// <summary>
+    /// Generates a crisp radial ring of tapered aerodynamic wind-streaks strictly around the screen
+    /// outer perimeter (center 54% stays 100% transparent so navigation & obstacles remain unobstructed).
+    /// </summary>
+    private static Sprite CreateRadialSpeedLinesSprite(int size)
+    {
+        Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        tex.wrapMode = TextureWrapMode.Clamp;
+        Color[] px = new Color[size * size];
+        float half = (size - 1) * 0.5f;
+
+        // Deterministic varied radial rays around 360 degrees
+        const int rayCount = 60;
+        float[] rayAngles = new float[rayCount];
+        float[] rayStarts = new float[rayCount];
+        float[] rayWidths = new float[rayCount];
+        float[] rayStrengths = new float[rayCount];
+        for (int i = 0; i < rayCount; i++)
+        {
+            float jitter = Mathf.Sin(i * 12.9898f) * 0.42f;
+            rayAngles[i] = ((i + jitter) / rayCount) * (Mathf.PI * 2f);
+            float h1 = Mathf.Repeat(Mathf.Sin(i * 78.233f) * 43758.5453f, 1f);
+            float h2 = Mathf.Repeat(Mathf.Sin(i * 39.425f + 1.7f) * 24634.6345f, 1f);
+            rayStarts[i] = Mathf.Lerp(0.54f, 0.78f, h1);
+            rayWidths[i] = Mathf.Lerp(0.0085f, 0.020f, h2);
+            rayStrengths[i] = Mathf.Lerp(0.55f, 1.0f, h1 * 0.5f + h2 * 0.5f);
+        }
+
+        for (int y = 0; y < size; y++)
+        {
+            float ny = (y - half) / half;
+            for (int x = 0; x < size; x++)
+            {
+                float nx = (x - half) / half;
+                float r = Mathf.Sqrt(nx * nx + ny * ny);
+                if (r < 0.52f)
+                {
+                    px[y * size + x] = Color.clear;
+                    continue;
+                }
+
+                float ang = Mathf.Atan2(ny, nx);
+                if (ang < 0f) ang += Mathf.PI * 2f;
+
+                // Check nearest bucket & neighbors for fast O(1) generation
+                int approx = Mathf.FloorToInt((ang / (Mathf.PI * 2f)) * rayCount) % rayCount;
+                float bestA = 0f;
+                for (int d = -2; d <= 2; d++)
+                {
+                    int idx = (approx + d + rayCount) % rayCount;
+                    float da = Mathf.Abs(ang - rayAngles[idx]);
+                    if (da > Mathf.PI) da = (Mathf.PI * 2f) - da;
+
+                    float halfW = rayWidths[idx] * Mathf.Lerp(0.55f, 1.45f, Mathf.Clamp01((r - 0.52f) / 0.65f));
+                    if (da >= halfW) continue;
+
+                    float startR = rayStarts[idx];
+                    if (r < startR) continue;
+
+                    float radMask = Mathf.Clamp01((r - startR) / 0.28f);
+                    float edgeFade = Mathf.Clamp01(1f - Mathf.Max(0f, r - 1.28f) * 3.5f);
+                    float angMask = 1f - (da / halfW);
+                    angMask *= angMask;
+
+                    // Slightly stronger across upper sky & side air flanks
+                    float skyBias = ny > -0.35f ? 1.0f : 0.72f;
+                    float val = angMask * radMask * edgeFade * rayStrengths[idx] * skyBias;
+                    if (val > bestA) bestA = val;
+                }
+
+                px[y * size + x] = bestA > 0.002f ? new Color(1f, 1f, 1f, Mathf.Clamp01(bestA)) : Color.clear;
+            }
+        }
+
         tex.SetPixels(px);
         tex.Apply();
         return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);

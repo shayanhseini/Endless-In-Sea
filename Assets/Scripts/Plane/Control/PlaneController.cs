@@ -14,8 +14,10 @@ public class PlaneController : MonoBehaviour
     [SerializeField] private float edgeCushionWidth = 1.25f;
 
     [Header("Vessel Selection & Models")]
-    [SerializeField] private GameObject usvVisualRoot;
-    [SerializeField] private GameObject speedboatVisualRoot;
+    [SerializeField] private GameObject usvVisualRoot;       // ابومهدی مهندس (Almohandes)
+    [SerializeField] private GameObject speedboatVisualRoot; // طارق (Taregh)
+    [SerializeField] private GameObject heydar110VisualRoot; // حیدر ۱۱۰ (Heydar 110)
+    [SerializeField] private GameObject azarakhshVisualRoot; // آذرخش (Azarakhsh)
     [SerializeField] private Transform usvRudderPivot;
     [SerializeField] private Transform speedboatOutboardPivot;
     [SerializeField] private float maxRudderAngle = 18f;
@@ -123,23 +125,45 @@ public class PlaneController : MonoBehaviour
     public void ApplyVessel(VesselType vesselType)
     {
         ActiveVesselType = vesselType;
-        activeProfile = vesselType == VesselType.USV ? usvProfile : speedboatProfile;
-
-        if (activeProfile.maxLateralSpeed <= 0.01f)
-        {
-            activeProfile = vesselType == VesselType.USV
-                ? SeaVesselProfile.CreateUSVProfile()
-                : SeaVesselProfile.CreateSpeedboatProfile();
-        }
+        activeProfile = SeaVesselProfile.CreateProfile(vesselType);
 
         if (usvVisualRoot != null)
-            usvVisualRoot.SetActive(vesselType == VesselType.USV);
+        {
+            usvVisualRoot.SetActive(vesselType == VesselType.Almohandes);
+            if (vesselType == VesselType.Almohandes && activeProfile.visualScale.sqrMagnitude > 0.01f)
+                usvVisualRoot.transform.localScale = activeProfile.visualScale;
+        }
 
         if (speedboatVisualRoot != null)
-            speedboatVisualRoot.SetActive(vesselType == VesselType.Speedboat);
+        {
+            speedboatVisualRoot.SetActive(vesselType == VesselType.Taregh);
+            if (vesselType == VesselType.Taregh && activeProfile.visualScale.sqrMagnitude > 0.01f)
+                speedboatVisualRoot.transform.localScale = activeProfile.visualScale;
+        }
 
-        ResetTrailArray(usvWakeTrails, vesselType == VesselType.USV);
-        ResetTrailArray(speedboatWakeTrails, vesselType == VesselType.Speedboat);
+        if (heydar110VisualRoot != null)
+        {
+            heydar110VisualRoot.SetActive(vesselType == VesselType.Heydar110);
+            if (vesselType == VesselType.Heydar110 && activeProfile.visualScale.sqrMagnitude > 0.01f)
+                heydar110VisualRoot.transform.localScale = activeProfile.visualScale;
+        }
+
+        if (azarakhshVisualRoot != null)
+        {
+            azarakhshVisualRoot.SetActive(vesselType == VesselType.Azarakhsh);
+            if (vesselType == VesselType.Azarakhsh && activeProfile.visualScale.sqrMagnitude > 0.01f)
+                azarakhshVisualRoot.transform.localScale = activeProfile.visualScale;
+        }
+
+        BoxCollider hullCollider = GetComponent<BoxCollider>();
+        if (hullCollider != null && activeProfile.colliderSize.sqrMagnitude > 0.01f)
+        {
+            hullCollider.size = activeProfile.colliderSize;
+            hullCollider.center = activeProfile.colliderCenter;
+        }
+
+        ResetTrailArray(usvWakeTrails, false);
+        ResetTrailArray(speedboatWakeTrails, false);
 
         if (worldMovement != null)
             worldMovement.SetVesselSpeedMultiplier(activeProfile.worldSpeedMultiplier);
@@ -147,6 +171,10 @@ public class PlaneController : MonoBehaviour
         // Reset transient angular state so switching on the start screen feels crisp
         rollAngularVelocity = 0f;
         heaveVelocity = 0f;
+        currentHeaveY = SeaWaveField.SampleHeight(transform.position.x, transform.position.z) + activeProfile.waterlineOffset;
+        Vector3 p = transform.position;
+        p.y = currentHeaveY;
+        transform.position = p;
     }
 
     private void ResetTrailArray(TrailRenderer[] trails, bool active)
@@ -221,6 +249,15 @@ public class PlaneController : MonoBehaviour
         finalTarget = null;
         Input = Vector2.zero;
         SetActiveWakeEmission(false);
+    }
+
+    /// <summary>Locks steering cleanly during the non-collision standoff rocket salvo while keeping natural wave buoyancy active.</summary>
+    public void BeginStandoffStrike()
+    {
+        canControl = false;
+        isAutoPilot = false;
+        finalTarget = null;
+        Input = Vector2.zero;
     }
 
     private void SetActiveWakeEmission(bool emitting)
@@ -373,10 +410,10 @@ public class PlaneController : MonoBehaviour
         {
             if (lateralVelocity < -2.2f)
             {
-                bool isUsv = ActiveVesselType == VesselType.USV;
+                bool isHeavy = activeProfile.isHeavyHull;
                 float hitIntensity = Mathf.Clamp01(Mathf.Abs(lateralVelocity) / Mathf.Max(1f, activeProfile.maxLateralSpeed));
-                SeaDynamicAudioController.PlayHullBump(0.45f + hitIntensity * 0.35f, isRockScrape: false, isUsv: isUsv);
-                CameraWaterSplashController.TriggerWaveSplash(0.50f + hitIntensity * 0.3f, isUsv, -1f);
+                SeaDynamicAudioController.PlayHullBump(0.45f + hitIntensity * 0.35f, isRockScrape: false, isUsv: isHeavy);
+                CameraWaterSplashController.TriggerWaveSplash(0.50f + hitIntensity * 0.3f, isHeavy, -1f);
             }
             pos.x = -xLimit;
             if (lateralVelocity < 0f) lateralVelocity = 0f;
@@ -385,10 +422,10 @@ public class PlaneController : MonoBehaviour
         {
             if (lateralVelocity > 2.2f)
             {
-                bool isUsv = ActiveVesselType == VesselType.USV;
+                bool isHeavy = activeProfile.isHeavyHull;
                 float hitIntensity = Mathf.Clamp01(Mathf.Abs(lateralVelocity) / Mathf.Max(1f, activeProfile.maxLateralSpeed));
-                SeaDynamicAudioController.PlayHullBump(0.45f + hitIntensity * 0.35f, isRockScrape: false, isUsv: isUsv);
-                CameraWaterSplashController.TriggerWaveSplash(0.50f + hitIntensity * 0.3f, isUsv, 1f);
+                SeaDynamicAudioController.PlayHullBump(0.45f + hitIntensity * 0.35f, isRockScrape: false, isUsv: isHeavy);
+                CameraWaterSplashController.TriggerWaveSplash(0.50f + hitIntensity * 0.3f, isHeavy, 1f);
             }
             pos.x = xLimit;
             if (lateralVelocity > 0f) lateralVelocity = 0f;
@@ -423,7 +460,7 @@ public class PlaneController : MonoBehaviour
         float seaLevel = SeaWaveField.SeaLevel;
         float waveDeltaY = (avgWaveY - seaLevel) * activeProfile.waveHeaveMultiplier;
 
-        // 2. High-speed planing chop / skip (stronger on Speedboat, minimal on wave-piercing USV)
+        // 2. Subtle high-speed planing micro-skim (stays strictly ABOVE the wave surface!)
         chopPhase += activeProfile.chopBounceFrequency * (0.4f + speedRatio) * dt;
         float chopBounce = 0f;
         float chopRoll = 0f;
@@ -431,43 +468,62 @@ public class PlaneController : MonoBehaviour
 
         if (canControl)
         {
-            float chopWave = Mathf.Sin(chopPhase) * 0.65f + Mathf.Sin(chopPhase * 1.73f) * 0.35f;
-            chopBounce = chopWave * activeProfile.chopBounceAmplitude * speedRatio;
+            // Positive-biased skim over crests + slight hydrodynamic lift during cruise & boost
+            float chopWave = 0.5f + 0.35f * Mathf.Sin(chopPhase) + 0.15f * Mathf.Sin(chopPhase * 1.73f);
+            float planingLift = speedRatio * (isBoosting ? 0.075f : 0.035f);
+            chopBounce = planingLift + chopWave * activeProfile.chopBounceAmplitude * speedRatio;
             chopRoll = Mathf.Cos(chopPhase * 0.82f) * activeProfile.chopRollJitterDeg * speedRatio;
 
-            // Cutting across waves at speed creates subtle hull slap dip
-            chopBounce -= turnIntensity * activeProfile.waveSlamOnTurn * speedRatio * Mathf.Abs(Mathf.Sin(chopPhase * 0.5f));
+            // Gentle bow settle on hard carving (never plunges beneath the water surface!)
+            chopBounce -= turnIntensity * activeProfile.waveSlamOnTurn * speedRatio * 0.45f;
         }
 
-        // 3. Spring-damper vertical buoyancy (realistic hull inertia on water!)
+        // 3. Critically-damped buoyancy tracking (zero bouncy overshoot + strict waterline safety floor!)
+        float clampedDt = Mathf.Min(dt, 0.05f);
         float targetY = seaLevel + activeProfile.waterlineOffset + waveDeltaY + chopBounce;
-        float springForce = (targetY - currentHeaveY) * activeProfile.verticalSpringStiffness;
-        float dampingForce = -heaveVelocity * activeProfile.verticalSpringDamping;
-        heaveVelocity += (springForce + dampingForce) * dt;
-        currentHeaveY += heaveVelocity * dt;
 
-        // Detect physical wave-trough hull slam -> trigger lens water droplets, wake spray boost & subtle bump!
-        if (canControl && speedRatio > 0.35f && Time.time >= nextWaveSplashTime)
+        float stiffness = Mathf.Max(36f, activeProfile.verticalSpringStiffness);
+        float minCriticalDamp = 2.04f * Mathf.Sqrt(stiffness);
+        float damping = Mathf.Max(minCriticalDamp, activeProfile.verticalSpringDamping);
+
+        float springForce = (targetY - currentHeaveY) * stiffness;
+        float dampingForce = -heaveVelocity * damping;
+        heaveVelocity += (springForce + dampingForce) * clampedDt;
+        currentHeaveY += heaveVelocity * clampedDt;
+
+        // Hard waterline safety floor: the hull can NEVER submerge beneath the local rendered wave surface!
+        float localCenterWaveY = SeaWaveField.SampleHeight(transform.position.x, transform.position.z);
+        float supportWaveY = Mathf.Max(avgWaveY, localCenterWaveY);
+        float minSafeWaterlineY = supportWaveY + activeProfile.waterlineOffset - 0.025f;
+        if (currentHeaveY < minSafeWaterlineY)
         {
-            bool isUsv = ActiveVesselType == VesselType.USV;
-            float slamVelThreshold = isUsv ? -0.42f : -0.62f;
+            currentHeaveY = minSafeWaterlineY;
+            if (heaveVelocity < 0f)
+                heaveVelocity = 0f;
+        }
+
+        // Detect brisk wave-crest skims & hard carving turns -> crisp sea-spray & lens droplets without sinking!
+        if (canControl && speedRatio > 0.40f && Time.time >= nextWaveSplashTime)
+        {
+            bool isUsv = activeProfile.isHeavyHull;
+            float slamVelThreshold = isUsv ? -0.24f : -0.32f;
             bool bottomedOut = prevHeaveVelocity < slamVelThreshold && heaveVelocity > prevHeaveVelocity;
-            bool hardCarveSlam = turnIntensity > 0.62f && heaveVelocity < (isUsv ? -0.26f : -0.36f);
+            bool hardCarveSlam = turnIntensity > 0.68f && speedRatio > 0.55f;
 
             if (bottomedOut || hardCarveSlam)
             {
-                float impactMag = Mathf.Clamp01((-prevHeaveVelocity - 0.25f) / (isUsv ? 0.65f : 1.05f) + (isBoosting ? 0.25f : 0f));
-                float clampedMag = Mathf.Max(0.32f, impactMag);
+                float impactMag = Mathf.Clamp01((-prevHeaveVelocity - 0.12f) / (isUsv ? 0.55f : 0.75f) + (isBoosting ? 0.28f : 0f) + (hardCarveSlam ? 0.25f : 0f));
+                float clampedMag = Mathf.Max(0.28f, impactMag);
                 CameraWaterSplashController.TriggerWaveSplash(clampedMag, isUsv, smoothedSteer);
                 SeaDynamicAudioController.PlayWaveSlam(clampedMag, isUsv);
                 if (boatSprayVfx != null)
                     boatSprayVfx.EmitWaveSlamBurst(clampedMag, isUsv, smoothedSteer);
                 if (SeaWorldCurvatureController.Instance != null)
-                    SeaWorldCurvatureController.Instance.NotifyWaveSlam(Mathf.Max(0.45f, impactMag));
-                if (planeCameraController != null && impactMag > 0.45f)
-                    planeCameraController.AddImpulseShake(isUsv ? 0.035f : 0.075f * impactMag, 0.14f);
+                    SeaWorldCurvatureController.Instance.NotifyWaveSlam(Mathf.Max(0.40f, clampedMag));
+                if (planeCameraController != null && clampedMag > 0.48f)
+                    planeCameraController.AddImpulseShake(isUsv ? 0.028f : 0.055f * clampedMag, 0.12f);
 
-                nextWaveSplashTime = Time.time + (isUsv ? Random.Range(1.25f, 1.95f) : Random.Range(0.72f, 1.25f));
+                nextWaveSplashTime = Time.time + (isUsv ? Random.Range(1.45f, 2.20f) : Random.Range(0.95f, 1.55f));
             }
         }
         prevHeaveVelocity = heaveVelocity;

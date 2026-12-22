@@ -64,3 +64,9 @@ graphify-out/cache/
 
 Assets/_Recovery/
 Assets/_Recovery.meta
+
+# Local API secrets & temporary client screenshots (never commit!)
+.env
+.env.*
+Client_Captures/
+
