@@ -258,18 +258,18 @@ Shader "EndlessInSea/URP Curved Persian Gulf Water"
                 #endif
                 half3 surfaceColor = lerp(litBody, skyReflect, saturate(fresnel * 0.85h));
 
-                // 4. Crisp sparkling afternoon sun glints (fast squaring chain: exact pow^24 & pow^256 with ZERO pow()!)
+                // 4. Crisp sparkling afternoon sun glints (full-precision float squaring chain: exact pow^24 & pow^256 with ZERO pow()!)
                 half3 H = normalize(L + V);
-                half NdotH = saturate(dot(N, H));
-                half nh2 = NdotH * NdotH;
-                half nh4 = nh2 * nh2;
-                half nh8 = nh4 * nh4;
-                half nh16 = nh8 * nh8;
-                half broadSheen = (nh16 * nh8) * 0.18h;
-                half nh32 = nh16 * nh16;
-                half nh64 = nh32 * nh32;
-                half nh128 = nh64 * nh64;
-                half glitter = (nh128 * nh128) * (half)_SpecularStrength;
+                float NdotH = saturate(dot(N, H));
+                float nh2 = NdotH * NdotH;
+                float nh4 = nh2 * nh2;
+                float nh8 = nh4 * nh4;
+                float nh16 = nh8 * nh8;
+                half broadSheen = (half)((nh16 * nh8) * 0.18);
+                float nh32 = nh16 * nh16;
+                float nh64 = nh32 * nh32;
+                float nh128 = nh64 * nh64;
+                half glitter = (half)((nh128 * nh128) * _SpecularStrength);
                 surfaceColor += mainLight.color * (glitter + broadSheen) * (0.45h + 0.55h * (half)farSmooth);
 
                 // 5. Crisp organic whitecap seafoam lace on steep choppy wave peaks

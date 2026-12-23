@@ -114,8 +114,8 @@
 
       var screenW = window.innerWidth || window.screen.width || 1920;
       var rawDpr = window.devicePixelRatio || 1;
-      // Cap DPR cleanly at 1.0 (and <=1600px effective width on ultra-wide) so laptops/Retina displays run silky 60 FPS!
-      var dpr = Math.max(0.75, Math.min(rawDpr, 1600 / Math.max(1, screenW), 1.0));
+      // Preserve razor-sharp native 1080p resolution (>=1.0) while preventing wasteful 4K oversampling
+      var dpr = Math.max(1.0, Math.min(rawDpr, 1920 / Math.max(1, screenW), 1.25));
 
       createUnityInstance(canvas, {
         dataUrl: "Build/{{{ DATA_FILENAME }}}",

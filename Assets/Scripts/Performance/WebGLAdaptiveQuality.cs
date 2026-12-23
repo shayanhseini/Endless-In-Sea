@@ -1,28 +1,31 @@
-// WebGL 60 FPS Adaptive Quality Guardian:
-// Starts smooth & crisp (renderScale 0.92, shadows 22m, FXAA) and gracefully steps down
-// only when average frame time drops below ~46 FPS so even integrated GPUs & phones stay silky smooth!
-//   Level 0: renderScale 0.92, shadowDistance 22m, FXAA
-//   Level 1: renderScale 0.85, shadowDistance 14m, FXAA  (phones start here)
-//   Level 2: renderScale 0.80, real-time shadows OFF, FXAA
-//   Level 3: renderScale 0.72, shadows OFF, AA OFF (post-processing ACES preserved)
+// WebGL Adaptive Quality Guardian (Crisp Visuals + Silky Native requestAnimationFrame Pacing):
+//   - Uses Application.targetFrameRate = -1 on WebGL so Emscripten syncs cleanly with browser
+//     requestAnimationFrame() instead of jittery timer throttling.
+//   - Preserves 100% razor-sharp native resolution (renderScale = 1.0), FXAA, HDRI reflections,
+//     2800m horizon distance, and ACES post-processing on desktop at all times.
+//   - Only trims shadow distance gracefully if average FPS drops below ~32 FPS for sustained seconds,
+//     and automatically recovers back up when frames become smooth again!
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 
 public class WebGLAdaptiveQuality : MonoBehaviour
 {
-    private const float SlowFrameMs = 21.5f;   // slower than ~46 FPS triggers smooth step-down
-    private const float SlowForSeconds = 1.8f; // responsive 1.8s detection window
-    private const float WarmUpSeconds = 2.2f;  // brief load-hitch ignore
-    private const float SettleSeconds = 1.6f;  // settle after each step
+    private const float SlowFrameMs = 31f;       // slower than ~32 FPS sustained counts as slow
+    private const float FastFrameMs = 19.5f;     // faster than ~51 FPS allows stepping back up
+    private const float SlowForSeconds = 4.0f;   // sustained slow window before trimming shadows
+    private const float FastForSeconds = 5.0f;   // sustained smooth window before restoring quality
+    private const float WarmUpSeconds = 6.0f;    // ignore initial WebGL shader compilation hitches
+    private const float SettleSeconds = 2.5f;    // settle after each step
     private const int MaxLevel = 3;
 
     public static int Level { get; private set; }
 
     private UniversalRenderPipelineAsset urp;
-    private float authoredShadowDistance = 22f;
+    private float authoredShadowDistance = 28f;
     private float averageMs;
     private float slowFor;
+    private float fastFor;
     private float waitFor = WarmUpSeconds;
     private Camera appliedCamera;
     private float camCheckTimer;
@@ -39,19 +42,20 @@ public class WebGLAdaptiveQuality : MonoBehaviour
 
     private void Start()
     {
-        QualitySettings.vSyncCount = 0;
-        Application.targetFrameRate = 60;
+        // On WebGL, targetFrameRate = -1 lets Unity sync directly to browser requestAnimationFrame()
+        // for silky-smooth frame pacing without Emscripten setTimeout stutter!
+        Application.targetFrameRate = -1;
+
         urp = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
         if (urp != null)
         {
-            authoredShadowDistance = Mathf.Min(urp.shadowDistance, 22f);
-            urp.msaaSampleCount = 1;
+            authoredShadowDistance = Mathf.Max(urp.shadowDistance, 25f);
         }
 
         if (Application.isMobilePlatform)
             SetLevel(1, "mobile");
         else
-            SetLevel(0, "webgl-desktop");
+            SetLevel(0, "webgl-desktop-crisp");
     }
 
     private void Update()
@@ -71,25 +75,32 @@ public class WebGLAdaptiveQuality : MonoBehaviour
             return;
 
         float ms = dt * 1000f;
-        averageMs = averageMs <= 0f ? ms : averageMs + (ms - averageMs) * 0.08f;
+        averageMs = averageMs <= 0f ? ms : averageMs + (ms - averageMs) * 0.05f;
 
         if (waitFor > 0f)
         {
             waitFor -= dt;
             return;
         }
-        if (Level >= MaxLevel)
-            return;
 
-        if (averageMs > SlowFrameMs)
+        if (averageMs > SlowFrameMs && Level < MaxLevel)
         {
+            fastFor = 0f;
             slowFor += dt;
             if (slowFor >= SlowForSeconds)
                 SetLevel(Level + 1, $"{averageMs:F0} ms/frame");
         }
+        else if (averageMs < FastFrameMs && Level > (Application.isMobilePlatform ? 1 : 0))
+        {
+            slowFor = 0f;
+            fastFor += dt;
+            if (fastFor >= FastForSeconds)
+                SetLevel(Level - 1, $"recovered {averageMs:F0} ms/frame");
+        }
         else
         {
             slowFor = 0f;
+            fastFor = 0f;
         }
     }
 
@@ -97,26 +108,27 @@ public class WebGLAdaptiveQuality : MonoBehaviour
     {
         Level = Mathf.Clamp(level, 0, MaxLevel);
         slowFor = 0f;
+        fastFor = 0f;
         waitFor = SettleSeconds;
 
         if (urp != null)
         {
+            // Keep 100% razor-sharp native resolution on desktop at all levels;
+            // only lightly scale on low-end mobile phones at Level 3.
+            urp.renderScale = (Application.isMobilePlatform && Level >= 3) ? 0.90f : 1.0f;
+
             switch (Level)
             {
                 case 0:
-                    urp.renderScale = 0.92f;
-                    urp.shadowDistance = Mathf.Min(authoredShadowDistance, 22f);
+                    urp.shadowDistance = authoredShadowDistance;
                     break;
                 case 1:
-                    urp.renderScale = 0.85f;
-                    urp.shadowDistance = Mathf.Min(authoredShadowDistance, 14f);
+                    urp.shadowDistance = Mathf.Min(authoredShadowDistance, 20f);
                     break;
                 case 2:
-                    urp.renderScale = 0.80f;
-                    urp.shadowDistance = 0f;
+                    urp.shadowDistance = Mathf.Min(authoredShadowDistance, 14f);
                     break;
                 default:
-                    urp.renderScale = 0.72f;
                     urp.shadowDistance = 0f;
                     break;
             }
@@ -140,10 +152,14 @@ public class WebGLAdaptiveQuality : MonoBehaviour
         if (cam.farClipPlane < 2800f)
             cam.farClipPlane = 2800f;
 
+        // Zero-copy WebGL2 GPU win: no shader requires fullscreen color/depth texture copy
         data.requiresColorOption = CameraOverrideOption.Off;
         data.requiresDepthOption = CameraOverrideOption.Off;
+
+        // Preserve crisp FXAA, ACES post-processing & sunlit shadows
         data.renderPostProcessing = true;
-        data.renderShadows = (Level < 2);
-        data.antialiasing = (Level < 3) ? AntialiasingMode.FastApproximateAntialiasing : AntialiasingMode.None;
+        data.renderShadows = (Level < 3);
+        if (data.antialiasing == AntialiasingMode.TemporalAntiAliasing || data.antialiasing == AntialiasingMode.None)
+            data.antialiasing = AntialiasingMode.FastApproximateAntialiasing;
     }
 }

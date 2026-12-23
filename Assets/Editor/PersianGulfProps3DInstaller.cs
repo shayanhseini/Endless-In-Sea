@@ -439,21 +439,13 @@ public static class PersianGulfProps3DInstaller
         MeshRenderer mr = go.AddComponent<MeshRenderer>();
         mr.sharedMaterial = mat;
 
-        // WebGL Performance: only close gameplay hero props cast real-time shadows;
-        // horizon props, heavy flank ships, islands & boulders skip shadow-pass & light-probe overhead!
+        // Keep full sunlit shadows & HDRI skybox reflections on all gameplay & flank props;
+        // only skip shadows on distant >400m _Horizon silhouettes where shadows are mathematically outside range.
         bool isHorizon = name.EndsWith("_Horizon", StringComparison.OrdinalIgnoreCase);
-        bool castsShadow = !isHorizon && (
-            name == "SeaMine" ||
-            name == "ShieldBuoyCore" ||
-            name == "SpeedGateCore" ||
-            name == "DatePalm" ||
-            name == "PlayerRocket" ||
-            name == "PlayerRocket_Strike"
-        );
-        mr.shadowCastingMode = castsShadow ? ShadowCastingMode.On : ShadowCastingMode.Off;
+        mr.shadowCastingMode = isHorizon ? ShadowCastingMode.Off : ShadowCastingMode.On;
         mr.receiveShadows = !isHorizon;
-        mr.lightProbeUsage = LightProbeUsage.Off;
-        mr.reflectionProbeUsage = ReflectionProbeUsage.Off;
+        mr.lightProbeUsage = LightProbeUsage.BlendProbes;
+        mr.reflectionProbeUsage = ReflectionProbeUsage.BlendProbes;
         mr.motionVectorGenerationMode = MotionVectorGenerationMode.ForceNoMotion;
 
         GameObject prefab = PrefabUtility.SaveAsPrefabAsset(go, prefabPath);
@@ -710,7 +702,7 @@ public static class PersianGulfProps3DInstaller
                     EditorUtility.SetDirty(gdh);
                 }
 
-                // WebGL Performance: ocean plane shader does not sample shadow maps; disable shadow/probe overhead!
+                // WebGL Performance: ocean plane doesn't cast shadows; keep light/reflection probes intact!
                 Transform seaTr = varTr.Find("SeaSurface");
                 if (seaTr != null)
                 {
@@ -719,8 +711,8 @@ public static class PersianGulfProps3DInstaller
                     {
                         smr.shadowCastingMode = ShadowCastingMode.Off;
                         smr.receiveShadows = false;
-                        smr.lightProbeUsage = LightProbeUsage.Off;
-                        smr.reflectionProbeUsage = ReflectionProbeUsage.Off;
+                        smr.lightProbeUsage = LightProbeUsage.BlendProbes;
+                        smr.reflectionProbeUsage = ReflectionProbeUsage.BlendProbes;
                         smr.motionVectorGenerationMode = MotionVectorGenerationMode.ForceNoMotion;
                         EditorUtility.SetDirty(smr);
                     }
@@ -1047,8 +1039,8 @@ public static class PersianGulfProps3DInstaller
                     {
                         smr.shadowCastingMode = ShadowCastingMode.Off;
                         smr.receiveShadows = false;
-                        smr.lightProbeUsage = LightProbeUsage.Off;
-                        smr.reflectionProbeUsage = ReflectionProbeUsage.Off;
+                        smr.lightProbeUsage = LightProbeUsage.BlendProbes;
+                        smr.reflectionProbeUsage = ReflectionProbeUsage.BlendProbes;
                         smr.motionVectorGenerationMode = MotionVectorGenerationMode.ForceNoMotion;
                         EditorUtility.SetDirty(smr);
                     }
@@ -1239,7 +1231,7 @@ public static class PersianGulfProps3DInstaller
         bloom.scatter.overrideState = true;
         bloom.scatter.value = 0.60f;
         bloom.maxIterations.overrideState = true;
-        bloom.maxIterations.value = 3;
+        bloom.maxIterations.value = 4;
         bloom.highQualityFiltering.overrideState = true;
         bloom.highQualityFiltering.value = false;
 

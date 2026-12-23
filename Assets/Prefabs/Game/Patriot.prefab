@@ -128,7 +128,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 7558998917045037701}
+  - {fileID: 2804333047203951098}
   - {fileID: 1393647757240788414}
   - {fileID: 5848627088788604469}
   - {fileID: 4348547649916730529}
@@ -152,6 +152,68 @@ MonoBehaviour:
   launchSound: {fileID: 0}
   rotationSpeed: 5
   modelRotationOffset: {x: 0, y: 0, z: 0}
+--- !u!1001 &124812538823485126
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 6596291555600429010}
+    m_Modifications:
+    - target: {fileID: 328862169881020221, guid: afa515f85cf1ec14c91f6efaec34818d, type: 3}
+      propertyPath: m_Name
+      value: SeaTurret_3D
+      objectReference: {fileID: 0}
+    - target: {fileID: 2833206562924549948, guid: afa515f85cf1ec14c91f6efaec34818d, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2833206562924549948, guid: afa515f85cf1ec14c91f6efaec34818d, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2833206562924549948, guid: afa515f85cf1ec14c91f6efaec34818d, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2833206562924549948, guid: afa515f85cf1ec14c91f6efaec34818d, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 2833206562924549948, guid: afa515f85cf1ec14c91f6efaec34818d, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2833206562924549948, guid: afa515f85cf1ec14c91f6efaec34818d, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2833206562924549948, guid: afa515f85cf1ec14c91f6efaec34818d, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2833206562924549948, guid: afa515f85cf1ec14c91f6efaec34818d, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2833206562924549948, guid: afa515f85cf1ec14c91f6efaec34818d, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2833206562924549948, guid: afa515f85cf1ec14c91f6efaec34818d, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: afa515f85cf1ec14c91f6efaec34818d, type: 3}
+--- !u!4 &2804333047203951098 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 2833206562924549948, guid: afa515f85cf1ec14c91f6efaec34818d, type: 3}
+  m_PrefabInstance: {fileID: 124812538823485126}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1001 &2027671107112278073
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -228,66 +290,4 @@ MonoBehaviour:
 Transform:
   m_CorrespondingSourceObject: {fileID: 5551182942018526732, guid: 1550c0187cb96d844aaaac44c21b82ed, type: 3}
   m_PrefabInstance: {fileID: 2027671107112278073}
-  m_PrefabAsset: {fileID: 0}
---- !u!1001 &5744173291000855993
-PrefabInstance:
-  m_ObjectHideFlags: 0
-  serializedVersion: 2
-  m_Modification:
-    serializedVersion: 3
-    m_TransformParent: {fileID: 6596291555600429010}
-    m_Modifications:
-    - target: {fileID: 328862169881020221, guid: afa515f85cf1ec14c91f6efaec34818d, type: 3}
-      propertyPath: m_Name
-      value: SeaTurret_3D
-      objectReference: {fileID: 0}
-    - target: {fileID: 2833206562924549948, guid: afa515f85cf1ec14c91f6efaec34818d, type: 3}
-      propertyPath: m_LocalPosition.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 2833206562924549948, guid: afa515f85cf1ec14c91f6efaec34818d, type: 3}
-      propertyPath: m_LocalPosition.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 2833206562924549948, guid: afa515f85cf1ec14c91f6efaec34818d, type: 3}
-      propertyPath: m_LocalPosition.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 2833206562924549948, guid: afa515f85cf1ec14c91f6efaec34818d, type: 3}
-      propertyPath: m_LocalRotation.w
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 2833206562924549948, guid: afa515f85cf1ec14c91f6efaec34818d, type: 3}
-      propertyPath: m_LocalRotation.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 2833206562924549948, guid: afa515f85cf1ec14c91f6efaec34818d, type: 3}
-      propertyPath: m_LocalRotation.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 2833206562924549948, guid: afa515f85cf1ec14c91f6efaec34818d, type: 3}
-      propertyPath: m_LocalRotation.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 2833206562924549948, guid: afa515f85cf1ec14c91f6efaec34818d, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 2833206562924549948, guid: afa515f85cf1ec14c91f6efaec34818d, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 2833206562924549948, guid: afa515f85cf1ec14c91f6efaec34818d, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.z
-      value: 0
-      objectReference: {fileID: 0}
-    m_RemovedComponents: []
-    m_RemovedGameObjects: []
-    m_AddedGameObjects: []
-    m_AddedComponents: []
-  m_SourcePrefab: {fileID: 100100000, guid: afa515f85cf1ec14c91f6efaec34818d, type: 3}
---- !u!4 &7558998917045037701 stripped
-Transform:
-  m_CorrespondingSourceObject: {fileID: 2833206562924549948, guid: afa515f85cf1ec14c91f6efaec34818d, type: 3}
-  m_PrefabInstance: {fileID: 5744173291000855993}
   m_PrefabAsset: {fileID: 0}
