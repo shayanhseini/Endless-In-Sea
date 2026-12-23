@@ -93,7 +93,7 @@ public static class PlayerVesselsInstaller
 
                 ConfigureModelImporter(fbxPath, readable: true);
                 ConfigureTextureImporter(albedoPath, isNormal: false, isSrgb: true, webglMaxSize: 2048);
-                ConfigureTextureImporter(normalPath, isNormal: true, isSrgb: false, webglMaxSize: 1024);
+                ConfigureTextureImporter(normalPath, isNormal: true, isSrgb: false, webglMaxSize: 2048);
                 ConfigureTextureImporter(msPath, isNormal: false, isSrgb: false, webglMaxSize: 1024);
 
                 Texture2D albedoTex = AssetDatabase.LoadAssetAtPath<Texture2D>(albedoPath);
