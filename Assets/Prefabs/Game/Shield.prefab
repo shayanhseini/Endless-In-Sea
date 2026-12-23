@@ -150,7 +150,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 2822186185061519815}
+  - {fileID: 2997625246511107422}
   m_Father: {fileID: 5430363565294157268}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &4545185431859012688
@@ -166,7 +166,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SelfRotate
   rotationSpeed: 58
---- !u!1001 &753412643644765652
+--- !u!1001 &344375737771960653
 PrefabInstance:
   m_ObjectHideFlags: 0
   serializedVersion: 2
@@ -223,8 +223,8 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 79f6b66e27aaa8644b0619c531914c5b, type: 3}
---- !u!4 &2822186185061519815 stripped
+--- !u!4 &2997625246511107422 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 3269265536896246803, guid: 79f6b66e27aaa8644b0619c531914c5b, type: 3}
-  m_PrefabInstance: {fileID: 753412643644765652}
+  m_PrefabInstance: {fileID: 344375737771960653}
   m_PrefabAsset: {fileID: 0}

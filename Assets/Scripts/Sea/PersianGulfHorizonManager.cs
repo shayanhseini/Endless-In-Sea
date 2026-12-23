@@ -188,10 +188,10 @@ public class PersianGulfHorizonManager : MonoBehaviour
             }
         }
 
-        // Smooth Persian Gulf sunlit horizon haze (far beyond the carrier, blending sea cleanly into sky!)
+        // Smooth Persian Gulf sunlit horizon haze matching kloppenheim_06_puresky_4k.hdr seamlessly!
         RenderSettings.fog = true;
         RenderSettings.fogMode = FogMode.Linear;
-        RenderSettings.fogColor = new Color(0.62f, 0.81f, 0.92f, 1f);
+        RenderSettings.fogColor = new Color(0.75f, 0.83f, 0.90f, 1f);
         RenderSettings.fogStartDistance = 260f;
         RenderSettings.fogEndDistance = 1850f;
     }
@@ -239,39 +239,8 @@ public class PersianGulfHorizonManager : MonoBehaviour
         Shader unlit = Shader.Find("Universal Render Pipeline/Unlit");
         if (unlit == null) unlit = Shader.Find("Sprites/Default");
 
-        // 1. Rhythmic Blinking Maritime Beacons on distant Kish & Hormuz Lighthouses
-        Transform beaconParent = islandsDriftGroup != null ? islandsDriftGroup : transform;
-        int foundLighthouses = 0;
-        if (islandsDriftGroup != null)
-        {
-            Transform[] children = islandsDriftGroup.GetComponentsInChildren<Transform>(true);
-            for (int i = 0; i < children.Length; i++)
-            {
-                Transform ch = children[i];
-                if (ch == null) continue;
-                string n = ch.name;
-                if (n.IndexOf("Lighthouse", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
-                    n.IndexOf("Beacon", System.StringComparison.OrdinalIgnoreCase) >= 0)
-                {
-                    Renderer r = ch.GetComponentInChildren<Renderer>();
-                    Vector3 topLocal = ch.localPosition + Vector3.up * 8.5f;
-                    if (r != null)
-                        topLocal = ch.parent.InverseTransformPoint(new Vector3(r.bounds.center.x, r.bounds.max.y + 0.8f, r.bounds.center.z));
-                    CreateLighthouseBeacon(ch.parent, topLocal, unlit, foundLighthouses * 1.85f,
-                        foundLighthouses % 2 == 0 ? new Color(1.0f, 0.84f, 0.34f, 1f) : new Color(1.0f, 0.36f, 0.24f, 1f), 2.8f);
-                    foundLighthouses++;
-                }
-            }
-        }
-
-        // If no named lighthouse transforms were found, place two tasteful strait headland beacons
-        if (foundLighthouses == 0)
-        {
-            CreateLighthouseBeacon(beaconParent, new Vector3(-135f, 19f, 240f), unlit, 0f, new Color(1.0f, 0.84f, 0.34f, 1f), 3.0f);
-            CreateLighthouseBeacon(beaconParent, new Vector3(152f, 22f, 330f), unlit, 1.9f, new Color(1.0f, 0.36f, 0.24f, 1f), 3.2f);
-        }
-
-        // 2. Small Flock of 5 Graceful High-Soaring White Persian Gulf Seagulls (y = 26..40m)
+        // 1. Clean horizon sky — no floating lighthouse orbs and no primitive cube helicopter!
+        //    Keep only a subtle flock of distant soaring white Persian Gulf seagulls.
         Material gullMat = CreateRuntimeUnlitMat(unlit, new Color(0.96f, 0.98f, 1.0f, 1f));
         GameObject flockRoot = new GameObject("PersianGulfSeagullFlock");
         flockRoot.transform.SetParent(transform, false);
@@ -307,27 +276,6 @@ public class PersianGulfHorizonManager : MonoBehaviour
                 bobAmp = 1.1f + (i % 2) * 0.6f
             });
         }
-
-        // 3. Distant Coastal Patrol Naval Helicopter gliding across the far Hormozgan sky
-        Material heliBodyMat = CreateRuntimeUnlitMat(unlit, new Color(0.18f, 0.24f, 0.30f, 1f));
-        Material heliRotorMat = CreateRuntimeUnlitMat(unlit, new Color(0.32f, 0.40f, 0.48f, 0.72f));
-
-        GameObject heliObj = new GameObject("DistantNavalPatrolHeli");
-        heliObj.transform.SetParent(transform, false);
-        heliObj.transform.localScale = Vector3.one * 2.1f;
-        patrolHeliRoot = heliObj.transform;
-        patrolHeliPhase = 0.25f;
-
-        CreateCleanPart(patrolHeliRoot, "Fuselage", PrimitiveType.Cube, Vector3.zero, new Vector3(1.1f, 0.9f, 3.2f), heliBodyMat);
-        CreateCleanPart(patrolHeliRoot, "TailBoom", PrimitiveType.Cube, new Vector3(0f, 0.25f, -2.8f), new Vector3(0.32f, 0.35f, 3.0f), heliBodyMat);
-        CreateCleanPart(patrolHeliRoot, "TailFin", PrimitiveType.Cube, new Vector3(0f, 0.75f, -4.1f), new Vector3(0.18f, 1.1f, 0.65f), heliBodyMat);
-
-        GameObject rotorPivot = new GameObject("MainRotorPivot");
-        rotorPivot.transform.SetParent(patrolHeliRoot, false);
-        rotorPivot.transform.localPosition = new Vector3(0f, 0.72f, 0.2f);
-        patrolHeliRotor = rotorPivot.transform;
-        CreateCleanPart(patrolHeliRotor, "BladeA", PrimitiveType.Cube, Vector3.zero, new Vector3(5.6f, 0.06f, 0.28f), heliRotorMat);
-        CreateCleanPart(patrolHeliRotor, "BladeB", PrimitiveType.Cube, Vector3.zero, new Vector3(0.28f, 0.06f, 5.6f), heliRotorMat);
     }
 
     private void AnimateLivingPersianGulfAtmosphere()

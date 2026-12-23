@@ -947,77 +947,11 @@ public static class PersianGulfProps3DInstaller
         // 5a. Player vessel scales
         ApplyPlayerVesselScalesInScene();
 
-        // 5b. Horizon World: Supertankers + Rich Textured Islands (Fortress, Palms, NO Lighthouses!)
+        // 5b. Horizon World: Clean, Photorealistic Eroded Persian Gulf Coastlines (ZERO trees, ZERO cube buildings, ZERO lighthouses!)
         GameObject horizonRoot = FindInScene(scene, "PersianGulf_HorizonWorld");
         if (horizonRoot != null)
         {
-            Transform drift = horizonRoot.transform.Find("Islands_Drift");
-            if (drift != null)
-            {
-                // Monumental ~168m VLCC OilTanker, ~102m CargoShip, ~117m Far Tanker
-                UpgradeNamedShip(drift.Find("Hormuz_Supertanker_E"), horizonPrefabs["OilTanker"], "OilTanker_3D", Vector3.zero, Vector3.zero, new Vector3(1.95f, 1.75f, 2.15f));
-                UpgradeNamedShip(drift.Find("Hormuz_Supertanker_W"), horizonPrefabs["CargoShip"], "CargoShip_3D", Vector3.zero, Vector3.zero, new Vector3(1.35f, 1.30f, 1.42f));
-
-                Transform farTanker = drift.Find("Hormuz_Tanker_Far");
-                if (farTanker == null)
-                {
-                    GameObject ftObj = new GameObject("Hormuz_Tanker_Far");
-                    ftObj.transform.SetParent(drift, false);
-                    farTanker = ftObj.transform;
-                }
-                farTanker.localPosition = new Vector3(225f, 0f, 560f);
-                farTanker.localRotation = Quaternion.Euler(0f, -62f, 0f);
-                UpgradeNamedShip(farTanker, horizonPrefabs["OilTanker"], "OilTankerFar_3D", Vector3.zero, Vector3.zero, new Vector3(1.45f, 1.38f, 1.50f));
-
-                // Island_Qeshm: Remove any radar/lighthouse tower + keep authentic DatePalms!
-                Transform qeshm = drift.Find("Island_Qeshm");
-                if (qeshm != null)
-                {
-                    RemoveHorizonIslandLighthouse(qeshm, "QeshmRadarTower", "QeshmTowerBeacon");
-                    ReplaceOrAddHorizonProps(qeshm, "QeshmPalm_", horizonPrefabs["DatePalm"], new[]
-                    {
-                        (new Vector3(48f, 1.2f, -62f), 25f, 4.8f),
-                        (new Vector3(50f, 1.2f, -34f), 140f, 5.4f),
-                        (new Vector3(49f, 1.2f,  10f), 220f, 4.6f),
-                        (new Vector3(47f, 1.2f,  58f), 75f, 5.2f),
-                    });
-                }
-
-                // Island_Hormuz: Keep real sculpted HormuzFortress and remove ALL lighthouses!
-                Transform hormuz = drift.Find("Island_Hormuz");
-                if (hormuz != null)
-                {
-                    Transform oldFort = hormuz.Find("HormuzFortWalls");
-                    if (oldFort != null) UnityEngine.Object.DestroyImmediate(oldFort.gameObject);
-                    Transform oldFort3D = hormuz.Find("HormuzFortress_3D");
-                    if (oldFort3D != null) UnityEngine.Object.DestroyImmediate(oldFort3D.gameObject);
-                    InstantiateClean(horizonPrefabs["HormuzFortress"], "HormuzFortress_3D", hormuz, new Vector3(-42f, 0.5f, -28f), new Vector3(0f, 22f, 0f), Vector3.one * 1.35f);
-
-                    RemoveHorizonIslandLighthouse(hormuz, "HormuzLighthouse", "HormuzBeacon");
-                }
-
-                // Island_Kish: Keep real DatePalm groves and remove ALL lighthouses!
-                Transform kish = drift.Find("Island_Kish");
-                if (kish != null)
-                {
-                    for (int i = 0; i < 6; i++)
-                    {
-                        Transform spherePalm = kish.Find($"KishPalmCluster_{i}");
-                        if (spherePalm != null) UnityEngine.Object.DestroyImmediate(spherePalm.gameObject);
-                    }
-                    ReplaceOrAddHorizonProps(kish, "KishDatePalm_", horizonPrefabs["DatePalm"], new[]
-                    {
-                        (new Vector3(44f, 2.5f, -48f), 15f,  5.0f),
-                        (new Vector3(47f, 2.2f, -36f), 120f, 4.4f),
-                        (new Vector3(43f, 2.6f, -20f), 240f, 5.4f),
-                        (new Vector3(46f, 2.3f,  -4f), 65f,  4.8f),
-                        (new Vector3(44f, 2.5f,  14f), 185f, 5.2f),
-                        (new Vector3(46f, 2.2f,  30f), 305f, 4.6f),
-                        (new Vector3(43f, 2.4f,  46f), 90f,  5.0f),
-                    });
-                    RemoveHorizonIslandLighthouse(kish, "KishLighthouse", "KishLighthouseGlow");
-                }
-            }
+            UpgradeRealisticHorizonCoastlines(horizonRoot.transform);
         }
 
         // 5c. Start Chunk ("Chunk Satrt") — distinct coastal boats (13.8m & 19.1m) + 55m patrol frigate
@@ -1078,11 +1012,14 @@ public static class PersianGulfProps3DInstaller
             EditorUtility.SetDirty(camCtrl);
         }
 
-        // Verify zero lighthouses and zero off-lane rocket turrets remain anywhere in GameScene.unity
+        // Verify zero lighthouses, zero off-lane rocket turrets, and zero horizon buildings/trees remain in GameScene.unity
         int strayLighthouses = 0;
         int strayTurrets = 0;
+        int strayHorizonBuildings = 0;
+        int strayHorizonTrees = 0;
         foreach (GameObject rootObj in scene.GetRootGameObjects())
         {
+            bool inHorizon = rootObj.name == "PersianGulf_HorizonWorld";
             foreach (Transform tr in rootObj.GetComponentsInChildren<Transform>(true))
             {
                 if (tr == null) continue;
@@ -1092,13 +1029,245 @@ public static class PersianGulfProps3DInstaller
                     tr.name.IndexOf("SeaTurret", StringComparison.OrdinalIgnoreCase) >= 0 ||
                     tr.name.IndexOf("Patriot", StringComparison.OrdinalIgnoreCase) >= 0)
                     strayTurrets++;
+                if (inHorizon)
+                {
+                    if (tr.name.IndexOf("Bldg", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        tr.name.IndexOf("Skyline", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        tr.name.IndexOf("Fort", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        tr.name.IndexOf("House", StringComparison.OrdinalIgnoreCase) >= 0)
+                        strayHorizonBuildings++;
+                    if (tr.name.IndexOf("Palm", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        tr.name.IndexOf("Tree", StringComparison.OrdinalIgnoreCase) >= 0)
+                        strayHorizonTrees++;
+                }
             }
         }
-        Debug.Log($"[Props3D] Sweep check in GameScene.unity: lighthouses={strayLighthouses}, turrets={strayTurrets}");
+        Debug.Log($"[Props3D] Sweep check in GameScene.unity: lighthouses={strayLighthouses}, turrets={strayTurrets}, horizonBuildings={strayHorizonBuildings}, horizonTrees={strayHorizonTrees}");
 
         EditorSceneManager.MarkSceneDirty(scene);
         EditorSceneManager.SaveScene(scene);
-        Debug.Log("[Props3D] Saved GameScene.unity with bright sunlit daylight, lighthouse-free islands & broadside OilTanker target!");
+        Debug.Log("[Props3D] Saved GameScene.unity with bright sunlit daylight, clean realistic coastlines (zero horizon buildings/trees) & broadside OilTanker target!");
+    }
+
+    private static void UpgradeRealisticHorizonCoastlines(Transform horizonRoot)
+    {
+        // Configure crisp seamless rock & sand PBR textures
+        string rockAlbPath = "Assets/PersianGulf/TerrainTextures/PG_RealRock_Albedo.png";
+        string rockNrmPath = "Assets/PersianGulf/TerrainTextures/PG_RealRock_Normal.png";
+        string sandAlbPath = "Assets/PersianGulf/TerrainTextures/PG_RealSand_Albedo.png";
+        string sandNrmPath = "Assets/PersianGulf/TerrainTextures/PG_RealSand_Normal.png";
+
+        ConfigureCoastTexture(rockAlbPath, isNormal: false, isSrgb: true);
+        ConfigureCoastTexture(rockNrmPath, isNormal: true,  isSrgb: false);
+        ConfigureCoastTexture(sandAlbPath, isNormal: false, isSrgb: true);
+        ConfigureCoastTexture(sandNrmPath, isNormal: true,  isSrgb: false);
+
+        Texture2D rockAlb = AssetDatabase.LoadAssetAtPath<Texture2D>(rockAlbPath);
+        Texture2D rockNrm = AssetDatabase.LoadAssetAtPath<Texture2D>(rockNrmPath);
+        Texture2D sandAlb = AssetDatabase.LoadAssetAtPath<Texture2D>(sandAlbPath);
+        Texture2D sandNrm = AssetDatabase.LoadAssetAtPath<Texture2D>(sandNrmPath);
+
+        Shader coastShader = Shader.Find("EndlessInSea/URP Persian Gulf Coastline");
+        if (coastShader == null)
+            throw new Exception("Shader 'EndlessInSea/URP Persian Gulf Coastline' not found!");
+
+        // Import sculpted eroded coastal meshes cleanly
+        Mesh meshQeshm  = LoadCoastMesh("Assets/PersianGulf/Coast3D/PG_Coast_QeshmMesa.fbx");
+        Mesh meshHormuz = LoadCoastMesh("Assets/PersianGulf/Coast3D/PG_Coast_HormuzIsland.fbx");
+        Mesh meshKish   = LoadCoastMesh("Assets/PersianGulf/Coast3D/PG_Coast_KishAtoll.fbx");
+        Mesh meshZagros = LoadCoastMesh("Assets/PersianGulf/Coast3D/PG_Coast_ZagrosRange.fbx");
+
+        Material matQeshm = CreateOrUpdateCoastMaterial(
+            "Assets/PersianGulf/Materials/PG_CoastMat_Qeshm.mat", coastShader, rockAlb, rockNrm, sandAlb, sandNrm,
+            rockTint:  new Color(0.84f, 0.77f, 0.67f, 1f),
+            sandTint:  new Color(0.93f, 0.87f, 0.75f, 1f),
+            crestTint: new Color(0.90f, 0.85f, 0.77f, 1f),
+            hazeStrength: 0.62f, worldTile: 0.024f, bumpStrength: 1.15f, crestStart: 10f, crestEnd: 22f);
+
+        Material matHormuz = CreateOrUpdateCoastMaterial(
+            "Assets/PersianGulf/Materials/PG_CoastMat_Hormuz.mat", coastShader, rockAlb, rockNrm, sandAlb, sandNrm,
+            rockTint:  new Color(0.82f, 0.64f, 0.53f, 1f),
+            sandTint:  new Color(0.91f, 0.82f, 0.69f, 1f),
+            crestTint: new Color(0.86f, 0.72f, 0.62f, 1f),
+            hazeStrength: 0.62f, worldTile: 0.026f, bumpStrength: 1.25f, crestStart: 12f, crestEnd: 25f);
+
+        Material matKish = CreateOrUpdateCoastMaterial(
+            "Assets/PersianGulf/Materials/PG_CoastMat_Kish.mat", coastShader, rockAlb, rockNrm, sandAlb, sandNrm,
+            rockTint:  new Color(0.88f, 0.83f, 0.73f, 1f),
+            sandTint:  new Color(0.95f, 0.90f, 0.79f, 1f),
+            crestTint: new Color(0.94f, 0.89f, 0.80f, 1f),
+            hazeStrength: 0.68f, worldTile: 0.026f, bumpStrength: 0.95f, crestStart: 5f, crestEnd: 11f);
+
+        Material matLarak = CreateOrUpdateCoastMaterial(
+            "Assets/PersianGulf/Materials/PG_CoastMat_Larak.mat", coastShader, rockAlb, rockNrm, sandAlb, sandNrm,
+            rockTint:  new Color(0.84f, 0.74f, 0.61f, 1f),
+            sandTint:  new Color(0.92f, 0.85f, 0.73f, 1f),
+            crestTint: new Color(0.89f, 0.81f, 0.70f, 1f),
+            hazeStrength: 0.68f, worldTile: 0.026f, bumpStrength: 1.10f, crestStart: 8f, crestEnd: 18f);
+
+        Material matZagros = CreateOrUpdateCoastMaterial(
+            "Assets/PersianGulf/Materials/PG_CoastMat_Zagros.mat", coastShader, rockAlb, rockNrm, sandAlb, sandNrm,
+            rockTint:  new Color(0.76f, 0.73f, 0.69f, 1f),
+            sandTint:  new Color(0.84f, 0.80f, 0.74f, 1f),
+            crestTint: new Color(0.82f, 0.80f, 0.78f, 1f),
+            hazeStrength: 0.78f, worldTile: 0.018f, bumpStrength: 1.05f, crestStart: 14f, crestEnd: 32f);
+
+        Transform drift = horizonRoot.Find("Islands_Drift");
+        if (drift != null)
+        {
+            // Keep monumental distant shipping lane supertankers (clean open maritime atmosphere!)
+            UpgradeNamedShip(drift.Find("Hormuz_Supertanker_E"), horizonPrefabs["OilTanker"], "OilTanker_3D", Vector3.zero, Vector3.zero, new Vector3(1.95f, 1.75f, 2.15f));
+            UpgradeNamedShip(drift.Find("Hormuz_Supertanker_W"), horizonPrefabs["CargoShip"], "CargoShip_3D", Vector3.zero, Vector3.zero, new Vector3(1.35f, 1.30f, 1.42f));
+
+            Transform farTanker = drift.Find("Hormuz_Tanker_Far");
+            if (farTanker == null)
+            {
+                GameObject ftObj = new GameObject("Hormuz_Tanker_Far");
+                ftObj.transform.SetParent(drift, false);
+                farTanker = ftObj.transform;
+            }
+            farTanker.localPosition = new Vector3(225f, 0f, 560f);
+            farTanker.localRotation = Quaternion.Euler(0f, -62f, 0f);
+            UpgradeNamedShip(farTanker, horizonPrefabs["OilTanker"], "OilTankerFar_3D", Vector3.zero, Vector3.zero, new Vector3(1.45f, 1.38f, 1.50f));
+
+            // Rebuild EVERY surrounding island clean: ZERO buildings, ZERO cube skylines, ZERO fortress, ZERO trees!
+            RebuildCleanCoastIsland(drift, "Island_Qeshm",        new Vector3(-325f, 0f, 315f), "Qeshm_ErodedMesa",     meshQeshm,  matQeshm,  new Vector3(0f,   8f, 0f), Vector3.one);
+            RebuildCleanCoastIsland(drift, "Island_Hormuz",       new Vector3( 300f, 0f, 270f), "Hormuz_ErodedRidges",  meshHormuz, matHormuz, new Vector3(0f, -18f, 0f), Vector3.one);
+            RebuildCleanCoastIsland(drift, "Island_Kish",         new Vector3(-305f, 0f, 565f), "Kish_CoralHeadland",   meshKish,   matKish,   new Vector3(0f,  16f, 0f), Vector3.one);
+            RebuildCleanCoastIsland(drift, "Island_Larak_Hengam", new Vector3( 340f, 0f, 535f), "Larak_ErodedHeadland", meshHormuz, matLarak,  new Vector3(0f,  42f, 0f), new Vector3(0.82f, 0.64f, 0.85f));
+        }
+
+        Transform farBackdrop = horizonRoot.Find("Far_Backdrop");
+        if (farBackdrop != null)
+        {
+            ClearChildren(farBackdrop);
+            CreateCleanCoastMeshObj("Hormozgan_FarCoast_E", farBackdrop, meshZagros, matZagros, new Vector3( 430f, 0f, 710f), new Vector3(0f, -20f, 0f), new Vector3(1.15f, 0.95f, 1.05f));
+            CreateCleanCoastMeshObj("Hormozgan_FarCoast_W", farBackdrop, meshZagros, matZagros, new Vector3(-470f, 0f, 820f), new Vector3(0f,  24f, 0f), new Vector3(1.05f, 0.78f, 1.00f));
+        }
+
+        Debug.Log("[Props3D] Rebuilt surrounding Persian Gulf horizon coastlines with eroded 3D landforms, world-space cliff/sand/foam shader, and ZERO horizon trees/buildings!");
+    }
+
+    private static void RebuildCleanCoastIsland(Transform drift, string islandName, Vector3 localPos, string meshObjName, Mesh mesh, Material mat, Vector3 euler, Vector3 scale)
+    {
+        Transform island = drift.Find(islandName);
+        if (island == null)
+        {
+            GameObject go = new GameObject(islandName);
+            go.transform.SetParent(drift, false);
+            island = go.transform;
+        }
+        ClearChildren(island);
+        island.localPosition = localPos;
+        island.localRotation = Quaternion.identity;
+        island.localScale = Vector3.one;
+        CreateCleanCoastMeshObj(meshObjName, island, mesh, mat, Vector3.zero, euler, scale);
+    }
+
+    private static void CreateCleanCoastMeshObj(string name, Transform parent, Mesh mesh, Material mat, Vector3 localPos, Vector3 euler, Vector3 scale)
+    {
+        GameObject go = new GameObject(name);
+        go.transform.SetParent(parent, false);
+        go.transform.localPosition = localPos;
+        go.transform.localRotation = Quaternion.Euler(euler);
+        go.transform.localScale = scale;
+
+        MeshFilter mf = go.AddComponent<MeshFilter>();
+        mf.sharedMesh = mesh;
+        MeshRenderer mr = go.AddComponent<MeshRenderer>();
+        mr.sharedMaterial = mat;
+        mr.shadowCastingMode = ShadowCastingMode.Off;
+        mr.receiveShadows = false;
+        mr.lightProbeUsage = LightProbeUsage.BlendProbes;
+        mr.reflectionProbeUsage = ReflectionProbeUsage.Off;
+        mr.motionVectorGenerationMode = MotionVectorGenerationMode.ForceNoMotion;
+    }
+
+    private static Mesh LoadCoastMesh(string fbxPath)
+    {
+        ModelImporter mi = AssetImporter.GetAtPath(fbxPath) as ModelImporter;
+        if (mi != null)
+        {
+            mi.globalScale = 1f;
+            mi.useFileScale = true;
+            mi.importAnimation = false;
+            mi.importCameras = false;
+            mi.importLights = false;
+            mi.importBlendShapes = false;
+            mi.meshCompression = ModelImporterMeshCompression.Low;
+            mi.importNormals = ModelImporterNormals.Import;
+            mi.materialImportMode = ModelImporterMaterialImportMode.None;
+            mi.SaveAndReimport();
+        }
+        foreach (UnityEngine.Object asset in AssetDatabase.LoadAllAssetsAtPath(fbxPath))
+        {
+            if (asset is Mesh m) return m;
+        }
+        throw new Exception($"No Mesh found in coastal FBX: {fbxPath}");
+    }
+
+    private static void ConfigureCoastTexture(string texPath, bool isNormal, bool isSrgb)
+    {
+        TextureImporter ti = AssetImporter.GetAtPath(texPath) as TextureImporter;
+        if (ti == null) throw new Exception($"Coast texture missing: {texPath}");
+        ti.textureType = isNormal ? TextureImporterType.NormalMap : TextureImporterType.Default;
+        ti.sRGBTexture = isSrgb;
+        ti.mipmapEnabled = true;
+        ti.filterMode = FilterMode.Trilinear;
+        ti.anisoLevel = 8;
+        ti.wrapMode = TextureWrapMode.Repeat;
+        ti.maxTextureSize = 1024;
+        ti.textureCompression = TextureImporterCompression.CompressedHQ;
+        TextureImporterPlatformSettings webgl = ti.GetPlatformTextureSettings("WebGL");
+        webgl.overridden = true;
+        webgl.maxTextureSize = 1024;
+        webgl.textureCompression = TextureImporterCompression.CompressedHQ;
+        webgl.crunchedCompression = !isNormal;
+        webgl.compressionQuality = isNormal ? 100 : 88;
+        ti.SetPlatformTextureSettings(webgl);
+        ti.SaveAndReimport();
+    }
+
+    private static Material CreateOrUpdateCoastMaterial(
+        string matPath, Shader shader,
+        Texture2D rockAlb, Texture2D rockNrm, Texture2D sandAlb, Texture2D sandNrm,
+        Color rockTint, Color sandTint, Color crestTint,
+        float hazeStrength, float worldTile, float bumpStrength, float crestStart, float crestEnd)
+    {
+        Material mat = AssetDatabase.LoadAssetAtPath<Material>(matPath);
+        if (mat == null)
+        {
+            mat = new Material(shader);
+            AssetDatabase.CreateAsset(mat, matPath);
+        }
+        else
+        {
+            mat.shader = shader;
+        }
+        mat.SetTexture("_RockMap", rockAlb);
+        mat.SetTexture("_RockNormal", rockNrm);
+        mat.SetTexture("_SandMap", sandAlb);
+        mat.SetTexture("_SandNormal", sandNrm);
+        mat.SetColor("_RockTint", rockTint);
+        mat.SetColor("_SandTint", sandTint);
+        mat.SetColor("_CrestTint", crestTint);
+        mat.SetColor("_HazeColor", new Color(0.75f, 0.83f, 0.90f, 1f));
+        mat.SetFloat("_WorldTileScale", worldTile);
+        mat.SetFloat("_DetailTileScale", worldTile * 3.6f);
+        mat.SetFloat("_BumpStrength", bumpStrength);
+        mat.SetFloat("_SeaLevelY", -3.0f);
+        mat.SetFloat("_WetBandHeight", 1.85f);
+        mat.SetFloat("_ShoreFoamHeight", 0.50f);
+        mat.SetFloat("_CliffSlopeMin", 0.64f);
+        mat.SetFloat("_CliffSlopeMax", 0.87f);
+        mat.SetFloat("_CrestHeightStart", crestStart);
+        mat.SetFloat("_CrestHeightEnd", crestEnd);
+        mat.SetFloat("_HazeStart", 180f);
+        mat.SetFloat("_HazeEnd", 1250f);
+        mat.SetFloat("_HazeStrength", hazeStrength);
+        mat.enableInstancing = true;
+        EditorUtility.SetDirty(mat);
+        return mat;
     }
 
     private static void ReplaceOrAddHorizonProps(Transform parent, string prefix, GameObject prefab, (Vector3 pos, float yaw, float scale)[] placements)

@@ -128,7 +128,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 2804333047203951098}
+  - {fileID: 2494762925661765154}
   - {fileID: 1393647757240788414}
   - {fileID: 5848627088788604469}
   - {fileID: 4348547649916730529}
@@ -152,7 +152,7 @@ MonoBehaviour:
   launchSound: {fileID: 0}
   rotationSpeed: 5
   modelRotationOffset: {x: 0, y: 0, z: 0}
---- !u!1001 &124812538823485126
+--- !u!1001 &418482861907011870
 PrefabInstance:
   m_ObjectHideFlags: 0
   serializedVersion: 2
@@ -209,10 +209,10 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: afa515f85cf1ec14c91f6efaec34818d, type: 3}
---- !u!4 &2804333047203951098 stripped
+--- !u!4 &2494762925661765154 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 2833206562924549948, guid: afa515f85cf1ec14c91f6efaec34818d, type: 3}
-  m_PrefabInstance: {fileID: 124812538823485126}
+  m_PrefabInstance: {fileID: 418482861907011870}
   m_PrefabAsset: {fileID: 0}
 --- !u!1001 &2027671107112278073
 PrefabInstance:
