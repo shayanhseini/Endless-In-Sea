@@ -45,7 +45,7 @@ public static class PersianGulfProps3DInstaller
         new PropSpec { Name = "PatrolDestroyer",  WebGLTexSize = 1024, HasEmission = false, EmissionBoost = 0f,    NormalScale = 1.0f, AlsoBuildHorizonVariant = false },
         new PropSpec { Name = "FishingBoatA",     WebGLTexSize = 1024, HasEmission = false, EmissionBoost = 0f,    NormalScale = 1.0f, AlsoBuildHorizonVariant = false },
         new PropSpec { Name = "FishingBoatB",     WebGLTexSize = 1024, HasEmission = false, EmissionBoost = 0f,    NormalScale = 1.0f, AlsoBuildHorizonVariant = false },
-        new PropSpec { Name = "SeaMine",          WebGLTexSize = 512,  HasEmission = false, EmissionBoost = 0f,    NormalScale = 1.1f, AlsoBuildHorizonVariant = false },
+        new PropSpec { Name = "SeaMine",          WebGLTexSize = 1024, HasEmission = false, EmissionBoost = 0f,    NormalScale = 1.1f, AlsoBuildHorizonVariant = false },
         new PropSpec { Name = "Lighthouse",       WebGLTexSize = 512,  HasEmission = false, EmissionBoost = 0f,    NormalScale = 0.8f, AlsoBuildHorizonVariant = true  },
         new PropSpec { Name = "SeaTurret",        WebGLTexSize = 512,  HasEmission = true,  EmissionBoost = 1.5f,  NormalScale = 1.0f, AlsoBuildHorizonVariant = false },
         new PropSpec { Name = "SeaMissile",       WebGLTexSize = 512,  HasEmission = true,  EmissionBoost = 2.0f,  NormalScale = 0.9f, AlsoBuildHorizonVariant = false },
@@ -53,7 +53,7 @@ public static class PersianGulfProps3DInstaller
         new PropSpec { Name = "ShieldBuoyBase",   WebGLTexSize = 512,  HasEmission = true,  EmissionBoost = 1.4f,  NormalScale = 0.9f, AlsoBuildHorizonVariant = false },
         new PropSpec { Name = "ShieldBuoyCore",   WebGLTexSize = 512,  HasEmission = true,  EmissionBoost = 1.6f,  NormalScale = 0.7f, AlsoBuildHorizonVariant = false },
         new PropSpec { Name = "SpeedGateBase",    WebGLTexSize = 512,  HasEmission = true,  EmissionBoost = 1.3f,  NormalScale = 0.9f, AlsoBuildHorizonVariant = false },
-        new PropSpec { Name = "SpeedGateCore",    WebGLTexSize = 512,  HasEmission = true,  EmissionBoost = 1.45f, NormalScale = 0.6f, AlsoBuildHorizonVariant = false },
+        new PropSpec { Name = "SpeedGateCore",    WebGLTexSize = 1024, HasEmission = true,  EmissionBoost = 1.35f, NormalScale = 0.85f, AlsoBuildHorizonVariant = false },
         new PropSpec { Name = "CoastalBoulders",  WebGLTexSize = 1024, HasEmission = false, EmissionBoost = 0f,    NormalScale = 1.15f, AlsoBuildHorizonVariant = true  },
         new PropSpec { Name = "DatePalm",         WebGLTexSize = 1024, HasEmission = false, EmissionBoost = 0f,    NormalScale = 1.00f, AlsoBuildHorizonVariant = true  },
         new PropSpec { Name = "ForkIsland",       WebGLTexSize = 1024, HasEmission = false, EmissionBoost = 0f,    NormalScale = 1.15f, AlsoBuildHorizonVariant = true  },
@@ -556,13 +556,12 @@ public static class PersianGulfProps3DInstaller
             if (innerTr != null)
             {
                 ClearChildren(innerTr);
+                innerTr.localRotation = Quaternion.identity;
                 InstantiateClean(curvedPrefabs["SpeedGateCore"], "SpeedGateCore_3D", innerTr, Vector3.zero, Vector3.zero, Vector3.one);
+                // Keep forward-pointing green boost chevrons ALWAYS aimed straight ahead (+Z) down the strait (no spinning!)
                 SelfRotate sr = innerTr.GetComponent<SelfRotate>();
-                if (sr == null) sr = innerTr.gameObject.AddComponent<SelfRotate>();
-                SerializedObject so = new SerializedObject(sr);
-                SerializedProperty sp = so.FindProperty("rotationSpeed");
-                if (sp != null) sp.floatValue = 48f;
-                so.ApplyModifiedPropertiesWithoutUndo();
+                if (sr != null)
+                    UnityEngine.Object.DestroyImmediate(sr);
             }
 
             BoxCollider bc = root.GetComponent<BoxCollider>();

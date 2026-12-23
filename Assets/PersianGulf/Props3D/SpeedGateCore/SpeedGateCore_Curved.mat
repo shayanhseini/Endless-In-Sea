@@ -49,12 +49,12 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _BumpScale: 0.6
+    - _BumpScale: 0.85
     - _CurvatureScale: 1
     - _Metallic: 1
     - _Smoothness: 1
     m_Colors:
     - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
-    - _EmissionColor: {r: 1.45, g: 1.45, b: 1.45, a: 1}
+    - _EmissionColor: {r: 1.35, g: 1.35, b: 1.35, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
