@@ -646,16 +646,55 @@ public static class PersianGulfProps3DInstaller
             if (env == null)
                 throw new Exception("Chunk.prefab is missing 'Enviroment' child!");
 
-            // 4a. Curved Strait Variants — varied realistic boat & destroyer scales
-            UpgradeNamedShip(env.Find("Sea_Curve_Right/OpenSeaLenj"), curvedPrefabs["FishingBoatA"], "FishingBoatA_3D", Vector3.zero, new Vector3(0f, 180f, 0f), Vector3.one * 1.22f);
-            UpgradeNamedShip(env.Find("Sea_Curve_Right/DistantPatrolFrigate"), curvedPrefabs["PatrolDestroyer"], "PatrolDestroyer_3D", Vector3.zero, Vector3.zero, new Vector3(1.50f, 1.45f, 1.55f));
+            // 4a. Curved Strait Variants — naturally staggered, asymmetric flanking patrol vessels & coastal fishing craft
+            Transform crLenj = env.Find("Sea_Curve_Right/OpenSeaLenj");
+            if (crLenj != null)
+            {
+                crLenj.localPosition = new Vector3(-74f, 0f, -28f);
+                crLenj.localRotation = Quaternion.Euler(0f, 14f, 0f);
+            }
+            UpgradeNamedShip(crLenj, curvedPrefabs["FishingBoatA"], "FishingBoatA_3D", Vector3.zero, new Vector3(0f, 180f, 0f), Vector3.one * 1.15f);
 
-            UpgradeNamedShip(env.Find("Sea_Curve_Left/OpenSeaLenj"), curvedPrefabs["FishingBoatB"], "FishingBoatB_3D", Vector3.zero, Vector3.zero, Vector3.one * 0.88f);
-            UpgradeNamedShip(env.Find("Sea_Curve_Left/DistantPatrolFrigate"), curvedPrefabs["PatrolDestroyer"], "PatrolDestroyer_3D", Vector3.zero, Vector3.zero, new Vector3(1.18f, 1.15f, 1.22f));
+            Transform crFrig = env.Find("Sea_Curve_Right/DistantPatrolFrigate");
+            if (crFrig != null)
+            {
+                crFrig.localPosition = new Vector3(128f, 0f, 54f);
+                crFrig.localRotation = Quaternion.Euler(0f, 162f, 0f);
+            }
+            UpgradeNamedShip(crFrig, curvedPrefabs["PatrolDestroyer"], "PatrolDestroyer_3D", Vector3.zero, Vector3.zero, new Vector3(1.32f, 1.28f, 1.36f));
+
+            Transform clLenj = env.Find("Sea_Curve_Left/OpenSeaLenj");
+            if (clLenj != null)
+            {
+                clLenj.localPosition = new Vector3(82f, 0f, 18f);
+                clLenj.localRotation = Quaternion.Euler(0f, -22f, 0f);
+            }
+            UpgradeNamedShip(clLenj, curvedPrefabs["FishingBoatB"], "FishingBoatB_3D", Vector3.zero, Vector3.zero, Vector3.one * 0.92f);
+
+            Transform clFrig = env.Find("Sea_Curve_Left/DistantPatrolFrigate");
+            if (clFrig != null)
+            {
+                clFrig.localPosition = new Vector3(-136f, 0f, 24f);
+                clFrig.localRotation = Quaternion.Euler(0f, 198f, 0f);
+            }
+            UpgradeNamedShip(clFrig, curvedPrefabs["PatrolDestroyer"], "PatrolDestroyer_3D", Vector3.zero, Vector3.zero, new Vector3(1.16f, 1.12f, 1.20f));
 
             // 4b. Island Fork Variants — pure Persian Gulf coral islet + sculpted boulders + date palms (NO lighthouses!)
-            UpgradeNamedShip(env.Find("Sea_Fork_RiskRight/OpenSeaLenj_Fork"), curvedPrefabs["FishingBoatA"], "FishingBoatA_3D", Vector3.zero, Vector3.zero, Vector3.one * 1.05f);
-            UpgradeNamedShip(env.Find("Sea_Fork_RiskLeft/OpenSeaLenj_Fork"), curvedPrefabs["FishingBoatB"], "FishingBoatB_3D", Vector3.zero, Vector3.zero, Vector3.one * 1.38f);
+            Transform frLenj = env.Find("Sea_Fork_RiskRight/OpenSeaLenj_Fork");
+            if (frLenj != null)
+            {
+                frLenj.localPosition = new Vector3(-80f, 0f, 26f);
+                frLenj.localRotation = Quaternion.Euler(0f, 18f, 0f);
+            }
+            UpgradeNamedShip(frLenj, curvedPrefabs["FishingBoatA"], "FishingBoatA_3D", Vector3.zero, Vector3.zero, Vector3.one * 1.04f);
+
+            Transform flLenj = env.Find("Sea_Fork_RiskLeft/OpenSeaLenj_Fork");
+            if (flLenj != null)
+            {
+                flLenj.localPosition = new Vector3(84f, 0f, -22f);
+                flLenj.localRotation = Quaternion.Euler(0f, -15f, 0f);
+            }
+            UpgradeNamedShip(flLenj, curvedPrefabs["FishingBoatB"], "FishingBoatB_3D", Vector3.zero, Vector3.zero, Vector3.one * 1.24f);
 
             UpgradeForkIslandRich(env.Find("Sea_Fork_RiskRight/CentralForkIsland"), mirror: false);
             UpgradeForkIslandRich(env.Find("Sea_Fork_RiskLeft/CentralForkIsland"), mirror: true);
@@ -1114,20 +1153,19 @@ public static class PersianGulfProps3DInstaller
         Transform drift = horizonRoot.Find("Islands_Drift");
         if (drift != null)
         {
-            // Keep monumental distant shipping lane supertankers (clean open maritime atmosphere!)
-            UpgradeNamedShip(drift.Find("Hormuz_Supertanker_E"), horizonPrefabs["OilTanker"], "OilTanker_3D", Vector3.zero, Vector3.zero, new Vector3(1.95f, 1.75f, 2.15f));
-            UpgradeNamedShip(drift.Find("Hormuz_Supertanker_W"), horizonPrefabs["CargoShip"], "CargoShip_3D", Vector3.zero, Vector3.zero, new Vector3(1.35f, 1.30f, 1.42f));
-
-            Transform farTanker = drift.Find("Hormuz_Tanker_Far");
-            if (farTanker == null)
-            {
-                GameObject ftObj = new GameObject("Hormuz_Tanker_Far");
-                ftObj.transform.SetParent(drift, false);
-                farTanker = ftObj.transform;
-            }
-            farTanker.localPosition = new Vector3(225f, 0f, 560f);
-            farTanker.localRotation = Quaternion.Euler(0f, -62f, 0f);
-            UpgradeNamedShip(farTanker, horizonPrefabs["OilTanker"], "OilTankerFar_3D", Vector3.zero, Vector3.zero, new Vector3(1.45f, 1.38f, 1.50f));
+            // Authentic, asymmetric Strait of Hormuz international shipping lanes:
+            // Eastbound outbound tankers + Westbound inbound freighters staggered organically in depth,
+            // lateral offset, scale, and diagonal cruising headings (NEVER parked symmetrically face-to-face!).
+            PlaceOrUpgradeHorizonShip(drift, "Hormuz_Supertanker_E",  horizonPrefabs["OilTanker"], "OilTanker_3D",
+                new Vector3( 182f, 0f, 325f), new Vector3(0f,  19f, 0f), new Vector3(1.18f, 1.14f, 1.22f));
+            PlaceOrUpgradeHorizonShip(drift, "Hormuz_Supertanker_W",  horizonPrefabs["CargoShip"], "CargoShip_3D",
+                new Vector3(-164f, 0f, 410f), new Vector3(0f, 166f, 0f), new Vector3(1.08f, 1.05f, 1.12f));
+            PlaceOrUpgradeHorizonShip(drift, "Hormuz_Cargo_MidEast",  horizonPrefabs["CargoShip"], "CargoMidEast_3D",
+                new Vector3( 134f, 0f, 495f), new Vector3(0f, -16f, 0f), new Vector3(0.94f, 0.92f, 0.96f));
+            PlaceOrUpgradeHorizonShip(drift, "Hormuz_Tanker_Far",     horizonPrefabs["OilTanker"], "OilTankerFar_3D",
+                new Vector3( 242f, 0f, 595f), new Vector3(0f,  28f, 0f), new Vector3(1.26f, 1.20f, 1.30f));
+            PlaceOrUpgradeHorizonShip(drift, "Hormuz_Tanker_WestFar", horizonPrefabs["OilTanker"], "OilTankerWestFar_3D",
+                new Vector3(-212f, 0f, 690f), new Vector3(0f, 152f, 0f), new Vector3(1.22f, 1.18f, 1.26f));
 
             // Rebuild EVERY surrounding island clean: ZERO buildings, ZERO cube skylines, ZERO fortress, ZERO trees!
             RebuildCleanCoastIsland(drift, "Island_Qeshm",        new Vector3(-325f, 0f, 315f), "Qeshm_ErodedMesa",     meshQeshm,  matQeshm,  new Vector3(0f,   8f, 0f), Vector3.one);
@@ -1144,7 +1182,22 @@ public static class PersianGulfProps3DInstaller
             CreateCleanCoastMeshObj("Hormozgan_FarCoast_W", farBackdrop, meshZagros, matZagros, new Vector3(-470f, 0f, 820f), new Vector3(0f,  24f, 0f), new Vector3(1.05f, 0.78f, 1.00f));
         }
 
-        Debug.Log("[Props3D] Rebuilt surrounding Persian Gulf horizon coastlines with eroded 3D landforms, world-space cliff/sand/foam shader, and ZERO horizon trees/buildings!");
+        Debug.Log("[Props3D] Rebuilt surrounding Persian Gulf horizon coastlines with eroded 3D landforms, natural shipping lanes, and ZERO horizon trees/buildings!");
+    }
+
+    private static void PlaceOrUpgradeHorizonShip(Transform drift, string shipName, GameObject prefab, string visualName, Vector3 localPos, Vector3 localEuler, Vector3 visualScale)
+    {
+        Transform ship = drift.Find(shipName);
+        if (ship == null)
+        {
+            GameObject go = new GameObject(shipName);
+            go.transform.SetParent(drift, false);
+            ship = go.transform;
+        }
+        ship.localPosition = localPos;
+        ship.localRotation = Quaternion.Euler(localEuler);
+        ship.localScale = Vector3.one;
+        UpgradeNamedShip(ship, prefab, visualName, Vector3.zero, Vector3.zero, visualScale);
     }
 
     private static void RebuildCleanCoastIsland(Transform drift, string islandName, Vector3 localPos, string meshObjName, Mesh mesh, Material mat, Vector3 euler, Vector3 scale)

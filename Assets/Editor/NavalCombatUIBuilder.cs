@@ -1489,6 +1489,45 @@ public static class NavalCombatUIBuilder
             new Vector2(0f, 2f), new Vector2(180f, 34f), PureWhite, TextAlignmentOptions.Center);
         so.FindProperty("startLeaderboardButton").objectReferenceValue = lbBtn;
 
+        // 1b. TOP-CENTER: Official TopVision.ir Studio Emblem (centered cleanly between Leaderboard & Game Title)
+        const string topVisionLogoPath = "Assets/UI/Logo/Futuristic TopVision.ir Tech Emblem.png";
+        TextureImporter logoImp = AssetImporter.GetAtPath(topVisionLogoPath) as TextureImporter;
+        if (logoImp != null)
+        {
+            bool dirty = false;
+            if (logoImp.textureType != TextureImporterType.Sprite) { logoImp.textureType = TextureImporterType.Sprite; dirty = true; }
+            if (logoImp.spriteImportMode != SpriteImportMode.Single) { logoImp.spriteImportMode = SpriteImportMode.Single; dirty = true; }
+            if (logoImp.mipmapEnabled) { logoImp.mipmapEnabled = false; dirty = true; }
+            if (logoImp.maxTextureSize > 1024) { logoImp.maxTextureSize = 1024; dirty = true; }
+            TextureImporterPlatformSettings webglLogo = logoImp.GetPlatformTextureSettings("WebGL");
+            if (!webglLogo.overridden || webglLogo.maxTextureSize != 1024)
+            {
+                webglLogo.overridden = true;
+                webglLogo.maxTextureSize = 1024;
+                webglLogo.textureCompression = TextureImporterCompression.CompressedHQ;
+                logoImp.SetPlatformTextureSettings(webglLogo);
+                dirty = true;
+            }
+            if (dirty) logoImp.SaveAndReimport();
+        }
+        Sprite topVisionSprite = AssetDatabase.LoadAssetAtPath<Sprite>(topVisionLogoPath);
+        if (topVisionSprite == null)
+            topVisionSprite = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/UI/Logo/Logo2.png");
+
+        if (topVisionSprite != null)
+        {
+            GameObject brandZone = CreateSprite("TopVisionBrandBackdrop", root.transform,
+                new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
+                new Vector2(0f, -14f), new Vector2(360f, 108f), sprBannerFade, new Color(0.03f, 0.09f, 0.16f, 0.42f), Image.Type.Simple);
+
+            GameObject brandLogoObj = CreateSprite("TopVisionLogo", brandZone.transform,
+                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                new Vector2(0f, 0f), new Vector2(304f, 100f), topVisionSprite, PureWhite, Image.Type.Simple);
+            Image brandLogoImg = brandLogoObj.GetComponent<Image>();
+            brandLogoImg.preserveAspect = true;
+            brandLogoImg.raycastTarget = false;
+        }
+
         // 2. TOP-RIGHT: Authoritative Naval Title Lockup (soft horizon vignette, zero heavy box)
         GameObject titleZone = CreateSprite("TitleZone", root.transform,
             new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f),

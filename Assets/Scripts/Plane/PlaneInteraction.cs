@@ -39,7 +39,7 @@ public class PlaneInteraction : MonoBehaviour
             Time.timeScale = 1f;
     }
 
-    public void HitObstacle(bool win = false)
+    public void HitObstacle(bool win = false, Vector3? impactPos = null)
     {
         if (endingSequenceStarted)
             return;
@@ -51,6 +51,9 @@ public class PlaneInteraction : MonoBehaviour
             cameraController = FindFirstObjectByType<PlaneCameraController>();
 
         bool isUsv = VesselSelectionManager.GetActiveProfile().isHeavyHull;
+        Vector3 detonationPos = impactPos.HasValue
+            ? Vector3.Lerp(transform.position, impactPos.Value, 0.55f)
+            : (transform.position + transform.forward * 1.4f);
 
         if (win)
         {
@@ -60,11 +63,12 @@ public class PlaneInteraction : MonoBehaviour
 
             GameEvents.RaisePlaneHit();
             PlayHitEffect();
+            SeaMineExplosionVFX.SpawnMineDetonation(detonationPos, shieldAbsorbed: false);
             if (cameraController != null)
                 cameraController.AddImpulseShake(0.60f, 0.56f);
             CameraWaterSplashController.TriggerWaveSplash(1.0f, isUsv, 0f);
             if (gameAudioController != null)
-                gameAudioController.PlayExplosionSound(this.transform);
+                gameAudioController.PlayExplosionSound(detonationPos);
             SeaDynamicAudioController.PlayVictorySting();
             SeaCombatHUDFeedback.ShowFloatingToast("اصابت مستقیم به هدف!", new Color(1.0f, 0.84f, 0.22f, 1f));
 
@@ -78,15 +82,18 @@ public class PlaneInteraction : MonoBehaviour
 
         if (shield != null && shield.IsActive)
         {
-            // Non-lethal Shield-absorbed impact: heavy metallic hull crunch + shield shatter + splash!
+            // Non-lethal Shield-absorbed impact: explosive mine detonation deflected by energy shield!
             invulnerableUntilTime = Time.time + shieldBreakGracePeriod;
 
             GameEvents.RaisePlaneHit();
             PlayHitEffect();
+            SeaMineExplosionVFX.SpawnMineDetonation(detonationPos, shieldAbsorbed: true);
             if (cameraController != null)
-                cameraController.AddImpulseShake(0.32f, 0.28f);
+                cameraController.AddImpulseShake(0.36f, 0.32f);
             CameraWaterSplashController.TriggerWaveSplash(0.95f, isUsv, 0f);
             SeaCombatHUDFeedback.TriggerShieldBreakFlash();
+            if (gameAudioController != null)
+                gameAudioController.PlayExplosionSound(detonationPos);
             SeaDynamicAudioController.PlayShieldShatter();
             SeaDynamicAudioController.PlayHullHeavyImpact(isUsv);
             SeaDynamicAudioController.PlayWaveSlam(0.95f, isUsv);
@@ -99,13 +106,20 @@ public class PlaneInteraction : MonoBehaviour
         if (gameManager != null)
             gameManager.BeginEndingSequence();
 
+        // Brake the boat sharply into the detonation so the player sees the towering sea-mine blast clearly!
+        WorldMovementManager worldMove = FindFirstObjectByType<WorldMovementManager>();
+        if (worldMove != null)
+            worldMove.SmoothBrakeForVictoryStrike(0.52f);
+
         GameEvents.RaisePlaneHit();
         PlayHitEffect();
+        SeaMineExplosionVFX.SpawnMineDetonation(detonationPos, shieldAbsorbed: false);
         if (cameraController != null)
-            cameraController.AddImpulseShake(0.55f, 0.45f);
+            cameraController.AddImpulseShake(0.62f, 0.55f);
         CameraWaterSplashController.TriggerWaveSplash(1.0f, isUsv, 0f);
         if (gameAudioController != null)
-            gameAudioController.PlayExplosionSound(this.transform);
+            gameAudioController.PlayExplosionSound(detonationPos);
+        SeaDynamicAudioController.PlayHullHeavyImpact(isUsv);
         SeaDynamicAudioController.PlayDefeatSting();
 
         StartCoroutine(CinematicDefeatRoutine());
@@ -137,21 +151,23 @@ public class PlaneInteraction : MonoBehaviour
 
     private IEnumerator CinematicDefeatRoutine()
     {
-        // Crisp 60ms kinetic hit-stop + brief slow-mo impact beat before Defeat EndPanel
-        Time.timeScale = 0.04f;
+        // Crisp 60ms kinetic hit-stop + dramatic slow-mo + clear beat to watch the towering sea-mine explosion erupt!
+        Time.timeScale = 0.06f;
         yield return new WaitForSecondsRealtime(0.06f);
 
         float elapsed = 0f;
-        const float slowDur = 0.56f;
+        const float slowDur = 0.48f;
         while (elapsed < slowDur)
         {
             elapsed += Time.unscaledDeltaTime;
             float t = Mathf.Clamp01(elapsed / slowDur);
-            Time.timeScale = Mathf.Lerp(0.28f, 1.0f, t * t);
+            Time.timeScale = Mathf.Lerp(0.26f, 1.0f, t * t);
             yield return null;
         }
 
         Time.timeScale = 1f;
+        yield return new WaitForSecondsRealtime(0.58f);
+
         if (gameManager != null)
             gameManager.GameOver();
     }

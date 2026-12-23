@@ -49,6 +49,19 @@ public class PersianGulfHorizonManager : MonoBehaviour
         public float baseScale;
     }
 
+    private struct ShippingLaneVessel
+    {
+        public Transform root;
+        public Vector3 baseLocalPos;
+        public Quaternion baseLocalRot;
+        public Vector3 cruiseDir;
+        public float cruiseSpeed;
+        public float cruiseRange;
+        public float swellPhase;
+        public float rollAmp;
+        public float pitchAmp;
+    }
+
     private Vector3 initialIslandsLocalPos;
     private Vector3 initialBackdropLocalPos;
     private float seaLevelY = -3f;
@@ -57,6 +70,7 @@ public class PersianGulfHorizonManager : MonoBehaviour
     private readonly List<Material> runtimeMaterials = new List<Material>();
     private readonly List<LighthouseBeaconUnit> lighthouseBeacons = new List<LighthouseBeaconUnit>();
     private readonly List<SeagullUnit> seagulls = new List<SeagullUnit>();
+    private readonly List<ShippingLaneVessel> shippingVessels = new List<ShippingLaneVessel>();
     private Transform patrolHeliRoot;
     private Transform patrolHeliRotor;
     private float patrolHeliPhase;
@@ -82,6 +96,40 @@ public class PersianGulfHorizonManager : MonoBehaviour
         EnsureInfiniteOceanHorizon();
         ExtendCameraFarView();
         SpawnLivingPersianGulfAtmosphere();
+        RegisterHorizonShippingVessels();
+    }
+
+    private void RegisterHorizonShippingVessels()
+    {
+        shippingVessels.Clear();
+        if (islandsDriftGroup == null) return;
+
+        int idx = 0;
+        for (int i = 0; i < islandsDriftGroup.childCount; i++)
+        {
+            Transform ch = islandsDriftGroup.GetChild(i);
+            if (ch == null) continue;
+            if (!ch.name.StartsWith("Hormuz_")) continue;
+
+            Vector3 fwd = ch.localRotation * Vector3.forward;
+            fwd.y = 0f;
+            if (fwd.sqrMagnitude < 0.001f) fwd = Vector3.forward;
+            fwd.Normalize();
+
+            shippingVessels.Add(new ShippingLaneVessel
+            {
+                root = ch,
+                baseLocalPos = ch.localPosition,
+                baseLocalRot = ch.localRotation,
+                cruiseDir = fwd,
+                cruiseSpeed = 1.35f + (idx % 3) * 0.42f,
+                cruiseRange = 46f + (idx % 2) * 14f,
+                swellPhase = idx * 1.37f,
+                rollAmp = 0.85f + (idx % 2) * 0.25f,
+                pitchAmp = 0.35f + (idx % 3) * 0.12f,
+            });
+            idx++;
+        }
     }
 
     private void OnDestroy()
@@ -342,6 +390,22 @@ public class PersianGulfHorizonManager : MonoBehaviour
 
             if (patrolHeliRotor != null)
                 patrolHeliRotor.Rotate(0f, 920f * Time.deltaTime, 0f, Space.Self);
+        }
+
+        // 4. Slow natural maritime cruise & gentle sea-swell roll on surrounding Hormuz tankers/cargo ships
+        for (int i = 0; i < shippingVessels.Count; i++)
+        {
+            ShippingLaneVessel v = shippingVessels[i];
+            if (v.root == null) continue;
+
+            // Gentle realistic forward passage along the shipping lane (clamped smoothly so ships never clip islands)
+            float travelAlong = Mathf.Sin(t * (v.cruiseSpeed / v.cruiseRange) + v.swellPhase) * v.cruiseRange;
+            float heave = Mathf.Sin(t * 0.55f + v.swellPhase) * 0.18f;
+            v.root.localPosition = v.baseLocalPos + v.cruiseDir * travelAlong + new Vector3(0f, heave, 0f);
+
+            float roll = Mathf.Sin(t * 0.62f + v.swellPhase) * v.rollAmp;
+            float pitch = Mathf.Cos(t * 0.48f + v.swellPhase * 1.4f) * v.pitchAmp;
+            v.root.localRotation = v.baseLocalRot * Quaternion.Euler(pitch, 0f, roll);
         }
     }
 

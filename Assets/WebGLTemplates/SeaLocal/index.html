@@ -6,81 +6,287 @@
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <meta name="theme-color" content="#0d1d2c">
+  <meta name="theme-color" content="#081421">
   <title>نبرد در دریا | {{{ PRODUCT_NAME }}}</title>
   <style>
-    * { box-sizing: border-box; }
+    @font-face {
+      font-family: 'Vazirmatn';
+      src: url('fonts/Vazirmatn-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Vazirmatn';
+      src: url('fonts/Vazirmatn-ExtraBold.ttf') format('truetype');
+      font-weight: 800;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Vazirmatn';
+      src: url('fonts/Vazirmatn-Black.ttf') format('truetype');
+      font-weight: 900;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
     html, body {
       margin: 0;
       width: 100%;
       height: 100%;
-      background: #0b1824;
+      background: #071320;
       overflow: hidden;
       touch-action: none;
-      font-family: "Segoe UI", Tahoma, Arial, sans-serif;
+      font-family: 'Vazirmatn', system-ui, -apple-system, Tahoma, sans-serif;
     }
+
     #unity-canvas {
       width: 100%;
       height: 100%;
       display: block;
-      background: #0b1824;
+      background: #071320;
     }
+
     #loading-overlay {
       position: fixed;
       inset: 0;
       z-index: 9999;
       display: flex;
-      flex-direction: column;
       align-items: center;
       justify-content: center;
-      background: radial-gradient(circle at 50% 35%, #173047 0%, #091521 78%);
-      transition: opacity 0.4s ease-out;
-    }
-    .title {
-      color: #ffffff;
-      font-size: clamp(28px, 4.5vw, 44px);
-      font-weight: 800;
-      margin: 0 0 8px;
-      letter-spacing: -0.3px;
-    }
-    .subtitle {
-      color: #f7c930;
-      font-size: 15px;
-      font-weight: 600;
-      margin: 0 0 28px;
-    }
-    .bar-track {
-      width: min(76vw, 360px);
-      height: 8px;
-      border-radius: 999px;
-      background: rgba(255, 255, 255, 0.14);
+      padding: 24px;
+      background:
+        radial-gradient(ellipse 80% 55% at 50% 24%, rgba(34, 152, 214, 0.24) 0%, rgba(11, 35, 58, 0.0) 68%),
+        radial-gradient(ellipse 70% 50% at 50% 92%, rgba(247, 201, 48, 0.12) 0%, rgba(7, 19, 32, 0.0) 65%),
+        linear-gradient(175deg, #0d263e 0%, #091a2c 52%, #050f1a 100%);
+      transition: opacity 0.48s cubic-bezier(0.22, 1, 0.36, 1);
       overflow: hidden;
     }
+
+    /* Subtle tactical radar horizon grid & sweeping glow */
+    #loading-overlay::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(56, 189, 248, 0.045) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(56, 189, 248, 0.045) 1px, transparent 1px);
+      background-size: 56px 56px;
+      mask-image: radial-gradient(circle at 50% 48%, rgba(0, 0, 0, 0.85) 0%, transparent 74%);
+      -webkit-mask-image: radial-gradient(circle at 50% 48%, rgba(0, 0, 0, 0.85) 0%, transparent 74%);
+      pointer-events: none;
+    }
+
+    .loader-card {
+      position: relative;
+      width: min(92vw, 520px);
+      padding: clamp(28px, 4.5vw, 42px) clamp(24px, 4vw, 40px);
+      border-radius: 22px;
+      background: linear-gradient(180deg, rgba(14, 34, 54, 0.78) 0%, rgba(7, 20, 34, 0.88) 100%);
+      border: 1px solid rgba(112, 210, 255, 0.22);
+      box-shadow:
+        0 26px 70px rgba(0, 0, 0, 0.58),
+        inset 0 1px 0 rgba(255, 255, 255, 0.12),
+        0 0 42px rgba(38, 174, 242, 0.10);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      animation: cardFadeIn 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    /* Crisp top cyan-gold hairline highlight */
+    .loader-card::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 16%;
+      right: 16%;
+      height: 2px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, transparent 0%, #38bdf8 30%, #f7c930 70%, transparent 100%);
+      opacity: 0.9;
+    }
+
+    .brand-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 18px;
+    }
+
+    .brand-logo {
+      width: min(68vw, 290px);
+      height: auto;
+      display: block;
+      filter: drop-shadow(0 6px 22px rgba(24, 186, 255, 0.30));
+      user-select: none;
+      -webkit-user-drag: none;
+      animation: subtleFloat 4.2s ease-in-out infinite;
+    }
+
+    .divider {
+      width: 120px;
+      height: 2px;
+      border-radius: 999px;
+      margin: 2px 0 18px;
+      background: linear-gradient(90deg, transparent, rgba(56, 189, 248, 0.72), rgba(247, 201, 48, 0.92), rgba(56, 189, 248, 0.72), transparent);
+    }
+
+    .title {
+      margin: 0 0 10px;
+      font-family: 'Vazirmatn', sans-serif;
+      font-weight: 900;
+      font-size: clamp(32px, 5.2vw, 48px);
+      line-height: 1.25;
+      letter-spacing: 0;
+      background: linear-gradient(180deg, #ffffff 0%, #e5f3ff 62%, #b8dcf5 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      filter: drop-shadow(0 4px 16px rgba(0, 0, 0, 0.45));
+    }
+
+    .subtitle {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin: 0 0 28px;
+      padding: 6px 18px;
+      border-radius: 999px;
+      background: rgba(247, 201, 48, 0.11);
+      border: 1px solid rgba(247, 201, 48, 0.34);
+      color: #fbd450;
+      font-family: 'Vazirmatn', sans-serif;
+      font-weight: 700;
+      font-size: clamp(13px, 2vw, 15px);
+      line-height: 1.6;
+    }
+
+    .subtitle-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #38bdf8;
+      box-shadow: 0 0 10px #38bdf8;
+      animation: pulseDot 1.8s ease-in-out infinite;
+    }
+
+    .progress-section {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .progress-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 4px;
+    }
+
+    #loading-status {
+      color: rgba(226, 240, 252, 0.90);
+      font-family: 'Vazirmatn', sans-serif;
+      font-weight: 700;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    #loading-percent {
+      color: #fbd450;
+      font-family: 'Vazirmatn', sans-serif;
+      font-weight: 900;
+      font-size: 16px;
+      line-height: 1.4;
+      font-variant-numeric: tabular-nums;
+      text-shadow: 0 0 12px rgba(247, 201, 48, 0.35);
+    }
+
+    .bar-track {
+      position: relative;
+      width: 100%;
+      height: 11px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(112, 210, 255, 0.22);
+      overflow: hidden;
+      box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.45);
+    }
+
     #loading-bar {
+      position: relative;
       width: 0%;
       height: 100%;
       border-radius: 999px;
-      background: #f7c930;
-      transition: width 0.14s ease-out;
+      background: linear-gradient(270deg, #f7c930 0%, #ffdf6b 45%, #38bdf8 100%);
+      box-shadow: 0 0 18px rgba(247, 201, 48, 0.55);
+      transition: width 0.18s cubic-bezier(0.22, 1, 0.36, 1);
     }
-    #loading-text {
-      margin-top: 14px;
-      color: rgba(255, 255, 255, 0.82);
-      font-size: 14px;
-      font-weight: 600;
+
+    #loading-bar::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(110deg, transparent 20%, rgba(255, 255, 255, 0.55) 50%, transparent 80%);
+      background-size: 200% 100%;
+      animation: shimmerSweep 1.55s linear infinite;
     }
+
+    .footer-note {
+      margin-top: 22px;
+      color: rgba(164, 198, 224, 0.62);
+      font-family: 'Vazirmatn', sans-serif;
+      font-weight: 700;
+      font-size: 12px;
+      line-height: 1.6;
+    }
+
     #error-box {
       display: none;
       margin-top: 18px;
-      max-width: min(85vw, 460px);
-      padding: 12px 16px;
-      border-radius: 10px;
-      background: rgba(229, 57, 53, 0.18);
-      border: 1px solid rgba(229, 57, 53, 0.55);
-      color: #fecaca;
+      width: 100%;
+      padding: 13px 16px;
+      border-radius: 12px;
+      background: rgba(229, 57, 53, 0.16);
+      border: 1px solid rgba(248, 113, 113, 0.55);
+      color: #fee2e2;
+      font-family: 'Vazirmatn', sans-serif;
+      font-weight: 700;
       font-size: 13px;
-      line-height: 1.7;
+      line-height: 1.8;
       text-align: center;
+    }
+
+    @keyframes cardFadeIn {
+      from { opacity: 0; transform: translateY(14px) scale(0.985); }
+      to   { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    @keyframes subtleFloat {
+      0%, 100% { transform: translateY(0); }
+      50%      { transform: translateY(-4px); }
+    }
+
+    @keyframes pulseDot {
+      0%, 100% { opacity: 0.55; transform: scale(0.88); }
+      50%      { opacity: 1; transform: scale(1.18); }
+    }
+
+    @keyframes shimmerSweep {
+      from { background-position: 200% 0; }
+      to   { background-position: -200% 0; }
     }
   </style>
 </head>
@@ -88,11 +294,28 @@
   <canvas id="unity-canvas" tabindex="-1"></canvas>
 
   <div id="loading-overlay">
-    <h1 class="title">نبرد در دریا</h1>
-    <div class="subtitle">عملیات دریایی خلیج فارس</div>
-    <div class="bar-track"><div id="loading-bar"></div></div>
-    <div id="loading-text">در حال بارگذاری... 0%</div>
-    <div id="error-box"></div>
+    <div class="loader-card">
+      <div class="brand-wrap">
+        <img class="brand-logo" src="topvision-logo.png" alt="TopVision.ir - استودیو فناوری‌های نوین">
+      </div>
+      <div class="divider"></div>
+      <h1 class="title">نبرد در دریا</h1>
+      <div class="subtitle">
+        <span class="subtitle-dot"></span>
+        <span>عملیات شناورهای تندرو · تنگه هرمز</span>
+      </div>
+
+      <div class="progress-section">
+        <div class="progress-header">
+          <span id="loading-status">در حال دریافت منابع عملیاتی...</span>
+          <span id="loading-percent">۰٪</span>
+        </div>
+        <div class="bar-track"><div id="loading-bar"></div></div>
+      </div>
+
+      <div class="footer-note">استودیو فناوری‌های نوین · TopVision.ir</div>
+      <div id="error-box"></div>
+    </div>
   </div>
 
   <script type="module" src="dronevision/unity-bridge.js?v={{{ PRODUCT_VERSION }}}"></script>
@@ -101,14 +324,27 @@
     (function () {
       var canvas = document.getElementById('unity-canvas');
       var bar = document.getElementById('loading-bar');
-      var text = document.getElementById('loading-text');
+      var statusEl = document.getElementById('loading-status');
+      var percentEl = document.getElementById('loading-percent');
       var overlay = document.getElementById('loading-overlay');
       var errorBox = document.getElementById('error-box');
+
+      var faDigits = ['۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹'];
+      function toPersianDigits(num) {
+        return String(num).replace(/\d/g, function (d) { return faDigits[d]; });
+      }
+
+      function getStatusText(pct) {
+        if (pct < 28) return 'در حال دریافت منابع عملیاتی...';
+        if (pct < 64) return 'بارگذاری شناورهای تندرو خلیج فارس...';
+        if (pct < 92) return 'آماده‌سازی نقشه و امواج تنگه هرمز...';
+        return 'ورود به میدان عملیات...';
+      }
 
       if (window.location.protocol === 'file:') {
         errorBox.style.display = 'block';
         errorBox.innerHTML = 'اجرای مستقیم با <b>file://</b> توسط مرورگر مسدود است.<br>لطفاً فایل <b>Run_Local_Test.bat</b> را اجرا کنید و از آدرس <b>http://localhost:8085</b> باز نمایید.';
-        text.textContent = 'نیاز به سرور لوکال';
+        if (statusEl) statusEl.textContent = 'نیاز به سرور لوکال';
         return;
       }
 
@@ -138,20 +374,25 @@
         productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
         devicePixelRatio: dpr
       }, function (progress) {
-        var pct = Math.round(progress * 100);
+        var pct = Math.min(100, Math.max(0, Math.round(progress * 100)));
         if (bar) bar.style.width = pct + '%';
-        if (text) text.textContent = 'در حال بارگذاری... ' + pct + '%';
+        if (percentEl) percentEl.textContent = toPersianDigits(pct) + '٪';
+        if (statusEl) statusEl.textContent = getStatusText(pct);
       }).then(function (unityInstance) {
         window.unityInstance = unityInstance;
+        if (bar) bar.style.width = '100%';
+        if (percentEl) percentEl.textContent = '۱۰۰٪';
+        if (statusEl) statusEl.textContent = 'آماده عملیات!';
         if (overlay) {
           overlay.style.opacity = '0';
           setTimeout(function () {
             if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
-          }, 420);
+          }, 500);
         }
       }).catch(function (err) {
         errorBox.style.display = 'block';
         errorBox.textContent = 'خطا در اجرای بازی: ' + err;
+        if (statusEl) statusEl.textContent = 'خطا در بارگذاری';
       });
     })();
   </script>

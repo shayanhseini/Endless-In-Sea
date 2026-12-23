@@ -67,7 +67,7 @@ public class Obstacle : MonoBehaviour
 
         hasHit = true;
 
-        plane.HitObstacle();
+        plane.HitObstacle(false, transform.position);
 
         if (pickupCollider != null)
             pickupCollider.enabled = false;
@@ -75,7 +75,7 @@ public class Obstacle : MonoBehaviour
         if (box != null)
             box.SetActive(false);
 
-        if (inner != null)
+        if (inner != null && inner.childCount > 0)
             StartCoroutine(MoveInnerAndDisable());
         else
             gameObject.SetActive(false);
