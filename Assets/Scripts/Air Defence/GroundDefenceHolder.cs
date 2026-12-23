@@ -13,6 +13,11 @@ public class GroundDefenceHolder : MonoBehaviour
 
     public void ResetMissile(DifficultyManager difficultyManager)
     {
+        bool hasRadars = radars != null && radars.Length > 0;
+        bool hasMissiles = missiles != null && missiles.Length > 0;
+        if (!hasRadars && !hasMissiles)
+            return;
+
         bool isActive = true;
         float turnSpeedMult = 1f;
         float predMult = 1f;
@@ -23,7 +28,7 @@ public class GroundDefenceHolder : MonoBehaviour
             difficultyManager.GetAirDefenseAccuracyModifiers(out turnSpeedMult, out predMult);
         }
 
-        if (radars != null)
+        if (hasRadars)
         {
             foreach (Radar radar in radars)
             {
@@ -33,7 +38,7 @@ public class GroundDefenceHolder : MonoBehaviour
             }
         }
 
-        if (missiles != null)
+        if (hasMissiles)
         {
             foreach (Missile missile in missiles)
             {

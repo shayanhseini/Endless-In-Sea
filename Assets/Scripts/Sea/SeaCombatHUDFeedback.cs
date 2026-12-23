@@ -60,6 +60,7 @@ public class SeaCombatHUDFeedback : MonoBehaviour
     private float flashDuration;
     private bool flashActive;
     private bool finalBayAnnounced;
+    private int lastTargetDistInt = -1;
 
     private Camera mainCam;
     private Transform playerTransform;
@@ -631,7 +632,12 @@ public class SeaCombatHUDFeedback : MonoBehaviour
         targetBracketImg.color = reticleCol;
         targetCenterDotImg.color = aligned ? LockedEmerald : AlertCrimson;
         targetDistLabel.color = reticleCol;
-        targetDistLabel.text = $"{Mathf.RoundToInt(dist)}m";
+        int distInt = Mathf.RoundToInt(dist);
+        if (distInt != lastTargetDistInt)
+        {
+            lastTargetDistInt = distInt;
+            targetDistLabel.text = $"{distInt}m";
+        }
 
         // Dynamic bracket size snaps tight when locked-on, breathes gently when seeking alignment
         float baseSize = Mathf.Lerp(128f, 82f, Mathf.Clamp01(1f - dist / 240f));

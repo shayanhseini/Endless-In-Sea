@@ -940,8 +940,7 @@ public static class PersianGulfWorldBuilder
         // Distant Naval Frigate cruising in 100% open water on the opposite far flank (zero overlap with islands!)
         BuildDistantFrigate(variant.transform, "DistantPatrolFrigate", new Vector3(innerSign * 116f, 0f, 42f), yawDeg: 184f + curveSign * 5f, scale: 1.12f);
 
-        // Flanking Sea Defense Turret cleanly outside the channel
-        AttachDefenseTurret(variant, new Vector3(curveSign * 17.5f, 0f, 24f));
+        // Off-lane floating rocket turrets removed per design (clean open Persian Gulf sea lanes!)
 
         // Gameplay Items cleanly aligned along the curved sea corridor
         List<GameObject> obstacles = new List<GameObject>();
@@ -1016,8 +1015,7 @@ public static class PersianGulfWorldBuilder
         // Single wooden Lenj far out in 100% open water (zero hills/rocks anywhere near!)
         BuildPersianGulfLenj(variant.transform, "OpenSeaLenj_Fork", new Vector3(safeSign * 72f, 0f, 10f), yawDeg: -10f * safeSign, tealTrim: safeSign > 0f, scale: 1.04f);
 
-        // Flanking Defense Turret cleanly outside the outer buoys
-        AttachDefenseTurret(variant, new Vector3(riskSign * 18.0f, 0f, 22f));
+        // Off-lane floating rocket turrets removed per design (clean open Persian Gulf sea lanes!)
 
         // Clean, well-spaced, visually readable Risk vs Safe lane layout (clear pre-fork decision zone!)
         List<GameObject> obstacles = new List<GameObject>();

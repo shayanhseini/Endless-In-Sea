@@ -1,8 +1,11 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 
 public class Obstacle : MonoBehaviour
 {
+    public static readonly List<Obstacle> ActiveObstacles = new List<Obstacle>(32);
+
     [Header("References")]
     [SerializeField] private GameObject box;
     [SerializeField] private Transform inner;
@@ -25,6 +28,9 @@ public class Obstacle : MonoBehaviour
 
     private void OnEnable()
     {
+        if (!ActiveObstacles.Contains(this))
+            ActiveObstacles.Add(this);
+
         hasHit = false;
 
         if (inner != null)
@@ -38,6 +44,11 @@ public class Obstacle : MonoBehaviour
 
         if (pickupCollider != null)
             pickupCollider.enabled = true;
+    }
+
+    private void OnDisable()
+    {
+        ActiveObstacles.Remove(this);
     }
 
     private void OnTriggerEnter(Collider other)

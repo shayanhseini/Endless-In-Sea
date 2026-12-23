@@ -31,7 +31,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 8377017942693332889}
+  - {fileID: 1009170687572495886}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!136 &3228552604722261874
@@ -80,7 +80,7 @@ MonoBehaviour:
   initialLocalPosition: {x: 0, y: 1.5, z: 0.6}
   initialLocalRotation: {x: 0, y: 0, z: 0}
   moveSoundEffect: {fileID: 0}
---- !u!1001 &288257069303773833
+--- !u!1001 &9097401321361322782
 PrefabInstance:
   m_ObjectHideFlags: 0
   serializedVersion: 2
@@ -149,8 +149,8 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 99627ee6730979148b9170b6ee026762, type: 3}
---- !u!4 &8377017942693332889 stripped
+--- !u!4 &1009170687572495886 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 8088813654261628176, guid: 99627ee6730979148b9170b6ee026762, type: 3}
-  m_PrefabInstance: {fileID: 288257069303773833}
+  m_PrefabInstance: {fileID: 9097401321361322782}
   m_PrefabAsset: {fileID: 0}

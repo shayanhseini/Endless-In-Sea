@@ -438,8 +438,23 @@ public static class PersianGulfProps3DInstaller
         mf.sharedMesh = mesh;
         MeshRenderer mr = go.AddComponent<MeshRenderer>();
         mr.sharedMaterial = mat;
-        mr.shadowCastingMode = ShadowCastingMode.On;
-        mr.receiveShadows = true;
+
+        // WebGL Performance: only close gameplay hero props cast real-time shadows;
+        // horizon props, heavy flank ships, islands & boulders skip shadow-pass & light-probe overhead!
+        bool isHorizon = name.EndsWith("_Horizon", StringComparison.OrdinalIgnoreCase);
+        bool castsShadow = !isHorizon && (
+            name == "SeaMine" ||
+            name == "ShieldBuoyCore" ||
+            name == "SpeedGateCore" ||
+            name == "DatePalm" ||
+            name == "PlayerRocket" ||
+            name == "PlayerRocket_Strike"
+        );
+        mr.shadowCastingMode = castsShadow ? ShadowCastingMode.On : ShadowCastingMode.Off;
+        mr.receiveShadows = !isHorizon;
+        mr.lightProbeUsage = LightProbeUsage.Off;
+        mr.reflectionProbeUsage = ReflectionProbeUsage.Off;
+        mr.motionVectorGenerationMode = MotionVectorGenerationMode.ForceNoMotion;
 
         GameObject prefab = PrefabUtility.SaveAsPrefabAsset(go, prefabPath);
         UnityEngine.Object.DestroyImmediate(go);
@@ -654,9 +669,9 @@ public static class PersianGulfProps3DInstaller
             UpgradeForkIslandRich(env.Find("Sea_Fork_RiskRight/CentralForkIsland"), mirror: false);
             UpgradeForkIslandRich(env.Find("Sea_Fork_RiskLeft/CentralForkIsland"), mirror: true);
 
-            // 4c. Organic scale variation across sea mines & sea defense turrets
-            float[] turretScales = { 1.08f, 1.22f, 1.15f, 1.00f };
+            // 4c. Organic scale variation across sea mines + REMOVE ALL off-lane SeaDefenseTurrets / Patriots!
             int varIdx = 0;
+            int removedTurrets = 0;
             foreach (Transform varTr in env)
             {
                 Transform obsGroup = varTr.Find("Obstacles");
@@ -670,19 +685,50 @@ public static class PersianGulfProps3DInstaller
                     }
                 }
 
-                Transform turret = varTr.Find("SeaDefenseTurret");
-                if (turret != null)
+                // Permanently destroy any off-lane floating rocket turret / Patriot launcher inside every variant
+                for (int c = varTr.childCount - 1; c >= 0; c--)
                 {
-                    Vector3 savedPos = turret.localPosition;
-                    Quaternion savedRot = turret.localRotation;
-                    if (PrefabUtility.IsPartOfPrefabInstance(turret.gameObject))
-                        PrefabUtility.RevertPrefabInstance(turret.gameObject, InteractionMode.AutomatedAction);
-                    turret.localPosition = savedPos;
-                    turret.localRotation = savedRot;
-                    turret.localScale = Vector3.one * turretScales[varIdx % turretScales.Length];
+                    Transform ch = varTr.GetChild(c);
+                    if (ch.name.IndexOf("Turret", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        ch.name.IndexOf("Patriot", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        UnityEngine.Object.DestroyImmediate(ch.gameObject);
+                        removedTurrets++;
+                    }
                 }
+
+                // Clear radars/missiles arrays on GroundDefenceHolder so zero missing-ref warnings or allocations remain
+                GroundDefenceHolder gdh = varTr.GetComponent<GroundDefenceHolder>();
+                if (gdh != null)
+                {
+                    SerializedObject gso = new SerializedObject(gdh);
+                    SerializedProperty rProp = gso.FindProperty("radars");
+                    if (rProp != null) rProp.ClearArray();
+                    SerializedProperty mProp = gso.FindProperty("missiles");
+                    if (mProp != null) mProp.ClearArray();
+                    gso.ApplyModifiedPropertiesWithoutUndo();
+                    EditorUtility.SetDirty(gdh);
+                }
+
+                // WebGL Performance: ocean plane shader does not sample shadow maps; disable shadow/probe overhead!
+                Transform seaTr = varTr.Find("SeaSurface");
+                if (seaTr != null)
+                {
+                    MeshRenderer smr = seaTr.GetComponent<MeshRenderer>();
+                    if (smr != null)
+                    {
+                        smr.shadowCastingMode = ShadowCastingMode.Off;
+                        smr.receiveShadows = false;
+                        smr.lightProbeUsage = LightProbeUsage.Off;
+                        smr.reflectionProbeUsage = ReflectionProbeUsage.Off;
+                        smr.motionVectorGenerationMode = MotionVectorGenerationMode.ForceNoMotion;
+                        EditorUtility.SetDirty(smr);
+                    }
+                }
+
                 varIdx++;
             }
+            Debug.Log($"[Props3D] Removed {removedTurrets} off-lane SeaDefenseTurret/Patriot launcher(s) from Chunk.prefab!");
 
             // 4d. Final Open Bay Target -> Dramatic BROADSIDE / SIDE-ANGLED ~72m Oil Tanker!
             Transform finalBay = env.Find("Finall Ground");
@@ -992,6 +1038,21 @@ public static class PersianGulfProps3DInstaller
                 UpgradeNamedShip(startEnv.Find("StartLenj_L"), curvedPrefabs["FishingBoatA"], "FishingBoatA_3D", Vector3.zero, Vector3.zero, Vector3.one * 0.92f);
                 UpgradeNamedShip(startEnv.Find("StartLenj_R"), curvedPrefabs["FishingBoatB"], "FishingBoatB_3D", Vector3.zero, Vector3.zero, Vector3.one * 1.32f);
                 UpgradeNamedShip(startEnv.Find("StartFrigate_R"), curvedPrefabs["PatrolDestroyer"], "PatrolDestroyer_3D", Vector3.zero, Vector3.zero, new Vector3(1.35f, 1.30f, 1.38f));
+
+                Transform startSea = startEnv.Find("SeaSurface");
+                if (startSea != null)
+                {
+                    MeshRenderer smr = startSea.GetComponent<MeshRenderer>();
+                    if (smr != null)
+                    {
+                        smr.shadowCastingMode = ShadowCastingMode.Off;
+                        smr.receiveShadows = false;
+                        smr.lightProbeUsage = LightProbeUsage.Off;
+                        smr.reflectionProbeUsage = ReflectionProbeUsage.Off;
+                        smr.motionVectorGenerationMode = MotionVectorGenerationMode.ForceNoMotion;
+                        EditorUtility.SetDirty(smr);
+                    }
+                }
             }
         }
 
@@ -1025,17 +1086,23 @@ public static class PersianGulfProps3DInstaller
             EditorUtility.SetDirty(camCtrl);
         }
 
-        // Verify zero lighthouses remain anywhere in GameScene.unity
+        // Verify zero lighthouses and zero off-lane rocket turrets remain anywhere in GameScene.unity
         int strayLighthouses = 0;
+        int strayTurrets = 0;
         foreach (GameObject rootObj in scene.GetRootGameObjects())
         {
             foreach (Transform tr in rootObj.GetComponentsInChildren<Transform>(true))
             {
-                if (tr != null && tr.name.IndexOf("Lighthouse", StringComparison.OrdinalIgnoreCase) >= 0)
+                if (tr == null) continue;
+                if (tr.name.IndexOf("Lighthouse", StringComparison.OrdinalIgnoreCase) >= 0)
                     strayLighthouses++;
+                if (tr.name.IndexOf("SeaDefenseTurret", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    tr.name.IndexOf("SeaTurret", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    tr.name.IndexOf("Patriot", StringComparison.OrdinalIgnoreCase) >= 0)
+                    strayTurrets++;
             }
         }
-        Debug.Log($"[Props3D] Lighthouse sweep check in GameScene.unity: remaining={strayLighthouses}");
+        Debug.Log($"[Props3D] Sweep check in GameScene.unity: lighthouses={strayLighthouses}, turrets={strayTurrets}");
 
         EditorSceneManager.MarkSceneDirty(scene);
         EditorSceneManager.SaveScene(scene);
@@ -1172,7 +1239,7 @@ public static class PersianGulfProps3DInstaller
         bloom.scatter.overrideState = true;
         bloom.scatter.value = 0.60f;
         bloom.maxIterations.overrideState = true;
-        bloom.maxIterations.value = 4;
+        bloom.maxIterations.value = 3;
         bloom.highQualityFiltering.overrideState = true;
         bloom.highQualityFiltering.value = false;
 

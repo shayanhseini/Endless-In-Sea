@@ -1,26 +1,26 @@
-// WebGL only: keeps the game smooth on weak PCs and phones while preserving authored visual quality.
-// When frames stay slow, the rendering cost is lowered gracefully:
-//   1  render scale <= 0.85, TAA -> FXAA
-//   2  shadow distance lowered to 20m, render scale <= 0.80 (Post-processing stays active to maintain sci-fi look)
-//   3  real-time shadows disabled, render scale <= 0.75
-// Phones start at level 1.
+// WebGL 60 FPS Adaptive Quality Guardian:
+// Starts smooth & crisp (renderScale 0.92, shadows 22m, FXAA) and gracefully steps down
+// only when average frame time drops below ~46 FPS so even integrated GPUs & phones stay silky smooth!
+//   Level 0: renderScale 0.92, shadowDistance 22m, FXAA
+//   Level 1: renderScale 0.85, shadowDistance 14m, FXAA  (phones start here)
+//   Level 2: renderScale 0.80, real-time shadows OFF, FXAA
+//   Level 3: renderScale 0.72, shadows OFF, AA OFF (post-processing ACES preserved)
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 
 public class WebGLAdaptiveQuality : MonoBehaviour
 {
-    private const float SlowFrameMs = 28f;   // slower than ~35 FPS on average counts as slow
-    private const float SlowForSeconds = 3.5f; // that long slow -> one step down
-    private const float WarmUpSeconds = 5f;  // ignore loading hitches and shader warm-up
-    private const float SettleSeconds = 2f;  // after a step, let the new level settle
+    private const float SlowFrameMs = 21.5f;   // slower than ~46 FPS triggers smooth step-down
+    private const float SlowForSeconds = 1.8f; // responsive 1.8s detection window
+    private const float WarmUpSeconds = 2.2f;  // brief load-hitch ignore
+    private const float SettleSeconds = 1.6f;  // settle after each step
     private const int MaxLevel = 3;
 
     public static int Level { get; private set; }
 
     private UniversalRenderPipelineAsset urp;
-    private float authoredScale = 1f;
-    private float authoredShadowDistance = 40f;
+    private float authoredShadowDistance = 22f;
     private float averageMs;
     private float slowFor;
     private float waitFor = WarmUpSeconds;
@@ -44,12 +44,14 @@ public class WebGLAdaptiveQuality : MonoBehaviour
         urp = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
         if (urp != null)
         {
-            authoredScale = urp.renderScale;
-            authoredShadowDistance = urp.shadowDistance;
+            authoredShadowDistance = Mathf.Min(urp.shadowDistance, 22f);
+            urp.msaaSampleCount = 1;
         }
-        Level = 0;
+
         if (Application.isMobilePlatform)
-            SetLevel(1, "phone");
+            SetLevel(1, "mobile");
+        else
+            SetLevel(0, "webgl-desktop");
     }
 
     private void Update()
@@ -65,12 +67,11 @@ public class WebGLAdaptiveQuality : MonoBehaviour
                 ApplyCamera(cam);
         }
 
-        // a frame this long is a tab switch or a load, not the cost of rendering
         if (dt > 0.25f)
             return;
 
         float ms = dt * 1000f;
-        averageMs = averageMs <= 0f ? ms : averageMs + (ms - averageMs) * 0.05f;
+        averageMs = averageMs <= 0f ? ms : averageMs + (ms - averageMs) * 0.08f;
 
         if (waitFor > 0f)
         {
@@ -84,7 +85,7 @@ public class WebGLAdaptiveQuality : MonoBehaviour
         {
             slowFor += dt;
             if (slowFor >= SlowForSeconds)
-                SetLevel(Level + 1, $"{averageMs:F0} ms per frame");
+                SetLevel(Level + 1, $"{averageMs:F0} ms/frame");
         }
         else
         {
@@ -100,18 +101,28 @@ public class WebGLAdaptiveQuality : MonoBehaviour
 
         if (urp != null)
         {
-            // Maintain 100% crisp native resolution (do not downsample pixels to potato quality)
-            urp.renderScale = 1f;
-
-            if (Level == 1)
-                urp.shadowDistance = Mathf.Min(authoredShadowDistance, 20f);
-            else if (Level == 2)
-                urp.shadowDistance = 12f;
-            else if (Level >= 3)
-                urp.shadowDistance = 0f;
+            switch (Level)
+            {
+                case 0:
+                    urp.renderScale = 0.92f;
+                    urp.shadowDistance = Mathf.Min(authoredShadowDistance, 22f);
+                    break;
+                case 1:
+                    urp.renderScale = 0.85f;
+                    urp.shadowDistance = Mathf.Min(authoredShadowDistance, 14f);
+                    break;
+                case 2:
+                    urp.renderScale = 0.80f;
+                    urp.shadowDistance = 0f;
+                    break;
+                default:
+                    urp.renderScale = 0.72f;
+                    urp.shadowDistance = 0f;
+                    break;
+            }
         }
 
-        appliedCamera = null;   // re-applied to the current camera
+        appliedCamera = null;
         Debug.Log($"[AdaptiveQuality] level {Level} ({reason})");
     }
 
@@ -125,22 +136,14 @@ public class WebGLAdaptiveQuality : MonoBehaviour
         if (data == null)
             return;
 
-        // Preserve full Persian Gulf horizon view distance (2800m) so Qeshm, Kish, Hormuz & distant ocean
-        // match the Unity Editor identically instead of clipping abruptly at 180m!
+        // Preserve full Persian Gulf horizon view distance (2800m)
         if (cam.farClipPlane < 2800f)
-        {
             cam.farClipPlane = 2800f;
-        }
 
-        if (data.antialiasing == AntialiasingMode.TemporalAntiAliasing)
-            data.antialiasing = AntialiasingMode.FastApproximateAntialiasing;
-
-        // Preserve Post-Processing across all quality levels to retain visual polish (bloom, tone mapping)
+        data.requiresColorOption = CameraOverrideOption.Off;
+        data.requiresDepthOption = CameraOverrideOption.Off;
         data.renderPostProcessing = true;
-
-        if (Level >= 3)
-        {
-            data.renderShadows = false;
-        }
+        data.renderShadows = (Level < 2);
+        data.antialiasing = (Level < 3) ? AntialiasingMode.FastApproximateAntialiasing : AntialiasingMode.None;
     }
 }

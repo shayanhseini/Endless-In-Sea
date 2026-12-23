@@ -191,30 +191,33 @@ Shader "EndlessInSea/URP Curved Persian Gulf Water"
                 float nearDetail = saturate(1.0 - viewDist / 320.0);
                 float farSmooth = saturate(1.0 - viewDist / 1150.0);
 
-                // Triple-layer non-repeating scrolling ocean UVs (rotated cross-wind for zero repetition!)
+                // Triple-layer non-repeating scrolling ocean UVs (distance-gated for WebGL 60 FPS!)
                 float2 uvA = seaPos * _TilingA + float2(t * 0.018, t * 0.032);
                 float2 uvB = RotateUV(seaPos * _TilingB, 0.80, 0.60) + float2(-t * 0.034, t * 0.048);
-                float2 uvC = RotateUV(seaPos * _TilingDetail, 0.52, -0.85) + float2(t * 0.062, -t * 0.051);
 
-                // Sample dual seamless wave normal maps + micro chop
+                // Sample dual seamless wave normal maps + primary height/foam
                 float4 nSampleA = SAMPLE_TEXTURE2D(_WaveNormalA, sampler_WaveNormalA, uvA);
                 float4 nSampleB = SAMPLE_TEXTURE2D(_WaveNormalA, sampler_WaveNormalA, uvB);
-                float4 nSampleC = SAMPLE_TEXTURE2D(_WaveNormalA, sampler_WaveNormalA, uvC);
-
-                // Sample height & crisp cellular foam lace
                 float4 fSampleA = SAMPLE_TEXTURE2D(_WaveFoamTex, sampler_WaveFoamTex, uvA * 1.15);
-                float4 fSampleB = SAMPLE_TEXTURE2D(_WaveFoamTex, sampler_WaveFoamTex, uvB * 1.45);
 
                 // Blend world-space wave normals (Y-up!) with distance-based anti-aliasing fade
                 float strA = _NormalStrength * (0.45 + 0.55 * farSmooth);
                 float strB = _NormalStrength * 0.72 * (0.25 + 0.75 * nearDetail);
-                float strC = _NormalStrength * 0.42 * nearDetail;
+                float2 combinedXZ = (nSampleA.rg * 2.0 - 1.0) * strA + (nSampleB.rg * 2.0 - 1.0) * strB;
 
-                float2 nA = (nSampleA.rg * 2.0 - 1.0) * strA;
-                float2 nB = (nSampleB.rg * 2.0 - 1.0) * strB;
-                float2 nC = (nSampleC.rg * 2.0 - 1.0) * strC;
+                // Distance-gated 3rd micro-glitter normal + 2nd foam tap (skips 2 texture taps across distant horizon!)
+                float fSampleB_r = fSampleA.r;
+                float fSampleB_g = fSampleA.g;
+                if (nearDetail > 0.02)
+                {
+                    float2 uvC = RotateUV(seaPos * _TilingDetail, 0.52, -0.85) + float2(t * 0.062, -t * 0.051);
+                    float4 nSampleC = SAMPLE_TEXTURE2D(_WaveNormalA, sampler_WaveNormalA, uvC);
+                    float4 fSampleB = SAMPLE_TEXTURE2D(_WaveFoamTex, sampler_WaveFoamTex, uvB * 1.45);
+                    combinedXZ += (nSampleC.rg * 2.0 - 1.0) * (_NormalStrength * 0.42 * nearDetail);
+                    fSampleB_r = fSampleB.r;
+                    fSampleB_g = fSampleB.g;
+                }
 
-                float2 combinedXZ = nA + nB + nC;
                 half3 N = normalize(half3(combinedXZ.x, 1.0h, combinedXZ.y));
 
                 half3 V = normalize(GetWorldSpaceViewDir(IN.positionWS));
@@ -224,22 +227,25 @@ Shader "EndlessInSea/URP Curved Persian Gulf Water"
                 half NdotV = saturate(dot(N, V));
 
                 // Combined organic wave height (vertex swell + dual texture height)
-                float waveHeight = saturate(IN.waveCrest * 0.45 + fSampleA.r * 0.35 + fSampleB.r * 0.25);
+                float waveHeight = saturate(IN.waveCrest * 0.45 + fSampleA.r * 0.35 + fSampleB_r * 0.25);
 
                 // 1. Base Persian Gulf water body color (deep marine navy troughs -> rich sapphire-teal slopes)
                 half3 waterBody = lerp(_DeepColor.rgb, _MidColor.rgb, (half)smoothstep(0.18, 0.85, waveHeight));
 
-                // 2. Luminous Turquoise Subsurface Scattering (sunlight shining through translucent wave crests!)
+                // 2. Luminous Turquoise Subsurface Scattering (algebraic cube avoids WebGL2 pow() cost!)
                 half3 sssDir = normalize(L + N * 0.48h);
-                half sssBack = pow(saturate(dot(V, -sssDir)), 2.8h);
+                half sssDot = saturate(dot(V, -sssDir));
+                half sssBack = sssDot * sssDot * sssDot;
                 half sssCrest = saturate((half)waveHeight * 0.85h + (1.0h - NdotV) * 0.35h);
                 half3 sssContribution = _SSSColor.rgb * (sssBack * 0.65h + (half)smoothstep(0.55, 0.95, waveHeight) * 0.38h) * sssCrest;
 
                 // Lit water body with ambient sky hemisphere bounce
                 half3 litBody = waterBody * (SampleSH(N) * 0.75h + mainLight.color * (0.38h + 0.62h * NdotL)) + sssContribution * mainLight.color;
 
-                // 3. Physically plausible Schlick Fresnel reflecting REAL HDRI Skybox clouds & bright marine sky
-                half fresnel = 0.03h + 0.97h * pow(1.0h - NdotV, 4.2h);
+                // 3. Fast Schlick Fresnel (algebraic 4th power -> zero pow() per pixel!)
+                half omv = 1.0h - NdotV;
+                half omv2 = omv * omv;
+                half fresnel = 0.03h + 0.97h * (omv2 * omv2);
                 half3 R = reflect(-V, N);
                 half3 Rsky = normalize(half3(R.x, max(0.04h, R.y), R.z));
                 half skyGrad = saturate(Rsky.y * 1.8h);
@@ -252,27 +258,35 @@ Shader "EndlessInSea/URP Curved Persian Gulf Water"
                 #endif
                 half3 surfaceColor = lerp(litBody, skyReflect, saturate(fresnel * 0.85h));
 
-                // 4. Crisp sparkling afternoon sun glints (sharp micro-facet glitter + warm broad sheen)
+                // 4. Crisp sparkling afternoon sun glints (fast squaring chain: exact pow^24 & pow^256 with ZERO pow()!)
                 half3 H = normalize(L + V);
                 half NdotH = saturate(dot(N, H));
-                half glitter = pow(NdotH, (half)_SpecularPower) * (half)_SpecularStrength;
-                half broadSheen = pow(NdotH, 24.0h) * 0.18h;
+                half nh2 = NdotH * NdotH;
+                half nh4 = nh2 * nh2;
+                half nh8 = nh4 * nh4;
+                half nh16 = nh8 * nh8;
+                half broadSheen = (nh16 * nh8) * 0.18h;
+                half nh32 = nh16 * nh16;
+                half nh64 = nh32 * nh32;
+                half nh128 = nh64 * nh64;
+                half glitter = (nh128 * nh128) * (half)_SpecularStrength;
                 surfaceColor += mainLight.color * (glitter + broadSheen) * (0.45h + 0.55h * (half)farSmooth);
 
                 // 5. Crisp organic whitecap seafoam lace on steep choppy wave peaks
-                float slopeSteepness = saturate(length(combinedXZ) * 0.85);
-                float foamLace = saturate(fSampleA.g * 0.65 + fSampleB.g * 0.55);
-                float whitecap = smoothstep(_FoamCrestThreshold, 0.98, waveHeight * 0.68 + slopeSteepness * 0.42) * foamLace;
-                whitecap *= _FoamIntensity * nearDetail;
+                float foamLace = saturate(fSampleA.g * 0.65 + fSampleB_g * 0.55);
+                float whitecap = 0.0;
+                if (nearDetail > 0.02)
+                {
+                    float slopeSteepness = saturate(length(combinedXZ) * 0.85);
+                    whitecap = smoothstep(_FoamCrestThreshold, 0.98, waveHeight * 0.68 + slopeSteepness * 0.42) * foamLace * _FoamIntensity * nearDetail;
+                }
 
-                // 6. Physically Distinct Aft Stern Wakes:
-                //    - Speedboat (vesselType=0): Wide planing Kelvin V-wake + twin-outboard churn + turning drift curve + side chine spray
-                //    - USV (vesselType=1): Razor-narrow stealth waterjet roostertail + tight low-profile V-ripples
-                //    Starts cleanly BEHIND the transom/engines (never an opaque white carpet under the hull!).
+                // 6. Physically Distinct Aft Stern Wakes (strict spatial early-out skips 95% of ocean pixels!)
                 float wakeFoam = 0.0;
                 float wakeTurquoise = 0.0;
                 float wakeSpeed = _VesselWakeData.z * _WakeEnabled;
-                if (wakeSpeed > 0.05)
+                float wakeRelZ = _VesselWakeData.y - IN.seaData.z;
+                if (wakeSpeed > 0.05 && abs(IN.seaData.x - _VesselWakeData.x) < 12.5 && wakeRelZ > -2.5 && wakeRelZ < 38.0)
                 {
                     float isUsv = _VesselWakeStyle.x;
                     float steerDrift = _VesselWakeStyle.y;
@@ -371,44 +385,51 @@ Shader "EndlessInSea/URP Curved Persian Gulf Water"
                         float isRightEdge = step(distRight, distLeft);
                         float distToEdge = min(distLeft, distRight);
 
-                        // Dynamic gentle proximity warning when player steers close to this specific lane boundary
-                        float playerX = _VesselWakeData.x;
-                        float edgeSign = lerp(-1.0, 1.0, isRightEdge);
-                        float playerProximity = saturate((playerX * edgeSign - (halfW - 4.4)) / 3.4);
-                        // Emphasize proximity glow near the player's longitudinal window
-                        float localProx = playerProximity * smoothstep(55.0, 6.0, abs(dzRel));
+                        // Early-out outside lane corridor & halo edges (skips 3 exp() + 2 sin() across open flanks!)
+                        if (distToEdge < 6.8 || abs(laneX) < halfW + 0.5)
+                        {
+                            // Dynamic gentle proximity warning when player steers close to this specific lane boundary
+                            float playerX = _VesselWakeData.x;
+                            float edgeSign = lerp(-1.0, 1.0, isRightEdge);
+                            float playerProximity = saturate((playerX * edgeSign - (halfW - 4.4)) / 3.4);
+                            float localProx = playerProximity * smoothstep(55.0, 6.0, abs(dzRel));
 
-                        // Soft glowing outer water halo + razor-clean luminous inner core ribbon (x*x avoids WebGL2 pow(neg,2) NaN!)
-                        float hNorm = distToEdge / 2.25;
-                        float cNorm = distToEdge / 0.28;
-                        float iNorm = (distToEdge - 0.65) / 0.16;
-                        float softHalo = exp(-(hNorm * hNorm));
-                        float crispCore = exp(-(cNorm * cNorm));
-                        float innerEdgeLine = exp(-(iNorm * iNorm)) * step(abs(laneX), halfW);
+                            float softHalo = 0.0;
+                            float crispCore = 0.0;
+                            float innerEdgeLine = 0.0;
+                            float flowWave = 1.0;
+                            float dashPulse = 0.0;
+                            float waveMod = 1.0;
+                            if (distToEdge < 6.8)
+                            {
+                                float hNorm = distToEdge / 2.25;
+                                float cNorm = distToEdge / 0.28;
+                                float iNorm = (distToEdge - 0.65) / 0.16;
+                                softHalo = exp(-(hNorm * hNorm));
+                                crispCore = exp(-(cNorm * cNorm));
+                                innerEdgeLine = exp(-(iNorm * iNorm)) * step(abs(laneX), halfW);
+                                flowWave = 0.68 + 0.32 * sin(sPos * 0.38 - t * 6.2);
+                                dashPulse = smoothstep(0.15, 0.88, sin(sPos * 0.55 - t * 7.8));
+                                waveMod = 0.62 + 0.52 * waveHeight + 0.18 * foamLace;
+                            }
 
-                        // Forward-flowing holographic light pulses & directional chevron shimmer along the strait
-                        float flowWave = 0.68 + 0.32 * sin(sPos * 0.38 - t * 6.2);
-                        float dashPulse = smoothstep(0.15, 0.88, sin(sPos * 0.55 - t * 7.8));
-                        float waveMod = 0.62 + 0.52 * waveHeight + 0.18 * foamLace;
+                            float corridorFloor = smoothstep(halfW + 0.5, halfW - 3.5, abs(laneX)) * 0.032 * distFarFade;
 
-                        // Ultra-subtle luminous corridor clarity inside the playable channel (guides the eye gently!)
-                        float corridorFloor = smoothstep(halfW + 0.5, halfW - 3.5, abs(laneX)) * 0.032 * distFarFade;
+                            half3 haloTint = lerp(_LaneHaloColor.rgb, _LaneWarnColor.rgb, (half)(localProx * 0.72));
+                            half3 coreTint = lerp(half3(0.76h, 0.99h, 1.0h), _LaneWarnColor.rgb * 1.25h, (half)(localProx * 0.65));
 
-                        half3 haloTint = lerp(_LaneHaloColor.rgb, _LaneWarnColor.rgb, (half)(localProx * 0.72));
-                        half3 coreTint = lerp(half3(0.76h, 0.99h, 1.0h), _LaneWarnColor.rgb * 1.25h, (half)(localProx * 0.65));
+                            float energy = (softHalo * 0.44 * flowWave * waveMod
+                                          + crispCore * (0.72 + 0.35 * dashPulse)
+                                          + innerEdgeLine * 0.32 * dashPulse)
+                                         * _LaneHaloIntensity * (1.0 + localProx * 0.55) * laneMask;
 
-                        float energy = (softHalo * 0.44 * flowWave * waveMod
-                                      + crispCore * (0.72 + 0.35 * dashPulse)
-                                      + innerEdgeLine * 0.32 * dashPulse)
-                                     * _LaneHaloIntensity * (1.0 + localProx * 0.55) * laneMask;
+                            half3 laneEmission = haloTint * (half)(softHalo * 0.48 * flowWave * waveMod * _LaneHaloIntensity * (1.0 + localProx * 0.55) * laneMask)
+                                               + coreTint * (half)((crispCore * (0.78 + 0.36 * dashPulse) + innerEdgeLine * 0.34 * dashPulse) * _LaneHaloIntensity * (1.0 + localProx * 0.50) * laneMask)
+                                               + _LaneHaloColor.rgb * (half)(corridorFloor * bayOpenFade);
 
-                        half3 laneEmission = haloTint * (half)(softHalo * 0.48 * flowWave * waveMod * _LaneHaloIntensity * (1.0 + localProx * 0.55) * laneMask)
-                                           + coreTint * (half)((crispCore * (0.78 + 0.36 * dashPulse) + innerEdgeLine * 0.34 * dashPulse) * _LaneHaloIntensity * (1.0 + localProx * 0.50) * laneMask)
-                                           + _LaneHaloColor.rgb * (half)(corridorFloor * bayOpenFade);
-
-                        // Blend cleanly without blowing out bright white daylight water
-                        surfaceColor = lerp(surfaceColor, surfaceColor * 0.62h + laneEmission, saturate((half)energy * 0.82h));
-                        surfaceColor += laneEmission * 0.36h;
+                            surfaceColor = lerp(surfaceColor, surfaceColor * 0.62h + laneEmission, saturate((half)energy * 0.82h));
+                            surfaceColor += laneEmission * 0.36h;
+                        }
                     }
                 }
 

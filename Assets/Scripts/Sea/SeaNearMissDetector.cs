@@ -21,9 +21,6 @@ public class SeaNearMissDetector : MonoBehaviour
     private WorldMovementManager worldMovement;
     private PlaneCameraController cameraController;
 
-    private Obstacle[] cachedObstacles = System.Array.Empty<Obstacle>();
-    private Missile[] cachedMissiles = System.Array.Empty<Missile>();
-    private float nextScanTime;
     private float nextTriggerAllowedTime;
     private readonly HashSet<int> awardedIds = new HashSet<int>();
 
@@ -56,7 +53,6 @@ public class SeaNearMissDetector : MonoBehaviour
     {
         awardedIds.Clear();
         nextTriggerAllowedTime = Time.time + 1.2f;
-        nextScanTime = 0f;
     }
 
     private void Update()
@@ -64,28 +60,21 @@ public class SeaNearMissDetector : MonoBehaviour
         if (GameManager.Instance == null || GameManager.Instance.State != GameState.Playing)
             return;
 
-        if (Time.time >= nextScanTime)
-        {
-            nextScanTime = Time.time + 0.45f;
-            cachedObstacles = FindObjectsByType<Obstacle>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
-            cachedMissiles = FindObjectsByType<Missile>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
-        }
-
         if (planeInteraction != null && planeInteraction.IsInvulnerable)
             return;
 
         Vector3 playerPos = transform.position;
         bool canAwardNow = Time.time >= nextTriggerAllowedTime;
 
-        CheckList(cachedObstacles, playerPos, ref canAwardNow);
-        CheckList(cachedMissiles, playerPos, ref canAwardNow);
+        CheckList(Obstacle.ActiveObstacles, playerPos, ref canAwardNow);
+        CheckList(Missile.ActiveMissiles, playerPos, ref canAwardNow);
     }
 
-    private void CheckList<T>(T[] items, Vector3 playerPos, ref bool canAwardNow) where T : Component
+    private void CheckList<T>(List<T> items, Vector3 playerPos, ref bool canAwardNow) where T : Component
     {
-        if (items == null) return;
+        if (items == null || items.Count == 0) return;
 
-        for (int i = 0; i < items.Length; i++)
+        for (int i = 0; i < items.Count; i++)
         {
             T item = items[i];
             if (item == null || !item.gameObject.activeInHierarchy)
