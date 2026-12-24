@@ -3,6 +3,7 @@ Shader "EndlessInSea/URP Storm-Run Skybox"
     Properties
     {
         _CloudsFallback ("Storm Clouds Texture", 2D) = "gray" {}
+        _BoltFallback ("Lightning Bolt Fallback", 2D) = "black" {}
     }
 
     SubShader
@@ -39,7 +40,7 @@ Shader "EndlessInSea/URP Storm-Run Skybox"
             float3 _StormStrikeDir;
             float3 _StormBeaconPos;
             float3 _StormBeamDir;
-            float3 _StormHazeColor;
+            float4 _StormHazeColor; // Already Linear via Shader.SetGlobalColor!
 
             struct Attributes
             {
@@ -52,18 +53,24 @@ Shader "EndlessInSea/URP Storm-Run Skybox"
                 float3 viewDirWS  : TEXCOORD0;
             };
 
+            // Exact Unity fast sRGB -> Linear conversion so storm-run sRGB constants match Linear URP 1:1!
+            float3 StormSrgbToLinear(float3 c)
+            {
+                float3 s = max(c, 0.0);
+                return s * (s * (s * 0.305306011 + 0.682171111) + 0.012522878);
+            }
+
             Varyings vert(Attributes IN)
             {
                 Varyings OUT;
                 OUT.viewDirWS = IN.positionOS.xyz;
-                // Render skybox infinitely far centered around camera
                 float3 worldPos = _WorldSpaceCameraPos + IN.positionOS.xyz * 800.0;
                 OUT.positionCS = TransformWorldToHClip(worldPos);
                 return OUT;
             }
 
-            // Analytical volumetric lighthouse searchlight cone (exact port of storm-run/src/sky.js!)
-            float3 EvalBeaconShaft(float3 rd, float tMax)
+            // Analytical volumetric lighthouse searchlight cone (Linear-calibrated for ACES Filmic!)
+            float3 EvalBeaconShaftLinear(float3 rd, float tMax)
             {
                 float3 oc = _WorldSpaceCameraPos - _StormBeaconPos;
                 float a = dot(oc, _StormBeamDir);
@@ -71,32 +78,36 @@ Shader "EndlessInSea/URP Storm-Run Skybox"
                 float den = max(0.0001, 1.0 - b * b);
                 float t = clamp((a * b - dot(oc, rd)) / den, 0.0, tMax);
                 float l = a + b * t;
-                float width = max(1.8, 1.8 + max(l, 0.0) * 0.056);
+                float width = max(2.0, 2.0 + max(l, 0.0) * 0.055);
                 float q = length(oc + rd * t - _StormBeamDir * l) / width;
                 float q2 = q * q;
-                float energy = (0.48 * exp(-q2 * 1.98) + 0.095 * exp(-q2 * 0.18))
+                float energy = (0.46 * exp(-q2 * 1.98) + 0.085 * exp(-q2 * 0.18))
                              * smoothstep(0.0, 10.0, l)
                              * exp(-max(l, 0.0) * 0.0028);
-                return float3(1.0, 0.866, 0.614) * energy * min(1.0, t * 0.08);
+                return float3(1.15, 0.78, 0.34) * (energy * min(1.0, t * 0.08));
             }
 
             half4 frag(Varyings IN) : SV_Target
             {
                 float3 d = normalize(IN.viewDirWS);
-                float t = (_StormMode > 0.5) ? _StormTime : _Time.y;
-                float flash = (_StormMode > 0.5) ? _StormFlash : 0.0;
-                float3 strike = (_StormMode > 0.5) ? _StormStrikeDir : normalize(float3(-0.32, 0.20, 0.92));
-                float3 haze = (_StormMode > 0.5) ? _StormHazeColor : float3(0.252, 0.317, 0.392);
+                bool stormOn = (_StormMode > 0.5);
+                float t = stormOn ? _StormTime : _Time.y;
+                float flash = stormOn ? _StormFlash : 0.0;
+                float3 strike = stormOn ? _StormStrikeDir : normalize(float3(-0.32, 0.20, 0.92));
+                float3 hazeLin = stormOn
+                    ? _StormHazeColor.rgb
+                    : StormSrgbToLinear(float3(0.252, 0.317, 0.392));
 
-                // Dual-layer domain-warped storm cloud canopy (ported from storm-run/src/sky.js!)
+                // Dual-layer domain-warped storm cloud canopy (exact port of storm-run/src/sky.js)
                 float az = atan2(d.x, max(abs(d.z), 0.0001) * (d.z >= 0.0 ? 1.0 : -1.0)) * 0.159155;
                 float h = max(0.0, d.y);
                 float2 uv = float2(0.713 + az + t * 0.0022, 0.505 + asin(min(0.999, h)) * 0.41);
 
-                float low = (_StormMode > 0.5)
+                // Always sample _CloudsFallback safely in Edit Mode and _StormCloudsTex when bound at runtime
+                float low = stormOn
                     ? SAMPLE_TEXTURE2D(_StormCloudsTex, sampler_StormCloudsTex, uv * float2(1.0, 1.16) - float2(t * 0.0036, 0.06)).g
                     : SAMPLE_TEXTURE2D(_CloudsFallback, sampler_CloudsFallback, uv * float2(1.0, 1.16) - float2(t * 0.0036, 0.06)).g;
-                float cloud = (_StormMode > 0.5)
+                float cloud = stormOn
                     ? SAMPLE_TEXTURE2D(_StormCloudsTex, sampler_StormCloudsTex, uv + float2(low - 0.5, low - 0.5) * 0.043).g
                     : SAMPLE_TEXTURE2D(_CloudsFallback, sampler_CloudsFallback, uv + float2(low - 0.5, low - 0.5) * 0.043).g;
 
@@ -105,12 +116,15 @@ Shader "EndlessInSea/URP Storm-Run Skybox"
                 float dist = length(d - strike);
                 float scatter = exp(-dist * 4.5);
 
-                float3 col = float3(0.036, 0.068, 0.122)
-                           + float3(0.20, 0.255, 0.31) * n
-                           + float3(0.23, 0.295, 0.345) * fall * (1.0 - 0.74 * n);
-                col += float3(0.68, 0.80, 1.0) * flash * (0.048 + 0.24 * n + scatter * (0.34 + 0.58 * n));
+                // Compute exact storm-run sRGB sky color first, then convert cleanly to Unity Linear space!
+                float3 skySrgb = float3(0.032, 0.059, 0.108)
+                               + float3(0.190, 0.238, 0.290) * n
+                               + float3(0.210, 0.269, 0.310) * fall * (1.0 - 0.76 * n);
+                skySrgb += float3(0.68, 0.79, 1.0) * flash * (0.042 + 0.215 * n + scatter * (0.32 + 0.56 * n));
 
-                // Procedural Forked Lightning Bolt projected into storm sky on flash!
+                float3 colLin = StormSrgbToLinear(skySrgb);
+
+                // Crisp electric HDR Forked Lightning Bolt projected into storm sky on flash!
                 if (flash > 0.015)
                 {
                     float3 strikeFlat = normalize(float3(strike.x, 0.0, strike.z));
@@ -121,18 +135,18 @@ Shader "EndlessInSea/URP Storm-Run Skybox"
                         float boltLight = SAMPLE_TEXTURE2D(_StormBoltTex, sampler_StormBoltTex, boltUV).r
                                         * smoothstep(0.0, 0.035, 1.0 - boltUV.y)
                                         * (1.0 - smoothstep(0.50, 1.0, 1.0 - boltUV.y));
-                        col += float3(0.74, 0.88, 1.0) * (boltLight * 2.15 + 0.22 * exp(-abs(x) * 26.0)) * flash;
+                        colLin += float3(0.58, 0.82, 1.35) * (boltLight * 2.6 + 0.16 * exp(-abs(x) * 26.0)) * flash;
                     }
                 }
 
-                // Smooth misty horizon blend + sweeping golden lighthouse volumetric shaft!
-                col = lerp(haze, col, smoothstep(-0.022, 0.072, d.y));
-                if (_StormMode > 0.5)
+                // Seamless horizon blend into exact Linear _StormHazeColor (zero horizon seam!)
+                colLin = lerp(hazeLin, colLin, smoothstep(-0.022, 0.075, d.y));
+                if (stormOn)
                 {
-                    col += EvalBeaconShaft(d, 900.0);
+                    colLin += EvalBeaconShaftLinear(d, 900.0);
                 }
 
-                return half4((half3)col, 1.0h);
+                return half4((half3)colLin, 1.0h);
             }
             ENDHLSL
         }

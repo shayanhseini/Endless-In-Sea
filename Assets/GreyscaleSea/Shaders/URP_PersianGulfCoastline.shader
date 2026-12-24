@@ -62,10 +62,10 @@ Shader "EndlessInSea/URP Persian Gulf Coastline"
             TEXTURE2D(_SandNormal);
             SAMPLER(sampler_SandNormal);
 
-            // Global Storm-Run atmosphere uniforms (zero cost when _StormMode == 0)
+            // Global Storm-Run atmosphere uniforms (Linear _StormHazeColor matches Unity fog!)
             float  _StormMode;
             float  _StormFlash;
-            float3 _StormHazeColor;
+            float4 _StormHazeColor;
             float3 _StormBeaconPos;
             float3 _StormBeamDir;
 
@@ -203,10 +203,12 @@ Shader "EndlessInSea/URP Persian Gulf Coastline"
                 float camDist = length(_WorldSpaceCameraPos - IN.positionWS);
                 if (_StormMode > 0.5)
                 {
-                    // Storm-Run moody wet-slate headland grade + lightning illumination + sweeping lighthouse glow!
-                    half lum = dot(color, half3(0.30h, 0.59h, 0.11h));
-                    half3 stormSlate = lerp(color, half3(lum * 0.72h, lum * 0.80h, lum * 0.92h), 0.72h);
-                    stormSlate *= (half)(0.42 + _StormFlash * 0.78);
+                    // Storm-Run wet-slate headland lighting (Linear-space calibrated — matches wide.jpg!)
+                    half lum = dot(baseAlbedo, half3(0.30h, 0.59h, 0.11h));
+                    half3 stormRock = lerp(baseAlbedo, half3(lum * 0.78h, lum * 0.85h, lum * 0.96h), 0.78h);
+                    half3 stormAmb = lerp(half3(0.020h, 0.032h, 0.048h), half3(0.055h, 0.078h, 0.105h), saturate(N.y * 0.5h + 0.5h));
+                    stormAmb *= (half)(1.0 + _StormFlash * 0.95);
+                    half3 stormSlate = stormRock * (stormAmb + mainLight.color * wrapDiff * 0.55h) + mainLight.color * wetSpec * 0.65h;
 
                     // Golden lighthouse searchlight wash across nearby cliffs
                     float3 fromBeacon = IN.positionWS - _StormBeaconPos;
@@ -214,10 +216,10 @@ Shader "EndlessInSea/URP Persian Gulf Coastline"
                     float beamHit = saturate(dot(fromBeacon / bDist, _StormBeamDir));
                     float bh4 = (beamHit * beamHit) * (beamHit * beamHit);
                     float bh16 = (bh4 * bh4) * (bh4 * bh4);
-                    stormSlate += half3(1.0h, 0.82h, 0.52h) * (half)(bh16 * bh16 * 1.45 * saturate(1.0 - bDist / 420.0));
+                    stormSlate += half3(1.10h, 0.74h, 0.32h) * (half)(bh16 * bh16 * 1.15 * saturate(1.0 - bDist / 420.0));
 
                     float stormMist = 1.0 - exp(-camDist * 0.00175);
-                    color = lerp(stormSlate, (half3)_StormHazeColor, (half)saturate(stormMist));
+                    color = lerp(stormSlate, (half3)_StormHazeColor.rgb, (half)saturate(stormMist));
                 }
                 else
                 {

@@ -23,6 +23,10 @@ Material:
   m_SavedProperties:
     serializedVersion: 3
     m_TexEnvs:
+    - _BoltFallback:
+        m_Texture: {fileID: 2800000, guid: 7b5f79c12079fb549bd85996b74223ee, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _CloudsFallback:
         m_Texture: {fileID: 2800000, guid: 80d2eb3766283e14cb1430f318a6c5c8, type: 3}
         m_Scale: {x: 1, y: 1}
