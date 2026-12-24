@@ -120,18 +120,8 @@ public static class StormRunGraphicsInstaller
         rmr.lightProbeUsage = LightProbeUsage.Off;
         rmr.reflectionProbeUsage = ReflectionProbeUsage.Off;
 
-        // Warm golden deck/stern naval lantern (casts signature golden reflection on wet hull & dark choppy wake!)
-        GameObject lanternObj = new GameObject("StormVesselWarmLantern");
-        lanternObj.transform.SetParent(ctrl.transform, false);
-        Light lanternLight = lanternObj.AddComponent<Light>();
-        lanternLight.type = LightType.Point;
-        lanternLight.color = new Color(1.0f, 0.58f, 0.20f, 1f);
-        lanternLight.intensity = 4.8f;
-        lanternLight.range = 16f;
-        lanternLight.shadows = LightShadows.None;
-
-        // Cool storm moonlight directional light
-        Color stormKeyCol = new Color(0.68f, 0.82f, 1.0f, 1f);
+        // Clean cool storm daylight/overcast directional light (keeps 4 warships crisp without fake orange glow!)
+        Color stormKeyCol = new Color(0.76f, 0.86f, 0.98f, 1f);
         Color stormHazeCol = new Color(0.252f, 0.317f, 0.392f, 1f);
         const float fogDensity = 0.00125f;
 
@@ -149,7 +139,7 @@ public static class StormRunGraphicsInstaller
         {
             mainDirLight.useColorTemperature = false;
             mainDirLight.color = stormKeyCol;
-            mainDirLight.intensity = 1.25f;
+            mainDirLight.intensity = 1.65f;
             mainDirLight.transform.rotation = Quaternion.LookRotation(new Vector3(0.42f, -0.62f, 0.66f).normalized, Vector3.up);
             EditorUtility.SetDirty(mainDirLight);
         }
@@ -186,25 +176,24 @@ public static class StormRunGraphicsInstaller
         so.FindProperty("stormRainMaterial").objectReferenceValue = rainMat;
         so.FindProperty("prebakedRainMesh").objectReferenceValue = rainMesh;
         so.FindProperty("rainObjectTransform").objectReferenceValue = rainObj.transform;
-        so.FindProperty("vesselLanternLight").objectReferenceValue = lanternLight;
         so.FindProperty("mainDirectionalLight").objectReferenceValue = mainDirLight;
         so.FindProperty("rainStrength").floatValue = 0.85f;
         so.FindProperty("stormHazeColor").colorValue = stormHazeCol;
         so.FindProperty("stormFogDensity").floatValue = fogDensity;
         so.FindProperty("stormKeyLightColor").colorValue = stormKeyCol;
-        so.FindProperty("stormKeyLightIntensity").floatValue = 1.25f;
+        so.FindProperty("stormKeyLightIntensity").floatValue = 1.65f;
         so.ApplyModifiedPropertiesWithoutUndo();
         EditorUtility.SetDirty(ctrl);
 
-        // Configure GameScene RenderSettings to match Storm-Run sky, ambient & exponential horizon mist
+        // Configure GameScene RenderSettings to match Storm-Run sky, balanced vessel readability & exponential horizon mist
         RenderSettings.skybox = skyMat;
         RenderSettings.defaultReflectionMode = DefaultReflectionMode.Skybox;
         RenderSettings.customReflectionTexture = null;
-        RenderSettings.reflectionIntensity = 0.45f;
+        RenderSettings.reflectionIntensity = 0.58f;
         RenderSettings.ambientMode = AmbientMode.Trilight;
-        RenderSettings.ambientSkyColor = new Color(0.24f, 0.34f, 0.46f, 1f);
-        RenderSettings.ambientEquatorColor = new Color(0.18f, 0.25f, 0.34f, 1f);
-        RenderSettings.ambientGroundColor = new Color(0.07f, 0.12f, 0.18f, 1f);
+        RenderSettings.ambientSkyColor = new Color(0.32f, 0.44f, 0.58f, 1f);
+        RenderSettings.ambientEquatorColor = new Color(0.24f, 0.33f, 0.44f, 1f);
+        RenderSettings.ambientGroundColor = new Color(0.10f, 0.16f, 0.24f, 1f);
         RenderSettings.fog = true;
         RenderSettings.fogMode = FogMode.Exponential;
         RenderSettings.fogColor = stormHazeCol;

@@ -233,19 +233,17 @@ public class SeaCombatHUDFeedback : MonoBehaviour
         scaler.matchWidthOrHeight = 0.5f;
 
         Sprite vignetteSprite = CreateEdgeVignetteSprite(128);
-        Sprite speedLinesSprite = CreateRadialSpeedLinesSprite(512);
         Sprite diamondSprite = CreateDiamondSprite(64);
         Sprite reticleSprite = CreateTargetBracketSprite(128);
         Sprite dotSprite = CreateCircleSprite(32);
         Sprite alertPillSprite = CreateGlassPillSprite(256, 56, new Color(1.0f, 0.32f, 0.38f, 0.95f));
         Sprite slatePillSprite = CreateGlassPillSprite(256, 48, new Color(0.55f, 0.85f, 1.0f, 0.42f));
 
-        // 1. Edge Flash Vignette + Speed Boost Shimmer Rim + Dual Radial Aerial Speed-Lines Overlay
+        // 1. Edge Flash Vignette + Subtle Boost Rim (radial anime speed lines removed cleanly!)
         edgeVignetteImg = CreateFullscreenImage("EdgeFlashVignette", vignetteSprite, Color.clear);
         boostRimImg = CreateFullscreenImage("BoostShimmerRim", vignetteSprite, Color.clear);
-        boostAirLinesA = CreateFullscreenImage("BoostAirSpeedLinesA", speedLinesSprite, Color.clear);
-        boostAirLinesB = CreateFullscreenImage("BoostAirSpeedLinesB", speedLinesSprite, Color.clear);
-        boostAirLinesB.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 11.5f);
+        boostAirLinesA = null;
+        boostAirLinesB = null;
 
         // 2. Directional Missile Warning Pill (moves smoothly Left / Right / Top-Center)
         missileSidePillObj = new GameObject("MissileThreatPill", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
@@ -464,7 +462,7 @@ public class SeaCombatHUDFeedback : MonoBehaviour
 
         if (boostRimImg != null)
         {
-            float targetA = boosting ? (0.16f + 0.06f * Mathf.Sin(Time.time * 10f)) : 0f;
+            float targetA = boosting ? (0.07f + 0.03f * Mathf.Sin(Time.time * 8f)) : 0f;
             Color cur = boostRimImg.color;
             float nextA = Mathf.Lerp(cur.a, targetA, 1f - Mathf.Exp(-8f * dt));
             boostRimImg.color = new Color(GoldBoost.r, GoldBoost.g, GoldBoost.b, nextA);

@@ -65,11 +65,10 @@ Shader "EndlessInSea/URP Curved Persian Gulf Water"
             float4 _VesselWakeData;
             float4 _VesselWakeStyle;
 
-            // Global Storm-Run Uniforms (NO lightning, NO lighthouse!)
+            // Global Storm-Run Uniforms (NO lightning, NO lighthouse, NO orange lantern!)
             float  _StormMode;
             float  _StormTime;
             float4 _StormHazeColor;   // Already Linear via Shader.SetGlobalColor!
-            float3 _StormLanternPos;
             float  _StormRainStrength;
             float  _StormFogDensity;
 
@@ -400,25 +399,20 @@ Shader "EndlessInSea/URP Curved Persian Gulf Water"
                     float3 reflSrgb = EvalStormSkySrgb((float3)Rsky, t);
                     float3 waterSrgb = lerp(deepSrgb, reflSrgb * shade, saturate(0.16 + fres * 0.78));
 
-                    // 3. Multi-scale Storm-Run lacy whitecap foam + wind-sheared foam streaks (fine cellular breakup, zero blotches!)
+                    // 3. Clean Subtle Whitecap Micro-Froth strictly on extreme breaking steep wave tips
+                    //    (NO unconditional Voronoi spiderweb veins across the dark sea, NO milky blotches on swells!)
                     float2 drift = float2(0.055, 0.123) * t;
-                    float nMacro = SAMPLE_TEXTURE2D(_WaveFoamTex, sampler_WaveFoamTex, (seaPos - drift) * 0.055).r;
-                    float bubble = SAMPLE_TEXTURE2D(_WaveFoamTex, sampler_WaveFoamTex, (seaPos - drift * 2.0) * 0.19 + nMacro * 0.082).g;
-                    float lace = SAMPLE_TEXTURE2D(_WaveFoamTex, sampler_WaveFoamTex, seaPos * 0.42 - drift * 0.7).g;
-                    float streak = SAMPLE_TEXTURE2D(_WaveFoamTex, sampler_WaveFoamTex, float2(seaPos.x - 0.39 * seaPos.y, seaPos.y - t * 1.4) * float2(0.12, 0.018) + nMacro * 0.09).r;
+                    float nMacro = SAMPLE_TEXTURE2D(_WaveFoamTex, sampler_WaveFoamTex, (seaPos - drift) * 0.075).r;
+                    float fineFroth = SAMPLE_TEXTURE2D(_WaveFoamTex, sampler_WaveFoamTex, (seaPos - drift * 1.6) * 0.28 + nMacro * 0.06).r;
 
-                    float slopeSteep = saturate(length(combinedXZ) * 0.58);
-                    float stormFoam = saturate((slopeSteep - 0.54) * 1.85 + (high - 0.68) * 1.05);
-                    stormFoam *= smoothstep(0.24, 0.72, nMacro * 0.55 + bubble * 0.65);
-                    float breaker = smoothstep(0.68, 0.96, high + (nMacro - 0.5) * 0.35) * smoothstep(0.36, 0.72, bubble * lace * 1.55);
-                    stormFoam = max(stormFoam, breaker * 0.80);
-                    stormFoam = saturate(stormFoam + (streak - 0.56) * 0.38 * smoothstep(0.42, 0.82, high) + (bubble - 0.52) * 0.22 + (lace - 0.52) * 0.20);
-                    stormFoam = stormFoam * smoothstep(0.16, 0.54, stormFoam) * (0.38 + 0.62 * nearDetail);
+                    float slopeSteep = saturate(length(combinedXZ) * 0.52);
+                    float crestGate = smoothstep(0.76, 0.98, high) * smoothstep(0.58, 0.95, slopeSteep);
+                    float stormFoam = crestGate * smoothstep(0.42, 0.85, nMacro * 0.45 + fineFroth * 0.70) * 0.34 * nearDetail;
 
-                    // Aerated turquoise wake wash + Storm-Run lacy sea-foam
-                    waterSrgb = lerp(waterSrgb, float3(0.06, 0.24, 0.28) * 0.78, wakeTurquoise * 0.82);
-                    float totalFoam = saturate(stormFoam * 0.80 + wakeFoam * 0.88);
-                    float3 milkSrgb = float3(0.54, 0.66, 0.74) * 0.68 * (0.64 + 0.56 * lace) * (0.74 + 0.28 * high);
+                    // Clean aerated marine wake wash + cool white-silver sea-foam (NO orange stern fire glow!)
+                    waterSrgb = lerp(waterSrgb, float3(0.06, 0.24, 0.28) * 0.82, wakeTurquoise * 0.80);
+                    float totalFoam = saturate(stormFoam + wakeFoam * 0.82);
+                    float3 milkSrgb = float3(0.46, 0.58, 0.68) * 0.72 * (0.76 + 0.26 * high);
                     waterSrgb = lerp(waterSrgb, milkSrgb, totalFoam);
 
                     // Raindrop surface ripple glints near camera
@@ -431,7 +425,7 @@ Shader "EndlessInSea/URP Curved Persian Gulf Water"
                     // Convert balanced Storm-Run surface cleanly into Unity Linear space!
                     float3 colLin = StormSrgbToLinear(waterSrgb);
 
-                    // 4. Subtle cool moonlight / cloud-break facet sparkle across choppy waves
+                    // 4. Crisp cool moonlight / cloud-break facet sparkle across choppy waves
                     half3 H = normalize(L + V);
                     float NdotH = saturate(dot(N, H));
                     float nh2 = NdotH * NdotH;
@@ -439,24 +433,7 @@ Shader "EndlessInSea/URP Curved Persian Gulf Water"
                     float nh8 = nh4 * nh4;
                     float nh16 = nh8 * nh8;
                     float nh64 = (nh16 * nh16) * (nh16 * nh16);
-                    colLin += (float3)mainLight.color * (nh64 * nh64 * 0.45 + nh16 * nh8 * 0.04) * (0.45 + 0.55 * farSmooth);
-
-                    // 5. Warm Golden Vessel Stern Lantern Reflection dancing in the frothy wake!
-                    if (_WakeEnabled > 0.5h)
-                    {
-                        float3 toLantern = _StormLanternPos - IN.positionWS;
-                        float lDist2 = dot(toLantern, toLantern);
-                        if (lDist2 < 360.0)
-                        {
-                            float3 lDir = toLantern * rsqrt(max(lDist2, 0.01));
-                            float lDot = saturate(dot(lDir, (float3)R));
-                            float l2 = lDot * lDot;
-                            float l8 = (l2 * l2) * (l2 * l2);
-                            float l32 = (l8 * l8) * (l8 * l8);
-                            float lanternGlow = (0.10 + l32 * l8 * 2.8 + totalFoam * 0.30) / (1.0 + lDist2 * 0.095);
-                            colLin += float3(1.25, 0.38, 0.06) * lanternGlow;
-                        }
-                    }
+                    colLin += (float3)mainLight.color * (nh64 * nh64 * 0.52 + nh16 * nh8 * 0.045) * (0.45 + 0.55 * farSmooth);
 
                     surfaceColor = (half3)colLin;
                 }

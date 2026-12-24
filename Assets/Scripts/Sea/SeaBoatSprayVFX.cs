@@ -74,12 +74,10 @@ public class SeaBoatSprayVFX : MonoBehaviour
     public void EmitBoostSurgeBurst()
     {
         if (!initialized) return;
-        if (boostAirStreaks != null)
-            boostAirStreaks.Emit(32);
-        if (boostSlipstreamLeft != null)
-            boostSlipstreamLeft.Emit(10);
-        if (boostSlipstreamRight != null)
-            boostSlipstreamRight.Emit(10);
+        // Boost aerial speed streaks disabled cleanly; boost feedback uses physical water spray + FOV + audio
+        if (bowSprayLeft != null) bowSprayLeft.Emit(8);
+        if (bowSprayRight != null) bowSprayRight.Emit(8);
+        if (sternRoosterMist != null) sternRoosterMist.Emit(12);
     }
 
     private void InitializeIfNeeded()
@@ -388,21 +386,11 @@ public class SeaBoatSprayVFX : MonoBehaviour
         SetRate(bowSprayRight, bowBase + rightCarveBoost);
         SetRate(sternRoosterMist, 16.5f * sternFactor * speedNorm * (boosting ? 1.75f : 1f));
 
-        // Smooth ramp for 3D aerial wind-streaks strictly during Speed Boost!
-        float targetBoost = boosting ? 1f : 0f;
-        float rateLerp = boosting ? 12f : 5.5f;
-        boostAirBlend = Mathf.Lerp(boostAirBlend, targetBoost, 1f - Mathf.Exp(-rateLerp * Time.deltaTime));
-
-        if (boostAirStreaks != null)
-        {
-            // Keep wind tunnel upright relative to world horizon even when boat rolls in a turn
-            boostAirStreaks.transform.rotation = Quaternion.identity;
-            SetRate(boostAirStreaks, boostAirBlend > 0.03f ? (92f * boostAirBlend) : 0f);
-        }
-        if (boostSlipstreamLeft != null)
-            SetRate(boostSlipstreamLeft, boostAirBlend > 0.03f ? (28f * boostAirBlend) : 0f);
-        if (boostSlipstreamRight != null)
-            SetRate(boostSlipstreamRight, boostAirBlend > 0.03f ? (28f * boostAirBlend) : 0f);
+        // Keep aerial boost speed streaks disabled cleanly (boost feel uses physical water spray + FOV + engine surge)
+        boostAirBlend = 0f;
+        if (boostAirStreaks != null) SetRate(boostAirStreaks, 0f);
+        if (boostSlipstreamLeft != null) SetRate(boostSlipstreamLeft, 0f);
+        if (boostSlipstreamRight != null) SetRate(boostSlipstreamRight, 0f);
     }
 
     /// <summary>Blasts a crisp physical 3D white-water splash plume when hull skims a wave or carves hard.</summary>
