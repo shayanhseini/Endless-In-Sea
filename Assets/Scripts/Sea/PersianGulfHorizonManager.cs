@@ -95,7 +95,6 @@ public class PersianGulfHorizonManager : MonoBehaviour
 
         EnsureInfiniteOceanHorizon();
         ExtendCameraFarView();
-        StormRunAtmosphereController.EnsureInstance();
         SpawnLivingPersianGulfAtmosphere();
         RegisterHorizonShippingVessels();
     }
@@ -237,7 +236,7 @@ public class PersianGulfHorizonManager : MonoBehaviour
             }
         }
 
-        // Only apply sunny daytime linear fog when Storm-Run Atmosphere is not active
+        // Smooth Persian Gulf horizon haze — skip overwriting overcast fog when Storm Sky is active!
         if (!StormRunAtmosphereController.IsStormActive && FindFirstObjectByType<StormRunAtmosphereController>() == null)
         {
             RenderSettings.fog = true;
