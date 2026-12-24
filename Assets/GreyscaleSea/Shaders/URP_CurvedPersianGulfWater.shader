@@ -321,7 +321,7 @@ Shader "EndlessInSea/URP Curved Persian Gulf Water"
                     whitecap = peakMask * _FoamIntensity * nearDetail;
                 }
 
-                // 6. Physically Distinct Aft Stern Wakes + Natural Hull Contact Grounding
+                // 6. Physically Distinct Aft Stern Wakes
                 float wakeFoam = 0.0;
                 float wakeTurquoise = 0.0;
                 float wakeSpeed = _VesselWakeData.z * _WakeEnabled;
@@ -333,12 +333,6 @@ Shader "EndlessInSea/URP Curved Persian Gulf Water"
                     float sternOffset = max(1.6, _VesselWakeStyle.z);
                     float slamBoost = _VesselWakeStyle.w;
                     float halfBeam = max(0.65, _VesselWakeData.w);
-
-                    // Soft hull contact shadow directly under the vessel (grounds the hull naturally in 3D swells!)
-                    float hx = (IN.seaData.x - _VesselWakeData.x) * 0.62;
-                    float hz = (IN.seaData.z - _VesselWakeData.y) * 0.24;
-                    float hullContact = length(float2(hx, hz));
-                    surfaceColor *= (half)(0.68 + 0.32 * smoothstep(0.65, 1.45, hullContact));
 
                     float aftDist = (_VesselWakeData.y - sternOffset) - IN.seaData.z;
 
