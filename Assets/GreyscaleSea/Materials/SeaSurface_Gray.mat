@@ -138,7 +138,7 @@ Material:
     - _LaneHaloEnabled: 1
     - _LaneHaloIntensity: 1.15
     - _Metallic: 0.05
-    - _NormalStrength: 1.35
+    - _NormalStrength: 1.15
     - _OcclusionStrength: 1
     - _Parallax: 0.005
     - _QueueOffset: 0

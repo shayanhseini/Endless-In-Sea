@@ -236,12 +236,15 @@ public class PersianGulfHorizonManager : MonoBehaviour
             }
         }
 
-        // Clean sunlit Persian Gulf horizon haze (crystal clear foreground, seamless sky-horizon blend)
-        RenderSettings.fog = true;
-        RenderSettings.fogMode = FogMode.Linear;
-        RenderSettings.fogColor = new Color(0.75f, 0.83f, 0.90f, 1f);
-        RenderSettings.fogStartDistance = 420f;
-        RenderSettings.fogEndDistance = 2100f;
+        // Clean sunlit Persian Gulf horizon haze — skip overwriting storm fog when Storm-Run mode is active!
+        if (!StormRunAtmosphereController.IsStormActive && FindFirstObjectByType<StormRunAtmosphereController>() == null)
+        {
+            RenderSettings.fog = true;
+            RenderSettings.fogMode = FogMode.Linear;
+            RenderSettings.fogColor = new Color(0.75f, 0.83f, 0.90f, 1f);
+            RenderSettings.fogStartDistance = 420f;
+            RenderSettings.fogEndDistance = 2100f;
+        }
     }
 
     private void LateUpdate()

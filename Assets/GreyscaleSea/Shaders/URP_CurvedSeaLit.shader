@@ -50,6 +50,11 @@ Shader "EndlessInSea/URP Curved Sea Lit"
             float4 _WorldCurveGeo;
             float4 _WorldCurveShape;
 
+            // Global Storm-Run atmosphere uniforms (NO lightning, NO lighthouse!)
+            float  _StormMode;
+            float4 _StormHazeColor;
+            float  _StormFogDensity;
+
             TEXTURE2D(_BaseMap);
             SAMPLER(sampler_BaseMap);
             TEXTURE2D(_BumpMap);
@@ -167,27 +172,46 @@ Shader "EndlessInSea/URP Curved Sea Lit"
                 half NdotL = saturate(rawNdotL);
                 half wrapDiffuse = lerp(NdotL, saturate((rawNdotL + 0.28h) / 1.28h), 0.35h);
 
-                // Bright sunlit Persian Gulf hemisphere ambient + real HDRI cubemap reflections
-                half3 skyHemi = lerp(half3(0.32h, 0.50h, 0.60h), half3(0.76h, 0.86h, 0.96h), saturate(N.y * 0.5h + 0.5h));
-                half3 ambient = max(SampleSH(N), skyHemi * 0.88h) * albedo;
-
+                // Lighting & Environment Reflections (adapts cleanly to Storm-Run Rain Squall vs Daytime!)
                 half3 R = reflect(-V, N);
                 half fresnel = pow(1.0h - saturate(dot(N, V)), 4.0h);
-                half3 skyGrad = lerp(half3(0.42h, 0.62h, 0.74h), half3(0.82h, 0.90h, 0.98h), saturate(R.y * 0.5h + 0.5h));
-                #ifdef _SKYCUBE
-                half mip = (1.0h - smoothness) * 4.5h;
-                half3 skyEnv = SAMPLE_TEXTURECUBE_LOD(_SkyCube, sampler_SkyCube, R, mip).rgb;
-                skyEnv = lerp(skyGrad, clamp(skyEnv, 0.15h, 2.2h), 0.75h);
-                #else
-                half3 skyEnv = skyGrad;
-                #endif
-                half3 envRefl = skyEnv * lerp(half3(0.24h, 0.24h, 0.24h), albedo, metallic) * (smoothness * 0.40h + fresnel * smoothness * 0.34h);
+
+                half3 ambient;
+                half3 envRefl;
+                half wetSpecBoost = 1.0h;
+
+                if (_StormMode > 0.5)
+                {
+                    // Moody Linear-space storm twilight ambient & wet rain-slick sky reflection
+                    half3 stormHemi = lerp(half3(0.022h, 0.036h, 0.052h), half3(0.076h, 0.108h, 0.150h), saturate(N.y * 0.5h + 0.5h));
+                    ambient = stormHemi * albedo;
+
+                    half3 stormSkyRefl = lerp(half3(0.028h, 0.046h, 0.068h), half3(0.092h, 0.135h, 0.188h), saturate(R.y * 0.65h + 0.35h));
+                    half wetSmooth = max(smoothness, 0.42h);
+                    envRefl = stormSkyRefl * lerp(half3(0.28h, 0.28h, 0.28h), albedo, metallic) * (wetSmooth * 0.42h + fresnel * wetSmooth * 0.55h);
+                    wetSpecBoost = 1.35h;
+                }
+                else
+                {
+                    half3 skyHemi = lerp(half3(0.32h, 0.50h, 0.60h), half3(0.76h, 0.86h, 0.96h), saturate(N.y * 0.5h + 0.5h));
+                    ambient = max(SampleSH(N), skyHemi * 0.88h) * albedo;
+
+                    half3 skyGrad = lerp(half3(0.42h, 0.62h, 0.74h), half3(0.82h, 0.90h, 0.98h), saturate(R.y * 0.5h + 0.5h));
+                    #ifdef _SKYCUBE
+                    half mip = (1.0h - smoothness) * 4.5h;
+                    half3 skyEnv = SAMPLE_TEXTURECUBE_LOD(_SkyCube, sampler_SkyCube, R, mip).rgb;
+                    skyEnv = lerp(skyGrad, clamp(skyEnv, 0.15h, 2.2h), 0.75h);
+                    #else
+                    half3 skyEnv = skyGrad;
+                    #endif
+                    envRefl = skyEnv * lerp(half3(0.24h, 0.24h, 0.24h), albedo, metallic) * (smoothness * 0.40h + fresnel * smoothness * 0.34h);
+                }
 
                 // Diffuse + Blinn-Phong specular scaled by Smoothness & Metallic
                 half3 diffuse = albedo * mainLight.color * wrapDiffuse;
                 half3 H = normalize(L + V);
                 half specPow = exp2(1.0h + smoothness * 8.0h);
-                half spec = pow(saturate(dot(N, H)), specPow) * (smoothness * 0.65h + metallic * 0.42h);
+                half spec = pow(saturate(dot(N, H)), specPow) * (smoothness * 0.65h + metallic * 0.42h) * wetSpecBoost;
                 half3 specColor = lerp(half3(1.0h, 1.0h, 1.0h), albedo, metallic);
                 half3 specular = mainLight.color * specColor * spec * NdotL;
 
@@ -197,7 +221,18 @@ Shader "EndlessInSea/URP Curved Sea Lit"
                 #endif
 
                 half3 color = ambient + envRefl + diffuse * (1.0h - metallic * 0.26h) + specular + emission;
-                color = MixFog(color, IN.fogFactor);
+
+                if (_StormMode > 0.5)
+                {
+                    float camDist = length(_WorldSpaceCameraPos - IN.positionWS);
+                    float fogDens = max(0.0008, _StormFogDensity);
+                    float stormMist = 1.0 - exp(-camDist * fogDens);
+                    color = lerp(color, (half3)_StormHazeColor.rgb, (half)saturate(stormMist));
+                }
+                else
+                {
+                    color = MixFog(color, IN.fogFactor);
+                }
 
                 return half4(color, 1.0h);
             }
