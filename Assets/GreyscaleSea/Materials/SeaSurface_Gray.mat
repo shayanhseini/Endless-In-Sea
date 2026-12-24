@@ -86,6 +86,10 @@ Material:
         m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _StormCloudsFallback:
+        m_Texture: {fileID: 2800000, guid: 80d2eb3766283e14cb1430f318a6c5c8, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _WaveFoamTex:
         m_Texture: {fileID: 2800000, guid: 1e188c83bdf1d8543a851e32f2acec80, type: 3}
         m_Scale: {x: 1, y: 1}
@@ -125,7 +129,7 @@ Material:
     - _DstBlendAlpha: 0
     - _EnvironmentReflections: 1
     - _FoamCrestThreshold: 0.74
-    - _FoamIntensity: 0.55
+    - _FoamIntensity: 0.68
     - _FoamThreshold: 0.86
     - _GlossMapScale: 0
     - _Glossiness: 0.55
@@ -134,7 +138,7 @@ Material:
     - _LaneHaloEnabled: 1
     - _LaneHaloIntensity: 1.15
     - _Metallic: 0.05
-    - _NormalStrength: 1.35
+    - _NormalStrength: 1.2
     - _OcclusionStrength: 1
     - _Parallax: 0.005
     - _QueueOffset: 0

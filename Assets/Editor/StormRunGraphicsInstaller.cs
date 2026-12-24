@@ -15,6 +15,7 @@ public static class StormRunGraphicsInstaller
     private const string SkyMatPath = "Assets/StormRun/Materials/StormRun_Skybox.mat";
     private const string RainMatPath = "Assets/StormRun/Materials/StormRun_DrivingRain.mat";
     private const string RainMeshPath = "Assets/StormRun/StormRunDrivingRain.asset";
+    private const string WaterMatPath = "Assets/GreyscaleSea/Materials/SeaSurface_Gray.mat";
     private const string OriginalSkyCubePath = "Assets/Enviroment/Skybox/kloppenheim_06_puresky_4k.hdr";
     private const string ScenePath = "Assets/Scenes/GameScene.unity";
 
@@ -55,6 +56,16 @@ public static class StormRunGraphicsInstaller
 
         Mesh rainMesh = AssetDatabase.LoadAssetAtPath<Mesh>(RainMeshPath);
         Cubemap origCube = AssetDatabase.LoadAssetAtPath<Cubemap>(OriginalSkyCubePath);
+
+        // Bind storm_clouds.jpg directly onto SeaSurface_Gray.mat so Edit Mode & Play Mode sky reflections match 100%!
+        Material seaMat = AssetDatabase.LoadAssetAtPath<Material>(WaterMatPath);
+        if (seaMat != null && cloudsTex != null && seaMat.HasProperty("_StormCloudsFallback"))
+        {
+            seaMat.SetTexture("_StormCloudsFallback", cloudsTex);
+            seaMat.SetFloat("_NormalStrength", 1.20f);
+            seaMat.SetFloat("_FoamIntensity", 0.68f);
+            EditorUtility.SetDirty(seaMat);
+        }
 
         var scene = EditorSceneManager.GetActiveScene();
         if (scene.path != ScenePath)
@@ -137,15 +148,15 @@ public static class StormRunGraphicsInstaller
         RenderSettings.ambientGroundColor = new Color(0.16f, 0.24f, 0.30f, 1f);
         RenderSettings.fog = true;
         RenderSettings.fogMode = FogMode.Linear;
-        RenderSettings.fogColor = new Color(0.50f, 0.59f, 0.68f, 1f);
-        RenderSettings.fogStartDistance = 260f;
-        RenderSettings.fogEndDistance = 1850f;
+        RenderSettings.fogColor = new Color(0.24f, 0.33f, 0.43f, 1f);
+        RenderSettings.fogStartDistance = 1250f;
+        RenderSettings.fogEndDistance = 2750f;
 
         EditorSceneManager.MarkSceneDirty(scene);
         EditorSceneManager.SaveScene(scene);
         AssetDatabase.SaveAssets();
 
-        Debug.Log("[StormRunInstaller] Kept ONLY Storm Sky + Driving Rain, removed Lighthouse/Lantern, and restored original Persian Gulf sea!");
+        Debug.Log("[StormRunInstaller] Applied clear horizon-only fog, restored 5-band swell + physical storm-run water logic, Storm Sky & Driving Rain!");
     }
 
     private static void DestroyChildIfExists(Transform parent, string childName)

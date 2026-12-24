@@ -117,8 +117,8 @@ Shader "EndlessInSea/URP Storm-Run Skybox"
                     }
                 }
 
-                // Seamless blend into scene linear fog color right at the sea horizon
-                colLin = lerp(hazeLin, colLin, smoothstep(-0.015, 0.095, d.y));
+                // Tight, crisp horizon seam blend ONLY at the very edge of the sea (no milky grey fog band!)
+                colLin = lerp(hazeLin, colLin, smoothstep(-0.008, 0.042, d.y));
                 return half4((half3)colLin, 1.0h);
             }
             ENDHLSL

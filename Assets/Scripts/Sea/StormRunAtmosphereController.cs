@@ -25,7 +25,9 @@ public class StormRunAtmosphereController : MonoBehaviour
 
     [Header("Storm Rain & Lighting Settings")]
     [SerializeField] private float rainStrength = 0.85f;
-    [SerializeField] private Color overcastFogColor = new Color(0.50f, 0.59f, 0.68f, 1f);
+    [SerializeField] private Color horizonEdgeColor = new Color(0.24f, 0.33f, 0.43f, 1f);
+    [SerializeField] private float fogStartDistance = 1250f;
+    [SerializeField] private float fogEndDistance = 2750f;
     [SerializeField] private float baseLightIntensity = 1.65f;
     [SerializeField] private bool enableThunderAudio = true;
 
@@ -226,14 +228,14 @@ public class StormRunAtmosphereController : MonoBehaviour
         float bearing = LightningBearings[burstIdx];
         Vector3 strikeDir = new Vector3(Mathf.Sin(bearing), 0.205f, Mathf.Cos(bearing)).normalized;
 
-        // Keep original smooth Linear fog range (260..1850m) tinted cleanly to match the storm sky horizon!
-        Color fogCol = overcastFogColor + new Color(0.20f, 0.23f, 0.27f, 0f) * (flash * 0.55f);
+        // Ultra-far horizon-only blend (ZERO fog from 0..1250m so islands, ships & ocean stay 100% crisp!)
+        Color fogCol = horizonEdgeColor + new Color(0.14f, 0.17f, 0.21f, 0f) * (flash * 0.45f);
         fogCol.a = 1f;
         RenderSettings.fog = true;
         RenderSettings.fogMode = FogMode.Linear;
         RenderSettings.fogColor = fogCol;
-        RenderSettings.fogStartDistance = 260f;
-        RenderSettings.fogEndDistance = 1850f;
+        RenderSettings.fogStartDistance = fogStartDistance;
+        RenderSettings.fogEndDistance = fogEndDistance;
 
         if (mainDirectionalLight != null)
         {
