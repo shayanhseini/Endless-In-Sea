@@ -1,7 +1,7 @@
 # Graph Report - Scripts  (2026-12-24)
 
 ## Corpus Check
-- 77 files · ~61,066 words
+- 77 files · ~61,072 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 97 file(s) not represented in the graph (top: .meta 97)
 - WARNING: 97 of 174 files seen (56%) have no supported extractor and are missing from this graph entirely. It may look complete while representing only part of the codebase.
@@ -12,7 +12,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `37180705`
+- Built from commit: `d1e1f9ab`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 

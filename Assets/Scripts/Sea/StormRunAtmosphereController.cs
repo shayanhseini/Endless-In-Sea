@@ -23,11 +23,12 @@ public class StormRunAtmosphereController : MonoBehaviour
     [SerializeField] private Light mainDirectionalLight;
 
     [Header("Storm Rain & Lighting Settings")]
-    [SerializeField] private float rainStrength = 0.85f;
-    [SerializeField] private Color horizonEdgeColor = new Color(0.24f, 0.33f, 0.43f, 1f);
+    [SerializeField] private float rainStrength = 0.72f;
+    [SerializeField] private Color horizonEdgeColor = new Color(0.56f, 0.78f, 0.93f, 1f);
     [SerializeField] private float fogStartDistance = 1250f;
     [SerializeField] private float fogEndDistance = 2750f;
-    [SerializeField] private float baseLightIntensity = 1.65f;
+    [SerializeField] private float baseLightIntensity = 2.25f;
+    [SerializeField] private Color daylightSunColor = new Color(1.0f, 0.97f, 0.92f, 1f);
 
     private static readonly int StormModeId = Shader.PropertyToID("_StormMode");
     private static readonly int StormTimeId = Shader.PropertyToID("_StormTime");
@@ -165,7 +166,7 @@ public class StormRunAtmosphereController : MonoBehaviour
         if (mainDirectionalLight != null)
         {
             mainDirectionalLight.useColorTemperature = false;
-            mainDirectionalLight.color = new Color(0.84f, 0.90f, 0.98f, 1f);
+            mainDirectionalLight.color = daylightSunColor;
             mainDirectionalLight.intensity = baseLightIntensity;
         }
 

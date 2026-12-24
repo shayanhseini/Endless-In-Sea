@@ -206,21 +206,29 @@ Shader "EndlessInSea/URP Curved Persian Gulf Water"
                 return float4(w.x, w.y, w.z, saturate(pinch));
             }
 
-            // Live animated Storm-Run cloud sky reflection (Linear space)
-            half3 EvalStormSkyReflection(half3 d, float t)
+            // Live animated Daylight Persian Gulf cloud sky reflection (Linear space — synced 1:1 with Skybox!)
+            half3 EvalStormSkyReflection(half3 d, float t, half3 sunDir)
             {
                 float az = atan2(d.x, max(abs(d.z), 0.0001) * (d.z >= 0.0 ? 1.0 : -1.0)) * 0.159155;
                 float h = max(0.0, d.y);
                 float2 uv = float2(0.713 + az + t * 0.0022, 0.505 + asin(min(0.999, h)) * 0.41);
                 float low = SAMPLE_TEXTURE2D_LOD(_StormCloudsFallback, sampler_StormCloudsFallback, uv * float2(1.0, 1.16) - float2(t * 0.0036, 0.06), 1.5).g;
                 float cloud = SAMPLE_TEXTURE2D_LOD(_StormCloudsFallback, sampler_StormCloudsFallback, uv + float2(low - 0.5, low - 0.5) * 0.043, 1.5).g;
-                float n = smoothstep(0.285, 0.81, cloud * 0.74 + low * 0.26);
-                float fall = exp(-h * 5.2);
 
-                float3 skySrgb = float3(0.075, 0.125, 0.195)
-                               + float3(0.235, 0.295, 0.365) * n
-                               + float3(0.275, 0.355, 0.430) * fall * (1.0 - 0.68 * n);
-                return (half3)FastSrgbToLinear(skySrgb);
+                float cloudDensity = cloud * 0.72 + low * 0.28;
+                float n = smoothstep(0.28, 0.82, cloudDensity);
+                float thick = smoothstep(0.54, 0.94, cloud);
+                float fall = exp(-h * 4.2);
+
+                float3 skyBlue = lerp(float3(0.54, 0.79, 0.95), float3(0.18, 0.48, 0.84), saturate(pow(h, 0.55)));
+                float3 cloudLit = lerp(float3(0.86, 0.92, 0.98), float3(0.44, 0.58, 0.74), thick * 0.72);
+                float3 skySrgb = lerp(skyBlue, cloudLit, n * 0.78);
+
+                float sunDot = saturate(dot((float3)d, (float3)sunDir));
+                skySrgb += float3(1.0, 0.95, 0.84) * (pow(sunDot, 6.0) * 0.20) * (1.0 - thick * 0.45);
+                skySrgb = lerp(skySrgb, float3(0.58, 0.80, 0.94), fall * 0.50);
+
+                return (half3)FastSrgbToLinear(saturate(skySrgb));
             }
 
             // Subtle animated raindrop impact ripple rings on near water surface (from storm-run/water.js!)
@@ -311,38 +319,38 @@ Shader "EndlessInSea/URP Curved Persian Gulf Water"
                 float high = saturate(IN.waveInfo.x * 0.52 + fSampleA.r * 0.28 + fSampleB_r * 0.24);
                 float crestPinch = IN.waveInfo.y;
 
-                // 1. Physical Beer-Lambert Water Body (keeps rising swells rich deep sapphire-marine — NEVER milky/washed out!)
-                half3 waterBody = lerp(_DeepColor.rgb, _MidColor.rgb, (half)smoothstep(0.24, 0.92, high) * 0.78h);
-                half waveShade = (half)(0.78 + 0.22 * high);
+                // 1. Vibrant Persian Gulf Sapphire-Turquoise Water Body (rich, luminous, TV-ready depth!)
+                half3 waterBody = lerp(_DeepColor.rgb, _MidColor.rgb, (half)smoothstep(0.18, 0.88, high) * 0.86h);
+                half waveShade = (half)(0.84 + 0.20 * high);
 
-                // 2. Physical Schlick Fresnel (F0=0.028, glassy dark-ocean grazing reflection of storm clouds)
+                // 2. Physical Schlick Fresnel (luminous azure sky grazing reflection while preserving rich sea color)
                 half omv = 1.0h - NdotV;
                 half omv2 = omv * omv;
-                half fresnel = 0.028h + 0.96h * (omv2 * omv2 * sqrt(max(omv, 0.0001h)));
+                half fresnel = 0.025h + 0.94h * (omv2 * omv2 * sqrt(max(omv, 0.0001h)));
 
-                // 3. Subtle Physical Subsurface Scattering ONLY on thin backlit wave tips (never floods broad hills cyan!)
+                // 3. Jewel Emerald-Turquoise Subsurface Sunlight Scattering through steep translucent wave crests
                 half3 sssDir = normalize(L + N * 0.45h);
                 half sssDot = saturate(dot(V, -sssDir));
                 half sssBack = sssDot * sssDot * sssDot;
-                float peakMask = smoothstep(0.68, 0.98, high) * smoothstep(0.45, 0.92, crestPinch);
-                half3 sssContribution = _SSSColor.rgb * (sssBack * 0.26h + (half)peakMask * 0.16h) * (1.0h - fresnel * 0.78h);
+                float peakMask = smoothstep(0.58, 0.96, high) * smoothstep(0.38, 0.90, crestPinch);
+                half3 sssContribution = _SSSColor.rgb * (sssBack * 0.34h + (half)peakMask * 0.24h) * (1.0h - fresnel * 0.72h);
 
-                half3 litBody = waterBody * (SampleSH(N) * 0.56h + mainLight.color * (0.28h + 0.72h * NdotL)) * waveShade
-                              + sssContribution * (mainLight.color * 0.70h + 0.15h);
+                half3 litBody = waterBody * (SampleSH(N) * 0.68h + mainLight.color * (0.34h + 0.66h * NdotL)) * waveShade
+                              + sssContribution * (mainLight.color * 0.76h + 0.20h);
 
-                // 4. Live Reflection of the Animated Storm Sky Dome (blended cleanly with Fresnel)
+                // 4. Live Reflection of the Vibrant Daylight Cloud Sky Dome (blended cleanly with Fresnel)
                 half3 R = reflect(-V, N);
                 half3 Rsky = normalize(half3(R.x, abs(R.y) + 0.025h, R.z));
-                half3 stormSkyRefl = EvalStormSkyReflection(Rsky, (_StormMode > 0.5) ? _StormTime : t);
+                half3 stormSkyRefl = EvalStormSkyReflection(Rsky, (_StormMode > 0.5) ? _StormTime : t, L);
 
                 #ifdef _SKYCUBE
-                half3 cubeEnv = SAMPLE_TEXTURECUBE_LOD(_SkyCube, sampler_SkyCube, Rsky, 1.5h).rgb * 0.48h;
-                half3 skyReflect = lerp(cubeEnv, stormSkyRefl, (_StormMode > 0.5) ? 0.88h : 0.25h);
+                half3 cubeEnv = SAMPLE_TEXTURECUBE_LOD(_SkyCube, sampler_SkyCube, Rsky, 1.5h).rgb * 0.72h;
+                half3 skyReflect = lerp(cubeEnv, stormSkyRefl, (_StormMode > 0.5) ? 0.82h : 0.25h);
                 #else
                 half3 skyReflect = stormSkyRefl;
                 #endif
 
-                half3 surfaceColor = lerp(litBody, skyReflect * waveShade, saturate(0.12h + fresnel * 0.84h));
+                half3 surfaceColor = lerp(litBody, skyReflect * (0.86h + 0.14h * waveShade), saturate(0.10h + fresnel * 0.72h));
 
                 // 5. Crisp Specular Highlights (sharp wave glints across facets)
                 half3 H = normalize(L + V);

@@ -15,14 +15,14 @@ RenderSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 10
   m_Fog: 1
-  m_FogColor: {r: 0.24, g: 0.33, b: 0.43, a: 1}
+  m_FogColor: {r: 0.56, g: 0.78, b: 0.93, a: 1}
   m_FogMode: 1
   m_FogDensity: 0.00175
   m_LinearFogStart: 1250
   m_LinearFogEnd: 2750
-  m_AmbientSkyColor: {r: 0.42, g: 0.52, b: 0.64, a: 1}
-  m_AmbientEquatorColor: {r: 0.32, g: 0.42, b: 0.52, a: 1}
-  m_AmbientGroundColor: {r: 0.16, g: 0.24, b: 0.3, a: 1}
+  m_AmbientSkyColor: {r: 0.58, g: 0.76, b: 0.94, a: 1}
+  m_AmbientEquatorColor: {r: 0.46, g: 0.64, b: 0.78, a: 1}
+  m_AmbientGroundColor: {r: 0.18, g: 0.36, b: 0.46, a: 1}
   m_AmbientIntensity: 1.15
   m_AmbientMode: 1
   m_SubtractiveShadowColor: {r: 0.42, g: 0.478, b: 0.627, a: 1}
@@ -35,7 +35,7 @@ RenderSettings:
   m_DefaultReflectionMode: 1
   m_DefaultReflectionResolution: 256
   m_ReflectionBounces: 1
-  m_ReflectionIntensity: 0.85
+  m_ReflectionIntensity: 1.05
   m_CustomReflection: {fileID: 8900000, guid: c00a2b2f0f498de4287ed3cc5b35f554, type: 3}
   m_Sun: {fileID: 410087040}
   m_UseRadianceAmbientProbe: 0
@@ -9339,8 +9339,8 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\uFED7\uFE8E\uFBFE\uFED6 \uFE97\uFEE8\uFEAA\uFEAD\uFEED \xB7 \uFEB3\uFEAE\uFBFE\uFECA
-    \uFEED \uFEA9\uFEAD\uFBFE\uFED4\uFE96"
+  m_text: "\uFE97\uFEE8\uFEAA\uFEAD\uFEED \uFEB3\uFE92\uFB8F \xB7 \uFEA9\uFEAD\uFBFE\uFED4\uFE96
+    \uFEED \uFB58\uFEAE\uFEB5 \uFEAD\uFEED\uFBFC \uFEE3\uFEEE\uFE9D"
   m_isRightToLeft: 1
   m_fontAsset: {fileID: 11400000, guid: f00121ff75d78bf4a9b23c016fcadaba, type: 2}
   m_sharedMaterial: {fileID: -7146415816926135090, guid: f00121ff75d78bf4a9b23c016fcadaba, type: 2}
@@ -9414,8 +9414,8 @@ MonoBehaviour:
   m_maskOffset: {x: 0, y: 0, z: 0, w: 0}
   preserveNumbers: 0
   farsi: 1
-  originalText: "\u0642\u0627\u06CC\u0642 \u062A\u0646\u062F\u0631\u0648 \xB7 \u0633\u0631\u06CC\u0639
-    \u0648 \u062F\u0631\u06CC\u0641\u062A"
+  originalText: "\u062A\u0646\u062F\u0631\u0648 \u0633\u0628\u06A9 \xB7 \u062F\u0631\u06CC\u0641\u062A
+    \u0648 \u067E\u0631\u0634 \u0631\u0648\u06CC \u0645\u0648\u062C"
   fixTags: 1
   forceFix: 0
 --- !u!1 &410087039
@@ -9446,8 +9446,8 @@ Light:
   m_Enabled: 1
   serializedVersion: 12
   m_Type: 1
-  m_Color: {r: 0.84, g: 0.9, b: 0.98, a: 1}
-  m_Intensity: 1.65
+  m_Color: {r: 1, g: 0.97, b: 0.92, a: 1}
+  m_Intensity: 2.25
   m_Range: 10
   m_SpotAngle: 30
   m_InnerSpotAngle: 21.80208
@@ -13910,8 +13910,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\uFECB\uFEE4\uFEE0\uFBFF\uFE8E\uFE95 \uFEB7\uFEE8\uFE8E\uFEED\uFEAD\uFEEB\uFE8E\uFBFC
-    \uFE97\uFEE8\uFEAA\uFEAD\uFEED \xB7 \uFE97\uFEE8\uFB95\uFEEA \uFEEB\uFEAE\uFEE3\uFEB0"
+  m_text: "\uFEE7\uFE92\uFEAE\uFEA9 \uFEA9\uFEAD \uFEA9\uFEAD\uFBFE\uFE8E"
   m_isRightToLeft: 1
   m_fontAsset: {fileID: 11400000, guid: f00121ff75d78bf4a9b23c016fcadaba, type: 2}
   m_sharedMaterial: {fileID: -7146415816926135090, guid: f00121ff75d78bf4a9b23c016fcadaba, type: 2}
@@ -13985,8 +13984,7 @@ MonoBehaviour:
   m_maskOffset: {x: 0, y: 0, z: 0, w: 0}
   preserveNumbers: 0
   farsi: 1
-  originalText: "\u0639\u0645\u0644\u06CC\u0627\u062A \u0634\u0646\u0627\u0648\u0631\u0647\u0627\u06CC
-    \u062A\u0646\u062F\u0631\u0648 \xB7 \u062A\u0646\u06AF\u0647 \u0647\u0631\u0645\u0632"
+  originalText: "\u0646\u0628\u0631\u062F \u062F\u0631 \u062F\u0631\u06CC\u0627"
   fixTags: 1
   forceFix: 0
 --- !u!222 &597832316
@@ -16694,6 +16692,96 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 712612430}
   m_CullTransparentMesh: 1
+--- !u!1 &714668941
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 714668942}
+  - component: {fileID: 714668944}
+  - component: {fileID: 714668943}
+  m_Layer: 0
+  m_Name: StormRunDrivingRain
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &714668942
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 714668941}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 4.1, y: -1.15, z: -170.8}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1724478266}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!23 &714668943
+MeshRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 714668941}
+  m_Enabled: 1
+  m_CastShadows: 0
+  m_ReceiveShadows: 0
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 1
+  m_LightProbeUsage: 0
+  m_ReflectionProbeUsage: 0
+  m_RayTracingMode: 2
+  m_RayTraceProcedural: 0
+  m_RayTracingAccelStructBuildFlagsOverride: 0
+  m_RayTracingAccelStructBuildFlags: 1
+  m_SmallMeshCulling: 1
+  m_ForceMeshLod: -1
+  m_MeshLodSelectionBias: 0
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: 2100000, guid: 42c313be2821ba84db33a6905a206d0f, type: 2}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 0
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 3
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_GlobalIlluminationMeshLod: 0
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  m_MaskInteraction: 0
+  m_AdditionalVertexStreams: {fileID: 0}
+--- !u!33 &714668944
+MeshFilter:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 714668941}
+  m_Mesh: {fileID: 4300000, guid: 4a9c4e500e81a4f499cbd76145d88a4a, type: 2}
 --- !u!1 &715227057
 GameObject:
   m_ObjectHideFlags: 0
@@ -19751,7 +19839,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\uFEE7\uFE92\uFEAE\uFEA9 \uFEA9\uFEAD \uFEA9\uFEAD\uFBFE\uFE8E"
+  m_text: "\uFEB7\uFB91\uFE8E\uFEAD\uFB7C\uFBFD \uFEEB\uFEAE\uFEE3\uFEB0"
   m_isRightToLeft: 1
   m_fontAsset: {fileID: 11400000, guid: bb709cd7e9942154b820a5b5147526eb, type: 2}
   m_sharedMaterial: {fileID: 508459744465495467, guid: bb709cd7e9942154b820a5b5147526eb, type: 2}
@@ -19825,7 +19913,7 @@ MonoBehaviour:
   m_maskOffset: {x: 0, y: 0, z: 0, w: 0}
   preserveNumbers: 0
   farsi: 1
-  originalText: "\u0646\u0628\u0631\u062F \u062F\u0631 \u062F\u0631\u06CC\u0627"
+  originalText: "\u0634\u06A9\u0627\u0631\u0686\u06CC \u0647\u0631\u0645\u0632"
   fixTags: 1
   forceFix: 0
 --- !u!222 &838496174
@@ -26133,8 +26221,8 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\uFB90\uFE8E\uFE97\uFE8E\uFEE3\uFE8E\uFEAD\uFE8D\uFEE5 \uFED3\uFEEE\uFED5\uFEB3\uFEAE\uFBFE\uFECA
-    \xB7 \uFEAD\uFB90\uFEEE\uFEAD\uFEA9\uFEB7\uFB91\uFEE6"
+  m_text: "\uFB90\uFE8E\uFE97\uFE8E\uFEE3\uFE8E\uFEAD\uFE8D\uFEE5 \uFE91\uFE8E\uFEDF\uFEAA\uFE8D\uFEAD
+    \xB7 \uFB58\uFEAE\uFEED\uFE8D\uFEAF \uFEAD\uFEED\uFBFC \uFE81\uFE8F"
   m_isRightToLeft: 1
   m_fontAsset: {fileID: 11400000, guid: f00121ff75d78bf4a9b23c016fcadaba, type: 2}
   m_sharedMaterial: {fileID: -7146415816926135090, guid: f00121ff75d78bf4a9b23c016fcadaba, type: 2}
@@ -26208,8 +26296,8 @@ MonoBehaviour:
   m_maskOffset: {x: 0, y: 0, z: 0, w: 0}
   preserveNumbers: 0
   farsi: 1
-  originalText: "\u06A9\u0627\u062A\u0627\u0645\u0627\u0631\u0627\u0646 \u0641\u0648\u0642\u200C\u0633\u0631\u06CC\u0639
-    \xB7 \u0631\u06A9\u0648\u0631\u062F\u0634\u06A9\u0646"
+  originalText: "\u06A9\u0627\u062A\u0627\u0645\u0627\u0631\u0627\u0646 \u0628\u0627\u0644\u062F\u0627\u0631
+    \xB7 \u067E\u0631\u0648\u0627\u0632 \u0631\u0648\u06CC \u0622\u0628"
   fixTags: 1
   forceFix: 0
 --- !u!1 &1186794382
@@ -34974,13 +35062,14 @@ MonoBehaviour:
   stormEnabled: 1
   stormCloudsTexture: {fileID: 2800000, guid: 80d2eb3766283e14cb1430f318a6c5c8, type: 3}
   stormSkyboxMaterial: {fileID: 2100000, guid: d8121f4184184e94cb305b36547bfb84, type: 2}
-  rainObjectTransform: {fileID: 2115784909}
+  rainObjectTransform: {fileID: 714668942}
   mainDirectionalLight: {fileID: 410087040}
-  rainStrength: 0.88
-  horizonEdgeColor: {r: 0.24, g: 0.33, b: 0.43, a: 1}
+  rainStrength: 0.72
+  horizonEdgeColor: {r: 0.56, g: 0.78, b: 0.93, a: 1}
   fogStartDistance: 1250
   fogEndDistance: 2750
-  baseLightIntensity: 1.65
+  baseLightIntensity: 2.25
+  daylightSunColor: {r: 1, g: 0.97, b: 0.92, a: 1}
 --- !u!4 &1724478266
 Transform:
   m_ObjectHideFlags: 0
@@ -34994,7 +35083,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 2115784909}
+  - {fileID: 714668942}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1730764063
@@ -41203,8 +41292,8 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\uFB94\uFEB8\uFE98\uFBFD \uFEE3\uFEEE\uFEB7\uFB91\uFBFD \xB7 \uFEE3\uFE98\uFECC\uFE8E\uFEA9\uFEDD
-    \uFEED \uFB58\uFE8E\uFBFE\uFEAA\uFE8D\uFEAD"
+  m_text: "\uFB94\uFEB8\uFE98\uFBFD \uFEE3\uFEEE\uFEB7\uFB91\uFBFD \xB7 \uFEE3\uFE8E\uFEE7\uFEEE\uFEAD
+    \uFEB3\uFEE8\uFB95\uFBFF\uFEE6 \uFEED \uFEE3\uFE98\uFECC\uFE8E\uFEA9\uFEDD"
   m_isRightToLeft: 1
   m_fontAsset: {fileID: 11400000, guid: f00121ff75d78bf4a9b23c016fcadaba, type: 2}
   m_sharedMaterial: {fileID: -7146415816926135090, guid: f00121ff75d78bf4a9b23c016fcadaba, type: 2}
@@ -41278,8 +41367,8 @@ MonoBehaviour:
   m_maskOffset: {x: 0, y: 0, z: 0, w: 0}
   preserveNumbers: 0
   farsi: 1
-  originalText: "\u06AF\u0634\u062A\u06CC \u0645\u0648\u0634\u06A9\u06CC \xB7 \u0645\u062A\u0639\u0627\u062F\u0644
-    \u0648 \u067E\u0627\u06CC\u062F\u0627\u0631"
+  originalText: "\u06AF\u0634\u062A\u06CC \u0645\u0648\u0634\u06A9\u06CC \xB7 \u0645\u0627\u0646\u0648\u0631
+    \u0633\u0646\u06AF\u06CC\u0646 \u0648 \u0645\u062A\u0639\u0627\u062F\u0644"
   fixTags: 1
   forceFix: 0
 --- !u!1 &2035199020
@@ -41568,8 +41657,8 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\uFEAF\uFEAD\uFEEB\uFBFD \uFEB3\uFEE8\uFB95\uFBFF\uFEE6 \xB7 \uFEB3\uFB59\uFEAE
-    \uFE8D\uFEED\uFEDF\uFBFF\uFEEA"
+  m_text: "\uFEE7\uFE8E\uFEED\uFB7C\uFEEA \uFEE3\uFEEE\uFE9D\uFEB7\uFB91\uFEE6 \xB7
+    \uFEAF\uFEAD\uFEE9 \uFEB3\uFEE8\uFB95\uFBFF\uFEE6"
   m_isRightToLeft: 1
   m_fontAsset: {fileID: 11400000, guid: f00121ff75d78bf4a9b23c016fcadaba, type: 2}
   m_sharedMaterial: {fileID: -7146415816926135090, guid: f00121ff75d78bf4a9b23c016fcadaba, type: 2}
@@ -41643,8 +41732,8 @@ MonoBehaviour:
   m_maskOffset: {x: 0, y: 0, z: 0, w: 0}
   preserveNumbers: 0
   farsi: 1
-  originalText: "\u0632\u0631\u0647\u06CC \u0633\u0646\u06AF\u06CC\u0646 \xB7 \u0633\u067E\u0631
-    \u0627\u0648\u0644\u06CC\u0647"
+  originalText: "\u0646\u0627\u0648\u0686\u0647 \u0645\u0648\u062C\u200C\u0634\u06A9\u0646
+    \xB7 \u0632\u0631\u0647 \u0633\u0646\u06AF\u06CC\u0646"
   fixTags: 1
   forceFix: 0
 --- !u!1 &2054588757
@@ -43160,96 +43249,6 @@ MonoBehaviour:
   originalText: "\u0642\u0627\u06CC\u0642 \u062A\u0646\u062F\u0631\u0648"
   fixTags: 1
   forceFix: 0
---- !u!1 &2115784908
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 2115784909}
-  - component: {fileID: 2115784911}
-  - component: {fileID: 2115784910}
-  m_Layer: 0
-  m_Name: StormRunDrivingRain
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &2115784909
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2115784908}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 4.1, y: -1.15, z: -170.8}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 1724478266}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!23 &2115784910
-MeshRenderer:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2115784908}
-  m_Enabled: 1
-  m_CastShadows: 0
-  m_ReceiveShadows: 0
-  m_DynamicOccludee: 1
-  m_StaticShadowCaster: 0
-  m_MotionVectors: 1
-  m_LightProbeUsage: 0
-  m_ReflectionProbeUsage: 0
-  m_RayTracingMode: 2
-  m_RayTraceProcedural: 0
-  m_RayTracingAccelStructBuildFlagsOverride: 0
-  m_RayTracingAccelStructBuildFlags: 1
-  m_SmallMeshCulling: 1
-  m_ForceMeshLod: -1
-  m_MeshLodSelectionBias: 0
-  m_RenderingLayerMask: 1
-  m_RendererPriority: 0
-  m_Materials:
-  - {fileID: 2100000, guid: 42c313be2821ba84db33a6905a206d0f, type: 2}
-  m_StaticBatchInfo:
-    firstSubMesh: 0
-    subMeshCount: 0
-  m_StaticBatchRoot: {fileID: 0}
-  m_ProbeAnchor: {fileID: 0}
-  m_LightProbeVolumeOverride: {fileID: 0}
-  m_ScaleInLightmap: 1
-  m_ReceiveGI: 1
-  m_PreserveUVs: 0
-  m_IgnoreNormalsForChartDetection: 0
-  m_ImportantGI: 0
-  m_StitchLightmapSeams: 1
-  m_SelectedEditorRenderState: 3
-  m_MinimumChartSize: 4
-  m_AutoUVMaxDistance: 0.5
-  m_AutoUVMaxAngle: 89
-  m_LightmapParameters: {fileID: 0}
-  m_GlobalIlluminationMeshLod: 0
-  m_SortingLayerID: 0
-  m_SortingLayer: 0
-  m_SortingOrder: 0
-  m_MaskInteraction: 0
-  m_AdditionalVertexStreams: {fileID: 0}
---- !u!33 &2115784911
-MeshFilter:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2115784908}
-  m_Mesh: {fileID: 4300000, guid: 4a9c4e500e81a4f499cbd76145d88a4a, type: 2}
 --- !u!1 &2116496925
 GameObject:
   m_ObjectHideFlags: 0

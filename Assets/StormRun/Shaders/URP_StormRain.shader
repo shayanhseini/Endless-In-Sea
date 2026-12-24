@@ -80,8 +80,8 @@ Shader "EndlessInSea/URP Storm-Run Driving Rain"
                 float distMask = smoothstep(1.4, 3.4, dist) * (1.0 - smoothstep(10.5, 22.0, dist));
                 float alpha = distMask * (0.08 + k * 0.28) * _RainAlpha * max(0.0, _StormRainStrength);
 
-                // Linear-calibrated cool storm-silver raindrop sheen
-                float3 rainLin = float3(0.28, 0.42, 0.54);
+                // Crisp sunlit silver-white raindrop sheen calibrated for bright daytime coastal squall
+                float3 rainLin = float3(0.70, 0.82, 0.94);
 
                 OUT.positionCS = TransformWorldToHClip(worldPos);
                 OUT.color = half4((half3)rainLin, (half)alpha);
