@@ -203,8 +203,8 @@ Shader "EndlessInSea/URP Curved Persian Gulf Water"
                 return w;
             }
 
-            // Live animated Storm-Run sky reflection (exact sRGB match to URP_StormRunSky.shader — NO lightning!)
-            float3 EvalStormSkySrgb(float3 d, float t)
+            // Exact 5102cb8 live animated smoky-silver storm sky reflection (matches URP_StormRunSky.shader 1:1!)
+            float3 EvalStormSkyLinear(float3 d, float t)
             {
                 float az = atan2(d.x, max(abs(d.z), 0.0001) * (d.z >= 0.0 ? 1.0 : -1.0)) * 0.159155;
                 float h = max(0.0, d.y);
@@ -214,9 +214,9 @@ Shader "EndlessInSea/URP Curved Persian Gulf Water"
                 float n = smoothstep(0.285, 0.81, cloud * 0.74 + low * 0.26);
                 float fall = exp(-h * 6.5);
 
-                return float3(0.032, 0.059, 0.108)
-                     + float3(0.190, 0.238, 0.290) * n
-                     + float3(0.210, 0.269, 0.310) * fall * (1.0 - 0.76 * n);
+                return float3(0.036, 0.068, 0.122)
+                     + float3(0.20, 0.255, 0.31) * n
+                     + float3(0.23, 0.295, 0.345) * fall * (1.0 - 0.74 * n);
             }
 
             float EvalRainDrops(float2 p, float t)
@@ -381,51 +381,48 @@ Shader "EndlessInSea/URP Curved Persian Gulf Water"
                 if (stormOn)
                 {
                     // =========================================================================
-                    // EXACT LINEAR-SPACE STORM-RUN OCEAN (faithful to 2334079 / hero.jpg,
-                    // with NO lighthouse, NO lightning, NO dark box & clean lacy whitecaps!)
+                    // EXACT 5102cb8 EMERALD-SLATE-TEAL STORM OCEAN (pixel-matched to user target,
+                    // with NO Voronoi veins, NO orange stern fire, NO lighthouse, NO lightning!)
                     // =========================================================================
                     float omv = 1.0 - (float)NdotV;
                     float omv2 = omv * omv;
                     float fres = 0.032 + 0.95 * (omv2 * omv2 * sqrt(max(omv, 0.0001)));
 
-                    float high = saturate(smoothstep(-0.34, 0.46, IN.waveInfo.y) * 0.62 + waveHeight * 0.44);
+                    float high = saturate(smoothstep(-0.32, 0.48, IN.waveInfo.y) * 0.65 + waveHeight * 0.42);
                     float shade = 0.58 + 0.42 * high;
 
-                    // 1. Deep dark storm-teal troughs + glowing emerald-teal subsurface wave crests
-                    float3 deepSrgb = float3(0.015, 0.068, 0.094) * (0.66 + high * 1.12);
-                    deepSrgb += float3(0.022, 0.128, 0.135) * (high * high) * (1.0 - fres) * 0.54;
+                    // 1. Rich luminous storm-teal body + glowing translucent emerald-teal wave crests
+                    float3 deepLin = float3(0.018, 0.076, 0.104) * (0.68 + high * 1.15);
+                    deepLin += float3(0.024, 0.145, 0.152) * (high * high) * (1.0 - fres) * 0.56;
 
-                    // 2. Live animated storm cloud sky reflection
-                    float3 reflSrgb = EvalStormSkySrgb((float3)Rsky, t);
-                    float3 waterSrgb = lerp(deepSrgb, reflSrgb * shade, saturate(0.16 + fres * 0.78));
+                    // 2. Live animated smoky-silver storm cloud sky reflection (exact 5102cb8 match!)
+                    float3 reflLin = EvalStormSkyLinear((float3)Rsky, t);
+                    float3 colLin = lerp(deepLin, reflLin * shade, saturate(0.18 + fres * 0.78));
 
                     // 3. Clean Subtle Whitecap Micro-Froth strictly on extreme breaking steep wave tips
-                    //    (NO unconditional Voronoi spiderweb veins across the dark sea, NO milky blotches on swells!)
+                    //    (ZERO Voronoi spiderweb veins across the dark sea, ZERO milky blotches on swells!)
                     float2 drift = float2(0.055, 0.123) * t;
                     float nMacro = SAMPLE_TEXTURE2D(_WaveFoamTex, sampler_WaveFoamTex, (seaPos - drift) * 0.075).r;
                     float fineFroth = SAMPLE_TEXTURE2D(_WaveFoamTex, sampler_WaveFoamTex, (seaPos - drift * 1.6) * 0.28 + nMacro * 0.06).r;
 
                     float slopeSteep = saturate(length(combinedXZ) * 0.52);
                     float crestGate = smoothstep(0.76, 0.98, high) * smoothstep(0.58, 0.95, slopeSteep);
-                    float stormFoam = crestGate * smoothstep(0.42, 0.85, nMacro * 0.45 + fineFroth * 0.70) * 0.34 * nearDetail;
+                    float stormFoam = crestGate * smoothstep(0.42, 0.85, nMacro * 0.45 + fineFroth * 0.70) * 0.30 * nearDetail;
 
-                    // Clean aerated marine wake wash + cool white-silver sea-foam (NO orange stern fire glow!)
-                    waterSrgb = lerp(waterSrgb, float3(0.06, 0.24, 0.28) * 0.82, wakeTurquoise * 0.80);
-                    float totalFoam = saturate(stormFoam + wakeFoam * 0.82);
-                    float3 milkSrgb = float3(0.46, 0.58, 0.68) * 0.72 * (0.76 + 0.26 * high);
-                    waterSrgb = lerp(waterSrgb, milkSrgb, totalFoam);
+                    // Clean aerated marine wake wash + cool white-silver sea-foam
+                    colLin = lerp(colLin, float3(0.08, 0.28, 0.32) * 0.85, wakeTurquoise * 0.78);
+                    float totalFoam = saturate(stormFoam + wakeFoam * 0.80);
+                    float3 foamCol = float3(0.48, 0.60, 0.68) * (0.76 + 0.24 * high);
+                    colLin = lerp(colLin, foamCol, totalFoam);
 
                     // Raindrop surface ripple glints near camera
                     if (nearDetail > 0.35 && _StormRainStrength > 0.05)
                     {
                         float rainRipples = EvalRainDrops(seaPos * 1.85, t) * saturate((nearDetail - 0.35) * 1.8) * _StormRainStrength;
-                        waterSrgb += float3(0.11, 0.16, 0.19) * rainRipples;
+                        colLin += float3(0.10, 0.15, 0.18) * rainRipples;
                     }
 
-                    // Convert balanced Storm-Run surface cleanly into Unity Linear space!
-                    float3 colLin = StormSrgbToLinear(waterSrgb);
-
-                    // 4. Crisp cool moonlight / cloud-break facet sparkle across choppy waves
+                    // 4. Crisp cool overcast / cloud-break facet sparkle across choppy waves
                     half3 H = normalize(L + V);
                     float NdotH = saturate(dot(N, H));
                     float nh2 = NdotH * NdotH;
@@ -433,7 +430,7 @@ Shader "EndlessInSea/URP Curved Persian Gulf Water"
                     float nh8 = nh4 * nh4;
                     float nh16 = nh8 * nh8;
                     float nh64 = (nh16 * nh16) * (nh16 * nh16);
-                    colLin += (float3)mainLight.color * (nh64 * nh64 * 0.52 + nh16 * nh8 * 0.045) * (0.45 + 0.55 * farSmooth);
+                    colLin += (float3)mainLight.color * (nh64 * nh64 * 0.38 + nh16 * nh8 * 0.035) * (0.45 + 0.55 * farSmooth);
 
                     surfaceColor = (half3)colLin;
                 }

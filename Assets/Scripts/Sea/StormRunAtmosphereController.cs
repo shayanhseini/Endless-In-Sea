@@ -30,10 +30,11 @@ public class StormRunAtmosphereController : MonoBehaviour
 
     [Header("Storm Lighting & Atmosphere")]
     [SerializeField] private float rainStrength = 0.85f;
-    [SerializeField] private Color stormHazeColor = new Color(0.252f, 0.317f, 0.392f, 1f);
-    [SerializeField] private float stormFogDensity = 0.00125f;
-    [SerializeField] private Color stormKeyLightColor = new Color(0.76f, 0.86f, 0.98f, 1f);
-    [SerializeField] private float stormKeyLightIntensity = 1.65f;
+    // sRGB (0.538, 0.598, 0.656) converts in Linear URP to exact 5102cb8 (0.252, 0.317, 0.392)!
+    [SerializeField] private Color stormHazeColor = new Color(0.538f, 0.598f, 0.656f, 1f);
+    [SerializeField] private float stormFogDensity = 0.00135f;
+    [SerializeField] private Color stormKeyLightColor = new Color(0.84f, 0.90f, 0.98f, 1f);
+    [SerializeField] private float stormKeyLightIntensity = 1.75f;
 
     // Global Shader IDs shared across Water, Skybox, Coastline, Curved Props & Rain shaders
     private static readonly int StormModeId = Shader.PropertyToID("_StormMode");
@@ -154,7 +155,7 @@ public class StormRunAtmosphereController : MonoBehaviour
 
         if (RenderSettings.defaultReflectionMode != DefaultReflectionMode.Skybox)
             RenderSettings.defaultReflectionMode = DefaultReflectionMode.Skybox;
-        RenderSettings.reflectionIntensity = 0.58f;
+        RenderSettings.reflectionIntensity = 0.72f;
         RenderSettings.ambientMode = AmbientMode.Trilight;
         RenderSettings.fog = true;
         RenderSettings.fogMode = FogMode.Exponential;
@@ -204,14 +205,14 @@ public class StormRunAtmosphereController : MonoBehaviour
 
         float t = isPlaying ? stormElapsed : 2.5f;
 
-        // 1. Seamless Storm Haze Color — passed via Shader.SetGlobalColor so Unity converts sRGB -> Linear
-        //    IDENTICALLY to RenderSettings.fogColor (ZERO horizon seam between Sky, Ocean, Cliffs & Ships!)
+        // 1. Seamless Storm Haze Color — sRGB (0.538,0.598,0.656) converts cleanly to Linear (0.252,0.317,0.392)
+        //    IDENTICALLY in RenderSettings.fogColor & _StormHazeColor (exact 5102cb8 silver-mist horizon!)
         RenderSettings.fog = true;
         RenderSettings.fogMode = FogMode.Exponential;
         RenderSettings.fogColor = stormHazeColor;
         RenderSettings.fogDensity = stormFogDensity;
 
-        // 2. Moody Overcast / Moonlight Key Light & Balanced Ambient (keeps 4 warships clearly readable!)
+        // 2. Crisp Overcast Storm Key Light & Bright Trilight Ambient (keeps all 4 warships clearly readable!)
         if (mainDirectionalLight != null)
         {
             mainDirectionalLight.useColorTemperature = false;
@@ -220,9 +221,9 @@ public class StormRunAtmosphereController : MonoBehaviour
             mainDirectionalLight.transform.rotation = Quaternion.LookRotation(new Vector3(0.42f, -0.62f, 0.66f).normalized, Vector3.up);
         }
 
-        RenderSettings.ambientSkyColor = new Color(0.32f, 0.44f, 0.58f, 1f);
-        RenderSettings.ambientEquatorColor = new Color(0.24f, 0.33f, 0.44f, 1f);
-        RenderSettings.ambientGroundColor = new Color(0.10f, 0.16f, 0.24f, 1f);
+        RenderSettings.ambientSkyColor = new Color(0.46f, 0.58f, 0.68f, 1f);
+        RenderSettings.ambientEquatorColor = new Color(0.36f, 0.45f, 0.54f, 1f);
+        RenderSettings.ambientGroundColor = new Color(0.16f, 0.24f, 0.30f, 1f);
 
         // 3. Keep Driving Rain volume centered on the active camera
         if (rainObjectTransform != null && Camera.main != null)

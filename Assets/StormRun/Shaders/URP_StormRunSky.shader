@@ -33,7 +33,7 @@ Shader "EndlessInSea/URP Storm-Run Skybox"
 
             float  _StormMode;
             float  _StormTime;
-            float4 _StormHazeColor; // Already Linear via Shader.SetGlobalColor!
+            float4 _StormHazeColor; // Linear ~ (0.252, 0.317, 0.392) via Shader.SetGlobalColor
 
             struct Attributes
             {
@@ -45,13 +45,6 @@ Shader "EndlessInSea/URP Storm-Run Skybox"
                 float4 positionCS : SV_POSITION;
                 float3 viewDirWS  : TEXCOORD0;
             };
-
-            // Exact Unity fast sRGB -> Linear conversion so storm-run sRGB constants match Linear URP 1:1!
-            float3 StormSrgbToLinear(float3 c)
-            {
-                float3 s = max(c, 0.0);
-                return s * (s * (s * 0.305306011 + 0.682171111) + 0.012522878);
-            }
 
             Varyings vert(Attributes IN)
             {
@@ -67,11 +60,9 @@ Shader "EndlessInSea/URP Storm-Run Skybox"
                 float3 d = normalize(IN.viewDirWS);
                 bool stormOn = (_StormMode > 0.5);
                 float t = stormOn ? _StormTime : _Time.y;
-                float3 hazeLin = stormOn
-                    ? _StormHazeColor.rgb
-                    : StormSrgbToLinear(float3(0.252, 0.317, 0.392));
+                float3 haze = stormOn ? _StormHazeColor.rgb : float3(0.252, 0.317, 0.392);
 
-                // Dual-layer domain-warped storm cloud canopy (exact StarKnightt/storm-run look, NO lightning, NO lighthouse)
+                // Exact 5102cb8 smoky-silver storm cloud canopy & luminous mist horizon (NO lightning, NO lighthouse!)
                 float az = atan2(d.x, max(abs(d.z), 0.0001) * (d.z >= 0.0 ? 1.0 : -1.0)) * 0.159155;
                 float h = max(0.0, d.y);
                 float2 uv = float2(0.713 + az + t * 0.0022, 0.505 + asin(min(0.999, h)) * 0.41);
@@ -86,16 +77,13 @@ Shader "EndlessInSea/URP Storm-Run Skybox"
                 float n = smoothstep(0.285, 0.81, cloud * 0.74 + low * 0.26);
                 float fall = exp(-h * 6.5);
 
-                // Exact Storm-Run moody overcast canopy + luminous silver-mist horizon glow
-                float3 skySrgb = float3(0.032, 0.059, 0.108)
-                               + float3(0.190, 0.238, 0.290) * n
-                               + float3(0.210, 0.269, 0.310) * fall * (1.0 - 0.76 * n);
+                float3 col = float3(0.036, 0.068, 0.122)
+                           + float3(0.20, 0.255, 0.31) * n
+                           + float3(0.23, 0.295, 0.345) * fall * (1.0 - 0.74 * n);
 
-                float3 colLin = StormSrgbToLinear(skySrgb);
-
-                // Seamless horizon blend into exact Linear _StormHazeColor (zero horizon seam!)
-                colLin = lerp(hazeLin, colLin, smoothstep(-0.022, 0.075, d.y));
-                return half4((half3)colLin, 1.0h);
+                // Seamless blend into exact horizon mist color
+                col = lerp(haze, col, smoothstep(-0.022, 0.075, d.y));
+                return half4((half3)col, 1.0h);
             }
             ENDHLSL
         }

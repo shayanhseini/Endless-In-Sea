@@ -120,10 +120,10 @@ public static class StormRunGraphicsInstaller
         rmr.lightProbeUsage = LightProbeUsage.Off;
         rmr.reflectionProbeUsage = ReflectionProbeUsage.Off;
 
-        // Clean cool storm daylight/overcast directional light (keeps 4 warships crisp without fake orange glow!)
-        Color stormKeyCol = new Color(0.76f, 0.86f, 0.98f, 1f);
-        Color stormHazeCol = new Color(0.252f, 0.317f, 0.392f, 1f);
-        const float fogDensity = 0.00125f;
+        // Clean overcast coastal-storm directional light & exact 5102cb8 silver-mist horizon!
+        Color stormKeyCol = new Color(0.84f, 0.90f, 0.98f, 1f);
+        Color stormHazeCol = new Color(0.538f, 0.598f, 0.656f, 1f); // Linear = (0.252, 0.317, 0.392)
+        const float fogDensity = 0.00135f;
 
         Light mainDirLight = null;
         Light[] allLights = Object.FindObjectsByType<Light>(FindObjectsSortMode.None);
@@ -139,7 +139,7 @@ public static class StormRunGraphicsInstaller
         {
             mainDirLight.useColorTemperature = false;
             mainDirLight.color = stormKeyCol;
-            mainDirLight.intensity = 1.65f;
+            mainDirLight.intensity = 1.75f;
             mainDirLight.transform.rotation = Quaternion.LookRotation(new Vector3(0.42f, -0.62f, 0.66f).normalized, Vector3.up);
             EditorUtility.SetDirty(mainDirLight);
         }
@@ -181,19 +181,19 @@ public static class StormRunGraphicsInstaller
         so.FindProperty("stormHazeColor").colorValue = stormHazeCol;
         so.FindProperty("stormFogDensity").floatValue = fogDensity;
         so.FindProperty("stormKeyLightColor").colorValue = stormKeyCol;
-        so.FindProperty("stormKeyLightIntensity").floatValue = 1.65f;
+        so.FindProperty("stormKeyLightIntensity").floatValue = 1.75f;
         so.ApplyModifiedPropertiesWithoutUndo();
         EditorUtility.SetDirty(ctrl);
 
-        // Configure GameScene RenderSettings to match Storm-Run sky, balanced vessel readability & exponential horizon mist
+        // Configure GameScene RenderSettings to exact 5102cb8 smoky-silver sky, bright readable vessels & horizon mist
         RenderSettings.skybox = skyMat;
         RenderSettings.defaultReflectionMode = DefaultReflectionMode.Skybox;
         RenderSettings.customReflectionTexture = null;
-        RenderSettings.reflectionIntensity = 0.58f;
+        RenderSettings.reflectionIntensity = 0.72f;
         RenderSettings.ambientMode = AmbientMode.Trilight;
-        RenderSettings.ambientSkyColor = new Color(0.32f, 0.44f, 0.58f, 1f);
-        RenderSettings.ambientEquatorColor = new Color(0.24f, 0.33f, 0.44f, 1f);
-        RenderSettings.ambientGroundColor = new Color(0.10f, 0.16f, 0.24f, 1f);
+        RenderSettings.ambientSkyColor = new Color(0.46f, 0.58f, 0.68f, 1f);
+        RenderSettings.ambientEquatorColor = new Color(0.36f, 0.45f, 0.54f, 1f);
+        RenderSettings.ambientGroundColor = new Color(0.16f, 0.24f, 0.30f, 1f);
         RenderSettings.fog = true;
         RenderSettings.fogMode = FogMode.Exponential;
         RenderSettings.fogColor = stormHazeCol;
@@ -211,7 +211,7 @@ public static class StormRunGraphicsInstaller
         EditorSceneManager.SaveScene(scene);
         AssetDatabase.SaveAssets();
 
-        Debug.Log("[StormRunInstaller] Restored exact 2334079 Storm-Run visual engine (NO lighthouse, NO lightning, NO dark box, ACES + 4-vessel physics + «شکارچی هرمز»)!");
+        Debug.Log("[StormRunInstaller] Matched exact 5102cb8 emerald-slate-teal sea & smoky-silver sky (NO lighthouse/lightning/orange glow/veins/speedlines)!");
     }
 
     private static void RebuildStormPostProcessProfile()
@@ -230,21 +230,13 @@ public static class StormRunGraphicsInstaller
         }
         profile.components.Clear();
 
-        Tonemapping tm = profile.Add<Tonemapping>(true);
-        tm.mode.Override(TonemappingMode.ACES);
-        AssetDatabase.AddObjectToAsset(tm, profile);
-
+        // Subtle crisp Bloom ONLY (no dark ACES/Vignette crushing 5102cb8 emerald-teal ocean & smoky-silver sky!)
         Bloom bloom = profile.Add<Bloom>(true);
-        bloom.threshold.Override(1.05f);
-        bloom.intensity.Override(0.32f);
-        bloom.scatter.Override(0.62f);
-        bloom.tint.Override(new Color(0.84f, 0.92f, 1.0f, 1f));
+        bloom.threshold.Override(1.15f);
+        bloom.intensity.Override(0.20f);
+        bloom.scatter.Override(0.55f);
+        bloom.tint.Override(new Color(0.88f, 0.95f, 1.0f, 1f));
         AssetDatabase.AddObjectToAsset(bloom, profile);
-
-        Vignette vig = profile.Add<Vignette>(true);
-        vig.intensity.Override(0.16f);
-        vig.smoothness.Override(0.45f);
-        AssetDatabase.AddObjectToAsset(vig, profile);
 
         EditorUtility.SetDirty(profile);
     }

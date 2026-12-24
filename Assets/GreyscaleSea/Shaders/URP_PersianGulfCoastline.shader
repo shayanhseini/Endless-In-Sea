@@ -200,11 +200,11 @@ Shader "EndlessInSea/URP Persian Gulf Coastline"
                 float camDist = length(_WorldSpaceCameraPos - IN.positionWS);
                 if (_StormMode > 0.5)
                 {
-                    // Storm-Run wet-slate headland lighting (NO lighthouse beam, NO lightning flash)
+                    // Balanced coastal storm wet-slate headland lighting matching 5102cb8 silver-mist horizon!
                     half lum = dot(baseAlbedo, half3(0.30h, 0.59h, 0.11h));
-                    half3 stormRock = lerp(baseAlbedo, half3(lum * 0.78h, lum * 0.85h, lum * 0.96h), 0.76h);
-                    half3 stormAmb = lerp(half3(0.022h, 0.036h, 0.052h), half3(0.060h, 0.086h, 0.116h), saturate(N.y * 0.5h + 0.5h));
-                    half3 stormSlate = stormRock * (stormAmb + mainLight.color * wrapDiff * 0.58h) + mainLight.color * wetSpec * 0.65h;
+                    half3 stormRock = lerp(baseAlbedo, half3(lum * 0.80h, lum * 0.86h, lum * 0.94h), 0.58h);
+                    half3 stormAmb = lerp(half3(0.14h, 0.20h, 0.26h), half3(0.30h, 0.38h, 0.46h), saturate(N.y * 0.5h + 0.5h));
+                    half3 stormSlate = stormRock * (stormAmb + mainLight.color * wrapDiff * 0.65h) + mainLight.color * wetSpec * 0.55h;
 
                     float fogDens = max(0.0008, _StormFogDensity);
                     float stormMist = 1.0 - exp(-camDist * fogDens);

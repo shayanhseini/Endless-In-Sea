@@ -182,14 +182,14 @@ Shader "EndlessInSea/URP Curved Sea Lit"
 
                 if (_StormMode > 0.5)
                 {
-                    // Moody Linear-space storm twilight ambient & wet rain-slick sky reflection
-                    half3 stormHemi = lerp(half3(0.022h, 0.036h, 0.052h), half3(0.076h, 0.108h, 0.150h), saturate(N.y * 0.5h + 0.5h));
-                    ambient = stormHemi * albedo;
+                    // Balanced bright overcast coastal-storm ambient & wet rain-slick sky reflection (matches 5102cb8 look!)
+                    half3 stormHemi = lerp(half3(0.14h, 0.22h, 0.28h), half3(0.36h, 0.46h, 0.56h), saturate(N.y * 0.5h + 0.5h));
+                    ambient = max(SampleSH(N) * 0.85h, stormHemi) * albedo;
 
-                    half3 stormSkyRefl = lerp(half3(0.028h, 0.046h, 0.068h), half3(0.092h, 0.135h, 0.188h), saturate(R.y * 0.65h + 0.35h));
-                    half wetSmooth = max(smoothness, 0.42h);
-                    envRefl = stormSkyRefl * lerp(half3(0.28h, 0.28h, 0.28h), albedo, metallic) * (wetSmooth * 0.42h + fresnel * wetSmooth * 0.55h);
-                    wetSpecBoost = 1.35h;
+                    half3 stormSkyRefl = lerp(half3(0.16h, 0.24h, 0.32h), half3(0.42h, 0.52h, 0.62h), saturate(R.y * 0.65h + 0.35h));
+                    half wetSmooth = max(smoothness, 0.38h);
+                    envRefl = stormSkyRefl * lerp(half3(0.26h, 0.26h, 0.26h), albedo, metallic) * (wetSmooth * 0.38h + fresnel * wetSmooth * 0.44h);
+                    wetSpecBoost = 1.25h;
                 }
                 else
                 {
