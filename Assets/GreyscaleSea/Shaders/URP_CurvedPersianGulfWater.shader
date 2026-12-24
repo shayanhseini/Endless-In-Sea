@@ -313,55 +313,54 @@ Shader "EndlessInSea/URP Curved Persian Gulf Water"
                 half NdotV = saturate(dot(N, V));
 
                 // Combined physical wave elevation (5-band vertex crest + dual texture relief)
-                float high = saturate(IN.waveInfo.x * 0.62 + fSampleA.r * 0.24 + fSampleB_r * 0.18);
+                float high = saturate(IN.waveInfo.x * 0.52 + fSampleA.r * 0.28 + fSampleB_r * 0.24);
                 float crestPinch = IN.waveInfo.y;
 
-                // 1. Physical Beer-Lambert Water Body (deep sapphire-marine troughs -> rich emerald-teal slopes)
-                half3 waterBody = lerp(_DeepColor.rgb, _MidColor.rgb, (half)smoothstep(0.16, 0.86, high));
-                // Wave-trough shadow & crest lift (exact storm-run depth shading principle)
-                half waveShade = (half)(0.62 + 0.38 * high);
+                // 1. Physical Beer-Lambert Water Body (keeps rising swells rich deep sapphire-marine — NEVER milky/washed out!)
+                half3 waterBody = lerp(_DeepColor.rgb, _MidColor.rgb, (half)smoothstep(0.24, 0.92, high) * 0.78h);
+                half waveShade = (half)(0.78 + 0.22 * high);
 
-                // 2. Physical Schlick Fresnel (F0=0.028, power ~4.5 for authentic glassy dark ocean grazing reflections!)
+                // 2. Physical Schlick Fresnel (F0=0.028, glassy dark-ocean grazing reflection of storm clouds)
                 half omv = 1.0h - NdotV;
                 half omv2 = omv * omv;
                 half fresnel = 0.028h + 0.96h * (omv2 * omv2 * sqrt(max(omv, 0.0001h)));
 
-                // 3. Translucent Emerald-Turquoise Subsurface Scattering through thin sharpened wave crests!
+                // 3. Subtle Physical Subsurface Scattering ONLY on thin backlit wave tips (never floods broad hills cyan!)
                 half3 sssDir = normalize(L + N * 0.45h);
                 half sssDot = saturate(dot(V, -sssDir));
                 half sssBack = sssDot * sssDot * sssDot;
-                half sssCrest = (half)(high * high) * (1.0h - fresnel * 0.72h);
-                half3 sssContribution = _SSSColor.rgb * (sssBack * 0.58h + (half)smoothstep(0.54, 0.96, high) * 0.46h) * (0.45h + sssCrest * 1.15h);
+                float peakMask = smoothstep(0.68, 0.98, high) * smoothstep(0.45, 0.92, crestPinch);
+                half3 sssContribution = _SSSColor.rgb * (sssBack * 0.26h + (half)peakMask * 0.16h) * (1.0h - fresnel * 0.78h);
 
-                half3 litBody = waterBody * (SampleSH(N) * 0.62h + mainLight.color * (0.32h + 0.68h * NdotL)) * waveShade
-                              + sssContribution * (mainLight.color * 0.85h + 0.25h);
+                half3 litBody = waterBody * (SampleSH(N) * 0.56h + mainLight.color * (0.28h + 0.72h * NdotL)) * waveShade
+                              + sssContribution * (mainLight.color * 0.70h + 0.15h);
 
-                // 4. Live Reflection of the Animated Storm Sky Dome (blended naturally with Fresnel!)
+                // 4. Live Reflection of the Animated Storm Sky Dome (blended cleanly with Fresnel)
                 half3 R = reflect(-V, N);
-                half3 Rsky = normalize(half3(R.x, abs(R.y) + 0.02h, R.z));
+                half3 Rsky = normalize(half3(R.x, abs(R.y) + 0.025h, R.z));
                 half3 stormSkyRefl = EvalStormSkyReflection(Rsky, (_StormMode > 0.5) ? _StormTime : t, _StormFlash, _StormStrikeDir);
 
                 #ifdef _SKYCUBE
-                half3 cubeEnv = SAMPLE_TEXTURECUBE_LOD(_SkyCube, sampler_SkyCube, Rsky, 1.5h).rgb * 0.55h;
-                half3 skyReflect = lerp(cubeEnv, stormSkyRefl, (_StormMode > 0.5) ? 0.86h : 0.25h);
+                half3 cubeEnv = SAMPLE_TEXTURECUBE_LOD(_SkyCube, sampler_SkyCube, Rsky, 1.5h).rgb * 0.48h;
+                half3 skyReflect = lerp(cubeEnv, stormSkyRefl, (_StormMode > 0.5) ? 0.88h : 0.25h);
                 #else
                 half3 skyReflect = stormSkyRefl;
                 #endif
 
-                half3 surfaceColor = lerp(litBody, skyReflect * waveShade, saturate(0.14h + fresnel * 0.82h));
+                half3 surfaceColor = lerp(litBody, skyReflect * waveShade, saturate(0.12h + fresnel * 0.84h));
 
-                // 5. Crisp Specular Highlights (overcast moonlight/sun sheen + live electric lightning glint across waves!)
+                // 5. Crisp Specular Highlights (sharp wave glints + lightning sparkle across facets)
                 half3 H = normalize(L + V);
                 float NdotH = saturate(dot(N, H));
                 float nh2 = NdotH * NdotH;
                 float nh4 = nh2 * nh2;
                 float nh8 = nh4 * nh4;
                 float nh16 = nh8 * nh8;
-                half broadSheen = (half)((nh16 * nh8) * 0.14);
+                half broadSheen = (half)((nh16 * nh8) * 0.10);
                 float nh32 = nh16 * nh16;
                 float nh64 = nh32 * nh32;
                 float nh128 = nh64 * nh64;
-                half glitter = (half)((nh128 * nh128) * _SpecularStrength * 0.62);
+                half glitter = (half)((nh128 * nh128) * _SpecularStrength * 0.58);
                 surfaceColor += mainLight.color * (glitter + broadSheen) * (0.45h + 0.55h * (half)farSmooth);
 
                 if (_StormFlash > 0.01)
@@ -375,34 +374,37 @@ Shader "EndlessInSea/URP Curved Persian Gulf Water"
                     surfaceColor += half3(0.45h, 0.62h, 0.85h) * (half)strikeSpec;
                 }
 
-                // 6. Storm-Run Multi-Scale Lacy Whitecap Foam + Wind-Sheared Foam Streaks (water.js logic!)
-                float foamLace = saturate(fSampleA.g * 0.65 + fSampleB_g * 0.55);
+                // 6. Razor-Crisp Fine-Grained Lacy Whitecap Foam ONLY on sharp breaking micro-crest tips!
+                //    High-frequency cellular lace + steep micro-chop gating eliminates broad blurry white blotches!
+                float foamLace = saturate(fSampleA.g * 0.55 + fSampleB_g * 0.60);
                 float whitecap = 0.0;
                 if (nearDetail > 0.02)
                 {
                     float2 drift = float2(0.055, 0.123) * t;
-                    float nMacro = SAMPLE_TEXTURE2D(_WaveFoamTex, sampler_WaveFoamTex, (seaPos - drift) * 0.042).r;
-                    float bubble = SAMPLE_TEXTURE2D(_WaveFoamTex, sampler_WaveFoamTex, (seaPos - drift * 2.0) * 0.19 + nMacro * 0.08).g;
-                    // Wind-sheared elongated foam streaks trailing smoothly off big wave crests
-                    float streak = SAMPLE_TEXTURE2D(_WaveFoamTex, sampler_WaveFoamTex, float2(seaPos.x - 0.39 * seaPos.y, seaPos.y - t * 1.15) * float2(0.12, 0.018) + nMacro * 0.09).r;
+                    float fineLace1 = SAMPLE_TEXTURE2D(_WaveFoamTex, sampler_WaveFoamTex, seaPos * 0.19 - drift * 1.1).g;
+                    float fineLace2 = SAMPLE_TEXTURE2D(_WaveFoamTex, sampler_WaveFoamTex, RotateUV(seaPos * 0.42, 0.72, -0.69) - drift * 1.7).g;
+                    // Delicate wind-sheared threads (never solid blobs!)
+                    float windThread = SAMPLE_TEXTURE2D(_WaveFoamTex, sampler_WaveFoamTex, float2(seaPos.x - 0.36 * seaPos.y, seaPos.y - t * 1.1) * float2(0.24, 0.055)).g;
 
-                    float crestEnergy = saturate((high - 0.56) * 2.15 + (crestPinch - 0.48) * 0.95);
-                    float rawCap = crestEnergy * smoothstep(0.20, 0.72, nMacro + 0.25 * bubble);
-                    // Breaking tips on sharpest crests
-                    float breaker = smoothstep(0.70, 0.96, high + (nMacro - 0.5) * 0.32) * smoothstep(0.32, 0.66, bubble);
-                    rawCap = max(rawCap, breaker * 0.92);
-                    // Add wind-sheared lacy streak ribbons only on upper wave slopes (never dirtying the troughs!)
-                    float windRibbons = saturate((streak - 0.54) * 1.45) * smoothstep(0.42, 0.82, high) * (0.45 + 0.55 * foamLace);
-                    float combinedCap = saturate(rawCap + windRibbons * 0.42 + (foamLace - 0.50) * 0.22 * rawCap);
-                    whitecap = combinedCap * smoothstep(0.12, 0.48, combinedCap) * _FoamIntensity * nearDetail;
+                    float microPeak = saturate(fSampleA.r * 0.52 + fSampleB_r * 0.48);
+                    float localSteep = saturate(length(combinedXZ) * 0.65);
+
+                    // Strictly require sharp crest tip + steep chop + fine cellular web!
+                    float tipMask = smoothstep(0.68, 0.96, high * 0.55 + microPeak * 0.45)
+                                  * smoothstep(0.46, 0.92, localSteep)
+                                  * smoothstep(0.32, 0.88, crestPinch + microPeak * 0.35);
+
+                    float crispWeb = saturate(fineLace1 * fineLace2 * 1.75 + windThread * fineLace2 * 0.42);
+                    crispWeb = smoothstep(0.26, 0.78, crispWeb);
+                    whitecap = saturate(tipMask * crispWeb * _FoamIntensity * 0.72) * nearDetail;
                 }
 
-                // 7. Subtle Animated Raindrop Splash Ripples near the boat (ties Storm Rain into the water!)
-                if (nearDetail > 0.55 && _StormRainStrength > 0.05)
+                // 7. Subtle Animated Raindrop Splash Ripples near the boat
+                if (nearDetail > 0.58 && _StormRainStrength > 0.05)
                 {
-                    float rainRip = EvalRainDrops(seaPos * 1.85, (_StormMode > 0.5) ? _StormTime : t)
-                                  * saturate((nearDetail - 0.55) * 2.4) * _StormRainStrength;
-                    surfaceColor += half3(0.08h, 0.13h, 0.17h) * (half)rainRip;
+                    float rainRip = EvalRainDrops(seaPos * 2.1, (_StormMode > 0.5) ? _StormTime : t)
+                                  * saturate((nearDetail - 0.58) * 2.4) * _StormRainStrength;
+                    surfaceColor += half3(0.06h, 0.10h, 0.14h) * (half)rainRip;
                 }
 
                 // 8. Physically Distinct Aft Stern Wakes + Natural Hull Contact Grounding
@@ -618,17 +620,32 @@ Shader "EndlessInSea/URP Curved Persian Gulf Water"
                 return _WorldCurveShape.x * env * sin(_WorldCurveShape.w * 3.14159265 * u);
             }
 
+            float EvalDepthWave(float2 p, float t)
+            {
+                float h = 0.0;
+                { float s = cos(dot(float2(0.0391, 0.1221), p) - 1.121 * t + 0.58); h += 0.24 * (s + 0.14 * (2.0 * s * s - 1.0)); }
+                { float s = cos(dot(float2(-0.0896, 0.1679), p) - 1.366 * t + 1.32); h += 0.145 * (s + 0.14 * (2.0 * s * s - 1.0)); }
+                { float s = cos(dot(float2(0.0564, 0.0697), p) - 0.938 * t - 0.67); h += 0.125 * (s + 0.14 * (2.0 * s * s - 1.0)); }
+                { float s = cos(dot(float2(-0.0408, 0.2701), p) - 1.637 * t + 1.17); h += 0.085 * (s + 0.14 * (2.0 * s * s - 1.0)); }
+                { float s = cos(dot(float2(0.327, 0.261), p) - 2.027 * t - 0.56); h += 0.048 * (s + 0.14 * (2.0 * s * s - 1.0)); }
+                return h;
+            }
+
             Varyings DepthVert(Attributes IN)
             {
                 Varyings OUT;
                 UNITY_SETUP_INSTANCE_ID(IN);
 
-                float3 posWS = TransformObjectToWorld(IN.positionOS.xyz);
-                float dz = posWS.z - _WorldCurveGeo.w;
+                float3 origWS = TransformObjectToWorld(IN.positionOS.xyz);
+                float dz = origWS.z - _WorldCurveGeo.w;
                 float sCoord = _WorldCurveGeo.x + dz;
                 float pathX = EvalSeaPathX(sCoord);
                 float deltaX = (pathX - _WorldCurveGeo.y) - _WorldCurveGeo.z * dz;
+
+                float3 posWS = origWS;
                 posWS.x += deltaX * _CurvatureScale;
+                float distAtten = saturate(1.0 - max(0.0, dz) / 340.0);
+                posWS.y += EvalDepthWave(float2(origWS.x, sCoord), _Time.y * _WaveSpeed) * distAtten * _WaveSwellScale;
 
                 OUT.positionCS = TransformWorldToHClip(posWS);
                 return OUT;
