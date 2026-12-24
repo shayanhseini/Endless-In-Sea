@@ -77,8 +77,8 @@ Shader "EndlessInSea/URP Storm-Run Driving Rain"
                                 + wind * (along * streakLen)
                                 + rightDir * (side * _StreakWidth * (0.75 + 0.55 * k));
 
-                float distMask = smoothstep(1.4, 3.4, dist) * (1.0 - smoothstep(10.5, 22.0, dist));
-                float alpha = distMask * (0.08 + k * 0.28) * _RainAlpha * max(0.0, _StormRainStrength);
+                float distMask = smoothstep(1.1, 3.0, dist) * (1.0 - smoothstep(10.5, 22.0, dist));
+                float alpha = distMask * (0.10 + k * 0.34) * _RainAlpha * max(0.0, _StormRainStrength);
 
                 // Exact 5102cb8 crisp silver storm raindrop streaks
                 float3 rainLin = float3(0.62, 0.76, 0.86);

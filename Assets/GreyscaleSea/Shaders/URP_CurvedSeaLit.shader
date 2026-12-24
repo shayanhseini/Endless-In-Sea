@@ -224,10 +224,11 @@ Shader "EndlessInSea/URP Curved Sea Lit"
 
                 if (_StormMode > 0.5)
                 {
+                    // Crisp dark-silhouette readability for tankers, mines & buoys (matches 5102cb8 sharp ships against silver horizon!)
                     float camDist = length(_WorldSpaceCameraPos - IN.positionWS);
-                    float fogDens = max(0.0008, _StormFogDensity);
+                    float fogDens = max(0.0004, _StormFogDensity * 0.42);
                     float stormMist = 1.0 - exp(-camDist * fogDens);
-                    color = lerp(color, (half3)_StormHazeColor.rgb, (half)saturate(stormMist));
+                    color = lerp(color, (half3)_StormHazeColor.rgb, (half)saturate(stormMist * 0.78));
                 }
                 else
                 {

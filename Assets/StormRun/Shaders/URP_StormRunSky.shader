@@ -74,15 +74,22 @@ Shader "EndlessInSea/URP Storm-Run Skybox"
                     ? SAMPLE_TEXTURE2D(_StormCloudsTex, sampler_StormCloudsTex, uv + float2(low - 0.5, low - 0.5) * 0.043).g
                     : SAMPLE_TEXTURE2D(_CloudsFallback, sampler_CloudsFallback, uv + float2(low - 0.5, low - 0.5) * 0.043).g;
 
-                float n = smoothstep(0.285, 0.81, cloud * 0.74 + low * 0.26);
-                float fall = exp(-h * 6.5);
+                float n = smoothstep(0.26, 0.80, cloud * 0.74 + low * 0.26);
+                float fall = exp(-h * 6.2);
 
-                float3 col = float3(0.036, 0.068, 0.122)
-                           + float3(0.20, 0.255, 0.31) * n
-                           + float3(0.23, 0.295, 0.345) * fall * (1.0 - 0.74 * n);
+                // Dramatic smoky-slate storm canopy + luminous misty horizon with subtle warm silver-gold break in clouds
+                float3 col = float3(0.032, 0.060, 0.112)
+                           + float3(0.195, 0.248, 0.305) * n
+                           + float3(0.245, 0.305, 0.352) * fall * (1.0 - 0.72 * n);
+
+                // Natural warm-silver overcast sky break toward right-forward horizon (adds atmospheric depth without any lighthouse!)
+                float3 breakDir = normalize(float3(0.42, 0.09, 0.90));
+                float breakDot = saturate(dot(d, breakDir));
+                float cloudBreak = pow(breakDot, 5.0) * exp(-h * 4.5) * (1.0 - 0.55 * n);
+                col += float3(0.22, 0.20, 0.15) * cloudBreak;
 
                 // Seamless blend into exact horizon mist color
-                col = lerp(haze, col, smoothstep(-0.022, 0.075, d.y));
+                col = lerp(haze, col, smoothstep(-0.022, 0.072, d.y));
                 return half4((half3)col, 1.0h);
             }
             ENDHLSL

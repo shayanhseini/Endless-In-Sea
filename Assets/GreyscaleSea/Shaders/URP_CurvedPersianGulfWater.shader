@@ -203,7 +203,7 @@ Shader "EndlessInSea/URP Curved Persian Gulf Water"
                 return w;
             }
 
-            // Exact 5102cb8 live animated smoky-silver storm sky reflection (matches URP_StormRunSky.shader 1:1!)
+            // Exact 5102cb8 live animated smoky-silver storm sky reflection + subtle horizon cloud-break (matches Skybox 1:1!)
             float3 EvalStormSkyLinear(float3 d, float t)
             {
                 float az = atan2(d.x, max(abs(d.z), 0.0001) * (d.z >= 0.0 ? 1.0 : -1.0)) * 0.159155;
@@ -211,12 +211,18 @@ Shader "EndlessInSea/URP Curved Persian Gulf Water"
                 float2 uv = float2(0.713 + az + t * 0.0022, 0.505 + asin(min(0.999, h)) * 0.41);
                 float low = SAMPLE_TEXTURE2D_LOD(_StormCloudsFallback, sampler_StormCloudsFallback, uv * float2(1.0, 1.16) - float2(t * 0.0036, 0.06), 1.5).g;
                 float cloud = SAMPLE_TEXTURE2D_LOD(_StormCloudsFallback, sampler_StormCloudsFallback, uv + float2(low - 0.5, low - 0.5) * 0.043, 1.5).g;
-                float n = smoothstep(0.285, 0.81, cloud * 0.74 + low * 0.26);
-                float fall = exp(-h * 6.5);
+                float n = smoothstep(0.26, 0.80, cloud * 0.74 + low * 0.26);
+                float fall = exp(-h * 6.2);
 
-                return float3(0.036, 0.068, 0.122)
-                     + float3(0.20, 0.255, 0.31) * n
-                     + float3(0.23, 0.295, 0.345) * fall * (1.0 - 0.74 * n);
+                float3 col = float3(0.032, 0.060, 0.112)
+                           + float3(0.195, 0.248, 0.305) * n
+                           + float3(0.245, 0.305, 0.352) * fall * (1.0 - 0.72 * n);
+
+                float3 breakDir = normalize(float3(0.42, 0.09, 0.90));
+                float breakDot = saturate(dot(d, breakDir));
+                float cloudBreak = pow(breakDot, 5.0) * exp(-h * 4.5) * (1.0 - 0.55 * n);
+                col += float3(0.22, 0.20, 0.15) * cloudBreak;
+                return col;
             }
 
             float EvalRainDrops(float2 p, float t)
@@ -280,13 +286,15 @@ Shader "EndlessInSea/URP Curved Persian Gulf Water"
                 float4 nSampleB = SAMPLE_TEXTURE2D(_WaveNormalA, sampler_WaveNormalA, uvB);
                 float4 fSampleA = SAMPLE_TEXTURE2D(_WaveFoamTex, sampler_WaveFoamTex, uvA * 1.15);
 
-                float strA = _NormalStrength * (0.45 + 0.55 * farSmooth);
-                float strB = _NormalStrength * 0.68 * (0.25 + 0.75 * nearDetail);
+                float stormBoost = stormOn ? 1.32 : 1.0;
+                float strA = _NormalStrength * stormBoost * (0.48 + 0.52 * farSmooth);
+                float strB = _NormalStrength * stormBoost * 0.78 * (0.28 + 0.72 * nearDetail);
                 float2 combinedXZ = (nSampleA.rg * 2.0 - 1.0) * strA + (nSampleB.rg * 2.0 - 1.0) * strB;
 
                 if (stormOn)
                 {
-                    combinedXZ += IN.waveInfo.zw * 0.90;
+                    // Exact 5102cb8 bold 3D sculpted swell slopes for dramatic shaded wave faces & silver crest highlights!
+                    combinedXZ += IN.waveInfo.zw * 2.35;
                 }
 
                 float fSampleB_r = fSampleA.r;
@@ -296,7 +304,7 @@ Shader "EndlessInSea/URP Curved Persian Gulf Water"
                     float2 uvC = RotateUV(seaPos * _TilingDetail, 0.52, -0.85) + float2(t * 0.068, -t * 0.056);
                     float4 nSampleC = SAMPLE_TEXTURE2D(_WaveNormalA, sampler_WaveNormalA, uvC);
                     float4 fSampleB = SAMPLE_TEXTURE2D(_WaveFoamTex, sampler_WaveFoamTex, uvB * 1.45);
-                    combinedXZ += (nSampleC.rg * 2.0 - 1.0) * (_NormalStrength * 0.36 * nearDetail);
+                    combinedXZ += (nSampleC.rg * 2.0 - 1.0) * (_NormalStrength * stormBoost * 0.46 * nearDetail);
                     fSampleB_r = fSampleB.r;
                     fSampleB_g = fSampleB.g;
                 }
@@ -399,30 +407,35 @@ Shader "EndlessInSea/URP Curved Persian Gulf Water"
                     float3 reflLin = EvalStormSkyLinear((float3)Rsky, t);
                     float3 colLin = lerp(deepLin, reflLin * shade, saturate(0.18 + fres * 0.78));
 
-                    // 3. Clean Subtle Whitecap Micro-Froth strictly on extreme breaking steep wave tips
-                    //    (ZERO Voronoi spiderweb veins across the dark sea, ZERO milky blotches on swells!)
+                    // 3. Rich Organic Wind-Driven Storm Surf & Feathered Seafoam Streaks (matches 5102cb8 choppy ocean drama
+                    //    using soft cloud/streak noise — ZERO harsh Voronoi spiderweb lines!)
                     float2 drift = float2(0.055, 0.123) * t;
-                    float nMacro = SAMPLE_TEXTURE2D(_WaveFoamTex, sampler_WaveFoamTex, (seaPos - drift) * 0.075).r;
-                    float fineFroth = SAMPLE_TEXTURE2D(_WaveFoamTex, sampler_WaveFoamTex, (seaPos - drift * 1.6) * 0.28 + nMacro * 0.06).r;
+                    float nMacro = SAMPLE_TEXTURE2D(_WaveFoamTex, sampler_WaveFoamTex, (seaPos - drift) * 0.045).r;
+                    float nMid   = SAMPLE_TEXTURE2D(_WaveFoamTex, sampler_WaveFoamTex, (seaPos - drift * 1.7) * 0.14 + nMacro * 0.08).r;
+                    float nFine  = SAMPLE_TEXTURE2D(_WaveFoamTex, sampler_WaveFoamTex, (seaPos * 0.34) - drift * 1.1).r;
+                    float streak = SAMPLE_TEXTURE2D(_WaveFoamTex, sampler_WaveFoamTex, float2(seaPos.x - 0.38 * seaPos.y, seaPos.y - t * 1.35) * float2(0.11, 0.017) + nMacro * 0.08).r;
 
-                    float slopeSteep = saturate(length(combinedXZ) * 0.52);
-                    float crestGate = smoothstep(0.76, 0.98, high) * smoothstep(0.58, 0.95, slopeSteep);
-                    float stormFoam = crestGate * smoothstep(0.42, 0.85, nMacro * 0.45 + fineFroth * 0.70) * 0.30 * nearDetail;
+                    float slopeSteep = saturate(length(combinedXZ) * 0.54);
+                    float chopCrest = saturate((slopeSteep - 0.42) * 1.55 + (high - 0.58) * 1.15);
+                    float softFoamCloud = smoothstep(0.32, 0.78, nMacro * 0.48 + nMid * 0.52) * (0.65 + 0.35 * nFine);
+                    float windStreaks = smoothstep(0.56, 0.88, streak) * smoothstep(0.45, 0.82, high) * 0.42;
+                    float stormFoam = saturate(chopCrest * softFoamCloud * 0.72 + windStreaks) * (0.38 + 0.62 * nearDetail);
 
-                    // Clean aerated marine wake wash + cool white-silver sea-foam
-                    colLin = lerp(colLin, float3(0.08, 0.28, 0.32) * 0.85, wakeTurquoise * 0.78);
-                    float totalFoam = saturate(stormFoam + wakeFoam * 0.80);
-                    float3 foamCol = float3(0.48, 0.60, 0.68) * (0.76 + 0.24 * high);
+                    // Break stern wake organically into choppy storm froth (eliminates flat glowing triangle!)
+                    float organicWake = wakeFoam * (0.48 + 0.72 * softFoamCloud);
+                    colLin = lerp(colLin, float3(0.06, 0.22, 0.26) * 0.80, wakeTurquoise * 0.52 * (0.55 + 0.45 * nMid));
+                    float totalFoam = saturate(stormFoam * 0.75 + organicWake * 0.74);
+                    float3 foamCol = float3(0.42, 0.53, 0.60) * (0.72 + 0.32 * high) * (0.78 + 0.30 * nFine);
                     colLin = lerp(colLin, foamCol, totalFoam);
 
                     // Raindrop surface ripple glints near camera
                     if (nearDetail > 0.35 && _StormRainStrength > 0.05)
                     {
                         float rainRipples = EvalRainDrops(seaPos * 1.85, t) * saturate((nearDetail - 0.35) * 1.8) * _StormRainStrength;
-                        colLin += float3(0.10, 0.15, 0.18) * rainRipples;
+                        colLin += float3(0.12, 0.17, 0.21) * rainRipples;
                     }
 
-                    // 4. Crisp cool overcast / cloud-break facet sparkle across choppy waves
+                    // 4. Crisp silver-white overcast & cloud-break facet glints across sculpted choppy waves!
                     half3 H = normalize(L + V);
                     float NdotH = saturate(dot(N, H));
                     float nh2 = NdotH * NdotH;
@@ -430,7 +443,7 @@ Shader "EndlessInSea/URP Curved Persian Gulf Water"
                     float nh8 = nh4 * nh4;
                     float nh16 = nh8 * nh8;
                     float nh64 = (nh16 * nh16) * (nh16 * nh16);
-                    colLin += (float3)mainLight.color * (nh64 * nh64 * 0.38 + nh16 * nh8 * 0.035) * (0.45 + 0.55 * farSmooth);
+                    colLin += (float3)mainLight.color * (nh64 * nh64 * 0.78 + nh16 * nh8 * 0.068) * (0.45 + 0.55 * farSmooth);
 
                     surfaceColor = (half3)colLin;
                 }
