@@ -97,8 +97,8 @@ public class SeaWaveField : MonoBehaviour
 
     /// <summary>
     /// Exact C# mirror of URP_CurvedPersianGulfWater.shader vert() swell math:
-    ///   sCoord = TravelDistance + (origWS.z - originZ)
-    ///   rawSwell = sw1 * 0.11 + sw2 * 0.055 + sw3 * 0.035
+    ///   - Storm Mode active: 5-band Storm-Run sharpened-crest swell (cos(a) + 0.14 * (2*cos^2(a) - 1))
+    ///   - Classic Daytime: 3-sine Persian Gulf swell
     /// </summary>
     private static float EvaluateShaderMatchedHeight(
         float baseSeaLevel,
@@ -112,6 +112,23 @@ public class SeaWaveField : MonoBehaviour
     {
         float dz = origZ - originZ;
         float sCoord = travelDistance + dz;
+        float dzAhead = Mathf.Max(0f, dz);
+
+        if (StormRunAtmosphereController.IsStormActive)
+        {
+            float st = StormRunAtmosphereController.StormTime;
+            float w = 0f;
+
+            w += 0.24f * EvalSharpWave(0.0391f * origX + 0.1221f * sCoord - 1.121f * st + 0.58f);
+            w += 0.145f * EvalSharpWave(-0.0896f * origX + 0.1679f * sCoord - 1.366f * st + 1.32f);
+            w += 0.125f * EvalSharpWave(0.0564f * origX + 0.0697f * sCoord - 0.938f * st - 0.67f);
+            w += 0.085f * EvalSharpWave(-0.0408f * origX + 0.2701f * sCoord - 1.637f * st + 1.17f);
+            w += 0.048f * EvalSharpWave(0.327f * origX + 0.261f * sCoord - 2.027f * st - 0.56f);
+
+            float stormAtten = Mathf.Clamp01(1f - dzAhead / 340f);
+            return baseSeaLevel + w * stormAtten * scale;
+        }
+
         float t = time * speed;
 
         float sw1 = Mathf.Sin(sCoord * 0.13f + origX * 0.055f + t * 1.45f);
@@ -119,10 +136,15 @@ public class SeaWaveField : MonoBehaviour
         float sw3 = Mathf.Sin(origX * 0.21f + sCoord * 0.09f - t * 1.25f);
 
         float rawSwell = sw1 * 0.11f + sw2 * 0.055f + sw3 * 0.035f;
-        float dzAhead = Mathf.Max(0f, dz);
         float distAtten = Mathf.Clamp01(1f - dzAhead / 260f);
 
         return baseSeaLevel + rawSwell * distAtten * scale;
+    }
+
+    private static float EvalSharpWave(float phase)
+    {
+        float s = Mathf.Cos(phase);
+        return s + 0.14f * (2f * s * s - 1f);
     }
 
     /// <summary>

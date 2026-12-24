@@ -62,6 +62,13 @@ Shader "EndlessInSea/URP Persian Gulf Coastline"
             TEXTURE2D(_SandNormal);
             SAMPLER(sampler_SandNormal);
 
+            // Global Storm-Run atmosphere uniforms (zero cost when _StormMode == 0)
+            float  _StormMode;
+            float  _StormFlash;
+            float3 _StormHazeColor;
+            float3 _StormBeaconPos;
+            float3 _StormBeamDir;
+
             CBUFFER_START(UnityPerMaterial)
                 half4 _RockTint;
                 half4 _SandTint;
@@ -193,15 +200,35 @@ Shader "EndlessInSea/URP Persian Gulf Coastline"
 
                 half3 color = ambient + diffuse + mainLight.color * wetSpec;
 
-                // Authentic sunlit Persian Gulf maritime aerial perspective (softens distant horizons naturally!)
                 float camDist = length(_WorldSpaceCameraPos - IN.positionWS);
-                float aerial = smoothstep(_HazeStart, _HazeEnd, camDist) * _HazeStrength;
-                // Slightly stronger mist near water surface for realistic humid Gulf air
-                float heightMist = 1.0 - smoothstep(0.0, 26.0, max(0.0, hAboveSea));
-                aerial = saturate(aerial * (0.82 + 0.28 * heightMist));
-                color = lerp(color, _HazeColor.rgb, (half)aerial);
+                if (_StormMode > 0.5)
+                {
+                    // Storm-Run moody wet-slate headland grade + lightning illumination + sweeping lighthouse glow!
+                    half lum = dot(color, half3(0.30h, 0.59h, 0.11h));
+                    half3 stormSlate = lerp(color, half3(lum * 0.72h, lum * 0.80h, lum * 0.92h), 0.72h);
+                    stormSlate *= (half)(0.42 + _StormFlash * 0.78);
 
-                color = MixFog(color, IN.fogFactor);
+                    // Golden lighthouse searchlight wash across nearby cliffs
+                    float3 fromBeacon = IN.positionWS - _StormBeaconPos;
+                    float bDist = max(length(fromBeacon), 1.0);
+                    float beamHit = saturate(dot(fromBeacon / bDist, _StormBeamDir));
+                    float bh4 = (beamHit * beamHit) * (beamHit * beamHit);
+                    float bh16 = (bh4 * bh4) * (bh4 * bh4);
+                    stormSlate += half3(1.0h, 0.82h, 0.52h) * (half)(bh16 * bh16 * 1.45 * saturate(1.0 - bDist / 420.0));
+
+                    float stormMist = 1.0 - exp(-camDist * 0.00175);
+                    color = lerp(stormSlate, (half3)_StormHazeColor, (half)saturate(stormMist));
+                }
+                else
+                {
+                    // Authentic sunlit Persian Gulf maritime aerial perspective
+                    float aerial = smoothstep(_HazeStart, _HazeEnd, camDist) * _HazeStrength;
+                    float heightMist = 1.0 - smoothstep(0.0, 26.0, max(0.0, hAboveSea));
+                    aerial = saturate(aerial * (0.82 + 0.28 * heightMist));
+                    color = lerp(color, _HazeColor.rgb, (half)aerial);
+                    color = MixFog(color, IN.fogFactor);
+                }
+
                 return half4(color, 1.0h);
             }
             ENDHLSL

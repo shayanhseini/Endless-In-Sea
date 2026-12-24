@@ -15,18 +15,18 @@ RenderSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 10
   m_Fog: 1
-  m_FogColor: {r: 0.75, g: 0.83, b: 0.9, a: 1}
-  m_FogMode: 1
-  m_FogDensity: 0.01
+  m_FogColor: {r: 0.252, g: 0.317, b: 0.392, a: 1}
+  m_FogMode: 2
+  m_FogDensity: 0.00175
   m_LinearFogStart: 260
   m_LinearFogEnd: 1850
-  m_AmbientSkyColor: {r: 0.58, g: 0.78, b: 0.96, a: 1}
-  m_AmbientEquatorColor: {r: 0.82, g: 0.89, b: 0.95, a: 1}
-  m_AmbientGroundColor: {r: 0.24, g: 0.5, b: 0.6, a: 1}
+  m_AmbientSkyColor: {r: 0.24, g: 0.34, b: 0.45, a: 1}
+  m_AmbientEquatorColor: {r: 0.18, g: 0.25, b: 0.33, a: 1}
+  m_AmbientGroundColor: {r: 0.08, g: 0.14, b: 0.19, a: 1}
   m_AmbientIntensity: 1.15
   m_AmbientMode: 1
   m_SubtractiveShadowColor: {r: 0.42, g: 0.478, b: 0.627, a: 1}
-  m_SkyboxMaterial: {fileID: 2100000, guid: 8e75d2a6807a211449ad9e66955115cf, type: 2}
+  m_SkyboxMaterial: {fileID: 2100000, guid: d8121f4184184e94cb305b36547bfb84, type: 2}
   m_HaloStrength: 0.5
   m_FlareStrength: 1
   m_FlareFadeSpeed: 3
@@ -34941,6 +34941,58 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1723821399}
   m_CullTransparentMesh: 1
+--- !u!1 &1724478264
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1724478266}
+  - component: {fileID: 1724478265}
+  m_Layer: 0
+  m_Name: StormRunAtmosphere
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1724478265
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1724478264}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7e11469e972a35e4d8c9a21de391b4b6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::StormRunAtmosphereController
+  stormEnabled: 1
+  stormCloudsTexture: {fileID: 2800000, guid: 80d2eb3766283e14cb1430f318a6c5c8, type: 3}
+  stormSkyboxMaterial: {fileID: 2100000, guid: d8121f4184184e94cb305b36547bfb84, type: 2}
+  stormRainMaterial: {fileID: 2100000, guid: 42c313be2821ba84db33a6905a206d0f, type: 2}
+  rainStrength: 0.88
+  lighthouseSweepSpeed: 0.42
+  lighthouseOffsetFromPlayer: {x: 112, y: 24, z: 275}
+  enableThunderAudio: 1
+--- !u!4 &1724478266
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1724478264}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1730764063
 GameObject:
   m_ObjectHideFlags: 0
@@ -50704,3 +50756,4 @@ SceneRoots:
   - {fileID: 125298375}
   - {fileID: 1190561354}
   - {fileID: 1307058608}
+  - {fileID: 1724478266}
