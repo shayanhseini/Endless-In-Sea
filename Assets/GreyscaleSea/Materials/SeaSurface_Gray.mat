@@ -129,7 +129,7 @@ Material:
     - _DstBlendAlpha: 0
     - _EnvironmentReflections: 1
     - _FoamCrestThreshold: 0.74
-    - _FoamIntensity: 0.54
+    - _FoamIntensity: 0.55
     - _FoamThreshold: 0.86
     - _GlossMapScale: 0
     - _Glossiness: 0.55
@@ -138,7 +138,7 @@ Material:
     - _LaneHaloEnabled: 1
     - _LaneHaloIntensity: 1.15
     - _Metallic: 0.05
-    - _NormalStrength: 1.15
+    - _NormalStrength: 1.35
     - _OcclusionStrength: 1
     - _Parallax: 0.005
     - _QueueOffset: 0
@@ -147,7 +147,7 @@ Material:
     - _SmoothnessTextureChannel: 0
     - _SpecularHighlights: 1
     - _SpecularPower: 260
-    - _SpecularStrength: 2.4
+    - _SpecularStrength: 2.8
     - _SrcBlend: 1
     - _SrcBlendAlpha: 1
     - _Surface: 0
@@ -165,17 +165,17 @@ Material:
     - _BaseColor: {r: 0.5, g: 0.53, b: 0.57, a: 1}
     - _Color: {r: 0.31999996, g: 0.33999997, b: 0.36999997, a: 1}
     - _CrestColor: {r: 0.22, g: 0.68, b: 0.78, a: 1}
-    - _DeepColor: {r: 0.022, g: 0.21, b: 0.43, a: 1}
+    - _DeepColor: {r: 0.015, g: 0.14, b: 0.27, a: 1}
     - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
     - _FoamColor: {r: 0.95, g: 0.99, b: 1, a: 1}
     - _HorizonReflectColor: {r: 0.6, g: 0.83, b: 0.96, a: 1}
     - _LaneHaloColor: {r: 0.14, g: 0.92, b: 1, a: 1}
     - _LaneWarnColor: {r: 1, g: 0.78, b: 0.22, a: 1}
-    - _MidColor: {r: 0.055, g: 0.45, b: 0.68, a: 1}
-    - _SSSColor: {r: 0.14, g: 0.82, b: 0.85, a: 1}
+    - _MidColor: {r: 0.04, g: 0.34, b: 0.5, a: 1}
+    - _SSSColor: {r: 0.1, g: 0.72, b: 0.76, a: 1}
     - _ShallowColor: {r: 0.07, g: 0.49, b: 0.66, a: 1}
-    - _SkyHorizonColor: {r: 0.66, g: 0.86, b: 0.96, a: 1}
-    - _SkyZenithColor: {r: 0.22, g: 0.56, b: 0.88, a: 1}
+    - _SkyHorizonColor: {r: 0.76, g: 0.84, b: 0.92, a: 1}
+    - _SkyZenithColor: {r: 0.26, g: 0.54, b: 0.84, a: 1}
     - _SpecColor: {r: 0.19999996, g: 0.19999996, b: 0.19999996, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

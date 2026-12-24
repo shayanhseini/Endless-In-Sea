@@ -62,9 +62,6 @@ Shader "EndlessInSea/URP Persian Gulf Coastline"
             TEXTURE2D(_SandNormal);
             SAMPLER(sampler_SandNormal);
 
-            float  _StormMode;
-            float4 _StormHazeColor;
-
             CBUFFER_START(UnityPerMaterial)
                 half4 _RockTint;
                 half4 _SandTint;
@@ -196,20 +193,13 @@ Shader "EndlessInSea/URP Persian Gulf Coastline"
 
                 half3 color = ambient + diffuse + mainLight.color * wetSpec;
 
-                // Crisp maritime perspective: suppress pale milky haze when Storm Sky is active!
+                // Authentic sunlit Persian Gulf maritime aerial perspective (softens distant horizons naturally!)
                 float camDist = length(_WorldSpaceCameraPos - IN.positionWS);
-                if (_StormMode > 0.5)
-                {
-                    float farAerial = smoothstep(750.0, 2400.0, camDist) * 0.24;
-                    color = lerp(color, (half3)_StormHazeColor.rgb, (half)farAerial);
-                }
-                else
-                {
-                    float aerial = smoothstep(_HazeStart, _HazeEnd, camDist) * _HazeStrength;
-                    float heightMist = 1.0 - smoothstep(0.0, 26.0, max(0.0, hAboveSea));
-                    aerial = saturate(aerial * (0.82 + 0.28 * heightMist));
-                    color = lerp(color, _HazeColor.rgb, (half)aerial);
-                }
+                float aerial = smoothstep(_HazeStart, _HazeEnd, camDist) * _HazeStrength;
+                // Slightly stronger mist near water surface for realistic humid Gulf air
+                float heightMist = 1.0 - smoothstep(0.0, 26.0, max(0.0, hAboveSea));
+                aerial = saturate(aerial * (0.82 + 0.28 * heightMist));
+                color = lerp(color, _HazeColor.rgb, (half)aerial);
 
                 color = MixFog(color, IN.fogFactor);
                 return half4(color, 1.0h);
