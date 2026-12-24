@@ -31,7 +31,6 @@ Shader "EndlessInSea/URP Storm-Run Driving Rain"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 
             float _StormTime;
-            float _StormFlash;
             float _StormRainStrength;
 
             CBUFFER_START(UnityPerMaterial)
@@ -81,8 +80,8 @@ Shader "EndlessInSea/URP Storm-Run Driving Rain"
                 float distMask = smoothstep(1.4, 3.4, dist) * (1.0 - smoothstep(10.5, 22.0, dist));
                 float alpha = distMask * (0.08 + k * 0.28) * _RainAlpha * max(0.0, _StormRainStrength);
 
-                // Linear-calibrated cool storm-silver raindrop sheen (brightens naturally during lightning!)
-                float3 rainLin = float3(0.28, 0.42, 0.54) + float3(0.45, 0.56, 0.72) * _StormFlash;
+                // Linear-calibrated cool storm-silver raindrop sheen
+                float3 rainLin = float3(0.28, 0.42, 0.54);
 
                 OUT.positionCS = TransformWorldToHClip(worldPos);
                 OUT.color = half4((half3)rainLin, (half)alpha);

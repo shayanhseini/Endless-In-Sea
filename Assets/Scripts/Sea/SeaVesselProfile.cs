@@ -43,6 +43,11 @@ public struct SeaVesselProfile
     public float wakeHalfBeam;
     public float wakeSternOffset;
     public float spraySternZ;
+    [Tooltip("0 = flaring Deep-V twin-jet wake (Taregh), 0.36 = tight catamaran wake (Heydar), 0.68 = gunboat (Azarakhsh), 1 = heavy twin-hull warship wash (Almohandes).")]
+    public float wakeStyleBlend;
+    public float bowSprayFactor;
+    public float carveSprayFactor;
+    public float sternMistFactor;
     public Vector3 shieldDomePos;
     public Vector3 shieldDomeScale;
     public Vector3 shieldRingPos;
@@ -59,7 +64,7 @@ public struct SeaVesselProfile
     public float worldSpeedMultiplier;
 
     [Header("Turn Attitude (Realistic Roll & Yaw)")]
-    [Tooltip("Positive = leans INWARD into turn (planing V-hull). Lower = flatter, stabilized hull.")]
+    [Tooltip("Positive = banks INWARD into turn (monohull V-hull). Negative = slight OUTWARD rail-stance (high-speed twin-hull catamaran).")]
     public float maxTurnRollDeg;
     public float rollStiffness;
     public float rollDamping;
@@ -71,6 +76,7 @@ public struct SeaVesselProfile
     public float idlePitchDeg;
     public float cruisePlaningPitchDeg;
     public float boostPlaningPitchDeg;
+    public float boostPitchKickDeg;
     public float turnBowDipDeg;
     public float pitchSmoothSpeed;
 
@@ -80,6 +86,12 @@ public struct SeaVesselProfile
     public float waveRollMultiplier;
     public float verticalSpringStiffness;
     public float verticalSpringDamping;
+    [Tooltip("Damping ratio zeta: < 1.0 = lively playful crest-skip (Taregh), ~1.0 = taut skim (Heydar), > 1.15 = heavy overdamped plow (Almohandes).")]
+    public float verticalDampingRatio;
+    [Tooltip("Aerodynamic air-tunnel / planing ground-effect lift at speed (strongest on winged catamaran Heydar 110).")]
+    public float groundEffectLift;
+    [Tooltip("Max wave-crest immersion (m) allowed for wave-piercing bows before waterline safety lift kicks in.")]
+    public float wavePierceAllowance;
 
     [Header("High-Speed Chop / Hull Character")]
     public float chopBounceAmplitude;
@@ -119,9 +131,9 @@ public struct SeaVesselProfile
     public static SeaVesselProfile CreateSpeedboatProfile() => CreateTareghProfile();
 
     /// <summary>
-    /// ابومهدی مهندس (Almohandes): Heavy stealth twin-hull catamaran corvette.
-    /// Slices flat through waves, launches with starter armored energy shield & +35% shield duration,
-    /// minimal roll in turns, and deep stealth naval turbine audio.
+    /// ابومهدی مهندس (Almohandes): Heavy stealth wave-piercing twin-hull catamaran corvette.
+    /// Slices straight THROUGH wave crests with overdamped hydraulic authority (low heave, rock-steady
+    /// gun platform, minimal pitch/roll, wide sweeping warship inertia, and twin wave-piercing bow sheets).
     /// </summary>
     public static SeaVesselProfile CreateAlmohandesProfile()
     {
@@ -130,13 +142,13 @@ public struct SeaVesselProfile
             vesselType = VesselType.Almohandes,
             displayName = "Almohandes",
             persianName = "ابومهدی مهندس",
-            roleSubtitle = "زرهی سنگین · سپر اولیه",
+            roleSubtitle = "ناوچه موج‌شکن · زره سنگین",
 
             hasStarterShield = true,
             shieldDurationMultiplier = 1.35f,
             isHeavyHull = true,
             usesTurbineAudio = true,
-            enginePitchBias = -0.04f,
+            enginePitchBias = -0.05f,
 
             visualScale = new Vector3(1.42f, 1.38f, 1.46f),
             colliderSize = new Vector3(1.95f, 1.45f, 5.80f),
@@ -148,51 +160,59 @@ public struct SeaVesselProfile
             wakeHalfBeam = 1.24f,
             wakeSternOffset = 3.65f,
             spraySternZ = -3.45f,
+            wakeStyleBlend = 1.00f,
+            bowSprayFactor = 0.65f,
+            carveSprayFactor = 0.55f,
+            sternMistFactor = 0.95f,
             shieldDomePos = new Vector3(0f, 0.78f, 0.06f),
             shieldDomeScale = new Vector3(3.40f, 2.95f, 8.10f),
             shieldRingPos = new Vector3(0f, 0.14f, 0.06f),
             shieldRingScale = new Vector3(1.62f, 1.0f, 3.78f),
 
-            maxLateralSpeed = 15.2f,
-            lateralAcceleration = 27f,
-            lateralWaterDrag = 8.4f,
-            inputResponsiveness = 9.2f,
-            driftSlipFactor = 0.12f,
+            maxLateralSpeed = 14.8f,
+            lateralAcceleration = 21.5f,
+            lateralWaterDrag = 9.4f,
+            inputResponsiveness = 6.6f,
+            driftSlipFactor = 0.08f,
 
             worldSpeedMultiplier = 0.98f,
 
-            maxTurnRollDeg = 4.2f,
-            rollStiffness = 56f,
-            rollDamping = 16.5f,
-            maxTurnYawDeg = 6.5f,
-            yawSmoothSpeed = 9.5f,
+            maxTurnRollDeg = 2.8f,
+            rollStiffness = 28f,
+            rollDamping = 14.2f,
+            maxTurnYawDeg = 6.2f,
+            yawSmoothSpeed = 6.2f,
 
-            idlePitchDeg = -0.3f,
-            cruisePlaningPitchDeg = -1.2f,
-            boostPlaningPitchDeg = -2.6f,
-            turnBowDipDeg = 0.35f,
-            pitchSmoothSpeed = 8.5f,
+            idlePitchDeg = -0.2f,
+            cruisePlaningPitchDeg = -0.6f,
+            boostPlaningPitchDeg = -1.7f,
+            boostPitchKickDeg = -0.7f,
+            turnBowDipDeg = 0.20f,
+            pitchSmoothSpeed = 5.6f,
 
-            waveHeaveMultiplier = 0.94f,
-            wavePitchMultiplier = 0.42f,
-            waveRollMultiplier = 0.35f,
-            verticalSpringStiffness = 48f,
-            verticalSpringDamping = 15.0f,
+            waveHeaveMultiplier = 0.54f,
+            wavePitchMultiplier = 0.24f,
+            waveRollMultiplier = 0.18f,
+            verticalSpringStiffness = 30f,
+            verticalSpringDamping = 13.4f,
+            verticalDampingRatio = 1.22f,
+            groundEffectLift = 0.0f,
+            wavePierceAllowance = 0.24f,
 
-            chopBounceAmplitude = 0.008f,
-            chopBounceFrequency = 2.8f,
-            chopRollJitterDeg = 0.25f,
-            waveSlamOnTurn = 0.008f,
+            chopBounceAmplitude = 0.004f,
+            chopBounceFrequency = 2.2f,
+            chopRollJitterDeg = 0.10f,
+            waveSlamOnTurn = 0.005f,
 
-            cameraFollowLag = 5.4f,
-            cameraRollMultiplier = 0.18f
+            cameraFollowLag = 4.5f,
+            cameraRollMultiplier = 0.12f
         };
     }
 
     /// <summary>
-    /// طارق (Taregh / قایق تندرو): Lightweight high-speed V-hull planing craft.
-    /// Bow lifts dramatically on plane, carves sharply inward into turns with lively hydro-drift,
-    /// skips across wave crests, and delivers razor-sharp agility.
+    /// طارق (Taregh / قایق تندرو): Lightweight high-speed Deep-V planing monohull interceptor.
+    /// Bow lifts dramatically out of the water on plane, banks DEEP INWARD into corners with wild
+    /// stern hydro-drift, playfully skips off wave crests, and throws dramatic flaring bow spray.
     /// </summary>
     public static SeaVesselProfile CreateTareghProfile()
     {
@@ -201,7 +221,7 @@ public struct SeaVesselProfile
             vesselType = VesselType.Taregh,
             displayName = "Taregh",
             persianName = "طارق",
-            roleSubtitle = "قایق تندرو · چابک و دریفت",
+            roleSubtitle = "تندرو سبک · دریفت و پرش روی موج",
 
             hasStarterShield = false,
             shieldDurationMultiplier = 1.00f,
@@ -219,50 +239,59 @@ public struct SeaVesselProfile
             wakeHalfBeam = 0.64f,
             wakeSternOffset = 1.95f,
             spraySternZ = -1.82f,
+            wakeStyleBlend = 0.00f,
+            bowSprayFactor = 1.28f,
+            carveSprayFactor = 2.25f,
+            sternMistFactor = 1.22f,
             shieldDomePos = new Vector3(0f, 0.60f, 0.0f),
             shieldDomeScale = new Vector3(1.98f, 2.22f, 4.45f),
             shieldRingPos = new Vector3(0f, 0.12f, 0.0f),
             shieldRingScale = new Vector3(0.95f, 1.0f, 2.08f),
 
-            maxLateralSpeed = 20.8f,
-            lateralAcceleration = 39f,
-            lateralWaterDrag = 5.2f,
-            inputResponsiveness = 13.8f,
-            driftSlipFactor = 0.42f,
+            maxLateralSpeed = 22.4f,
+            lateralAcceleration = 47.0f,
+            lateralWaterDrag = 3.7f,
+            inputResponsiveness = 16.5f,
+            driftSlipFactor = 0.64f,
 
-            worldSpeedMultiplier = 1.11f,
+            worldSpeedMultiplier = 1.12f,
 
-            maxTurnRollDeg = 11.2f,
-            rollStiffness = 78f,
-            rollDamping = 16.0f,
-            maxTurnYawDeg = 10.5f,
-            yawSmoothSpeed = 8.4f,
+            maxTurnRollDeg = 18.5f,
+            rollStiffness = 74f,
+            rollDamping = 11.4f,
+            maxTurnYawDeg = 17.0f,
+            yawSmoothSpeed = 8.8f,
 
-            idlePitchDeg = -0.6f,
-            cruisePlaningPitchDeg = -3.8f,
-            boostPlaningPitchDeg = -6.2f,
-            turnBowDipDeg = 1.0f,
-            pitchSmoothSpeed = 7.8f,
+            idlePitchDeg = -0.8f,
+            cruisePlaningPitchDeg = -5.6f,
+            boostPlaningPitchDeg = -9.2f,
+            boostPitchKickDeg = -3.4f,
+            turnBowDipDeg = 1.65f,
+            pitchSmoothSpeed = 8.6f,
 
-            waveHeaveMultiplier = 1.00f,
-            wavePitchMultiplier = 0.68f,
-            waveRollMultiplier = 0.64f,
-            verticalSpringStiffness = 64f,
-            verticalSpringDamping = 17.2f,
+            waveHeaveMultiplier = 1.14f,
+            wavePitchMultiplier = 1.08f,
+            waveRollMultiplier = 0.96f,
+            verticalSpringStiffness = 62f,
+            verticalSpringDamping = 11.3f,
+            verticalDampingRatio = 0.72f,
+            groundEffectLift = 0.035f,
+            wavePierceAllowance = 0.02f,
 
-            chopBounceAmplitude = 0.018f,
-            chopBounceFrequency = 7.2f,
-            chopRollJitterDeg = 0.95f,
-            waveSlamOnTurn = 0.018f,
+            chopBounceAmplitude = 0.068f,
+            chopBounceFrequency = 8.2f,
+            chopRollJitterDeg = 1.75f,
+            waveSlamOnTurn = 0.038f,
 
-            cameraFollowLag = 7.5f,
-            cameraRollMultiplier = 0.42f
+            cameraFollowLag = 8.2f,
+            cameraRollMultiplier = 0.62f
         };
     }
 
     /// <summary>
-    /// حیدر ۱۱۰ (Heydar 110): Ultra-high-speed winged twin-hull catamaran interceptor.
-    /// Highest top forward speed in the fleet, aerodynamic flat skim over chop, crisp carving.
+    /// حیدر ۱۱۰ (Heydar 110): Ultra-high-speed winged twin-hull ground-effect catamaran interceptor.
+    /// Fastest forward speed in the fleet, rides an aerodynamic air-tunnel cushion across wave crests,
+    /// corners razor-flat with authentic slight OUTWARD catamaran rail-stance and zero tail-slide.
     /// </summary>
     public static SeaVesselProfile CreateHeydar110Profile()
     {
@@ -271,13 +300,13 @@ public struct SeaVesselProfile
             vesselType = VesselType.Heydar110,
             displayName = "Heydar 110",
             persianName = "حیدر ۱۱۰",
-            roleSubtitle = "کاتاماران فوق‌سریع · رکوردشکن",
+            roleSubtitle = "کاتاماران بالدار · پرواز روی آب",
 
             hasStarterShield = false,
             shieldDurationMultiplier = 1.00f,
             isHeavyHull = false,
             usesTurbineAudio = false,
-            enginePitchBias = 0.10f,
+            enginePitchBias = 0.12f,
 
             visualScale = new Vector3(1.02f, 1.00f, 1.04f),
             colliderSize = new Vector3(1.48f, 1.12f, 4.15f),
@@ -289,50 +318,59 @@ public struct SeaVesselProfile
             wakeHalfBeam = 0.92f,
             wakeSternOffset = 2.45f,
             spraySternZ = -2.30f,
+            wakeStyleBlend = 0.36f,
+            bowSprayFactor = 0.82f,
+            carveSprayFactor = 0.95f,
+            sternMistFactor = 1.48f,
             shieldDomePos = new Vector3(0f, 0.58f, 0.02f),
             shieldDomeScale = new Vector3(2.65f, 2.20f, 5.45f),
             shieldRingPos = new Vector3(0f, 0.12f, 0.02f),
             shieldRingScale = new Vector3(1.26f, 1.0f, 2.55f),
 
-            maxLateralSpeed = 19.4f,
-            lateralAcceleration = 36f,
-            lateralWaterDrag = 6.4f,
-            inputResponsiveness = 12.6f,
-            driftSlipFactor = 0.28f,
+            maxLateralSpeed = 20.6f,
+            lateralAcceleration = 42.0f,
+            lateralWaterDrag = 8.2f,
+            inputResponsiveness = 14.8f,
+            driftSlipFactor = 0.13f,
 
-            worldSpeedMultiplier = 1.16f,
+            worldSpeedMultiplier = 1.21f,
 
-            maxTurnRollDeg = 7.8f,
-            rollStiffness = 74f,
-            rollDamping = 16.5f,
-            maxTurnYawDeg = 9.0f,
-            yawSmoothSpeed = 9.2f,
+            maxTurnRollDeg = -3.2f, // Negative = authentic twin-hull catamaran slight outward rail stance!
+            rollStiffness = 86f,
+            rollDamping = 19.0f,
+            maxTurnYawDeg = 11.8f,
+            yawSmoothSpeed = 13.5f,
 
-            idlePitchDeg = -0.5f,
-            cruisePlaningPitchDeg = -2.8f,
-            boostPlaningPitchDeg = -4.8f,
-            turnBowDipDeg = 0.75f,
-            pitchSmoothSpeed = 8.2f,
+            idlePitchDeg = -0.4f,
+            cruisePlaningPitchDeg = -2.4f,
+            boostPlaningPitchDeg = -4.2f,
+            boostPitchKickDeg = -1.2f,
+            turnBowDipDeg = 0.30f,
+            pitchSmoothSpeed = 10.5f,
 
-            waveHeaveMultiplier = 0.98f,
-            wavePitchMultiplier = 0.56f,
-            waveRollMultiplier = 0.50f,
-            verticalSpringStiffness = 60f,
-            verticalSpringDamping = 16.6f,
+            waveHeaveMultiplier = 0.88f,
+            wavePitchMultiplier = 0.42f,
+            waveRollMultiplier = 0.24f,
+            verticalSpringStiffness = 70f,
+            verticalSpringDamping = 16.0f,
+            verticalDampingRatio = 0.96f,
+            groundEffectLift = 0.165f,
+            wavePierceAllowance = 0.04f,
 
-            chopBounceAmplitude = 0.014f,
-            chopBounceFrequency = 6.4f,
-            chopRollJitterDeg = 0.65f,
-            waveSlamOnTurn = 0.014f,
+            chopBounceAmplitude = 0.026f,
+            chopBounceFrequency = 11.5f,
+            chopRollJitterDeg = 0.35f,
+            waveSlamOnTurn = 0.012f,
 
-            cameraFollowLag = 7.0f,
-            cameraRollMultiplier = 0.32f
+            cameraFollowLag = 8.8f,
+            cameraRollMultiplier = 0.08f
         };
     }
 
     /// <summary>
-    /// آذرخش (Azarakhsh): Balanced missile-armed fast patrol attack boat.
-    /// Confident speed, steady gun-platform wave tracking, and +20% extended shield duration.
+    /// آذرخش (Azarakhsh): Mid-weight missile-armed monohull patrol gunboat.
+    /// Deliberate weighty inward heel with authentic oceanic roll inertia, strong bow bite into corners,
+    /// rhythmic full-swell naval riding, and +20% extended shield duration.
     /// </summary>
     public static SeaVesselProfile CreateAzarakhshProfile()
     {
@@ -341,13 +379,13 @@ public struct SeaVesselProfile
             vesselType = VesselType.Azarakhsh,
             displayName = "Azarakhsh",
             persianName = "آذرخش",
-            roleSubtitle = "گشتی موشکی · متعادل و پایدار",
+            roleSubtitle = "گشتی موشکی · مانور سنگین و متعادل",
 
             hasStarterShield = false,
             shieldDurationMultiplier = 1.20f,
             isHeavyHull = true,
             usesTurbineAudio = true,
-            enginePitchBias = 0.07f,
+            enginePitchBias = 0.08f,
 
             visualScale = new Vector3(1.20f, 1.18f, 1.24f),
             colliderSize = new Vector3(1.56f, 1.28f, 4.95f),
@@ -359,44 +397,52 @@ public struct SeaVesselProfile
             wakeHalfBeam = 0.96f,
             wakeSternOffset = 3.00f,
             spraySternZ = -2.85f,
+            wakeStyleBlend = 0.68f,
+            bowSprayFactor = 0.94f,
+            carveSprayFactor = 1.38f,
+            sternMistFactor = 1.08f,
             shieldDomePos = new Vector3(0f, 0.70f, 0.02f),
             shieldDomeScale = new Vector3(2.85f, 2.70f, 6.70f),
             shieldRingPos = new Vector3(0f, 0.14f, 0.02f),
             shieldRingScale = new Vector3(1.36f, 1.0f, 3.10f),
 
             maxLateralSpeed = 17.6f,
-            lateralAcceleration = 32f,
-            lateralWaterDrag = 7.2f,
-            inputResponsiveness = 10.8f,
-            driftSlipFactor = 0.22f,
+            lateralAcceleration = 29.0f,
+            lateralWaterDrag = 5.4f,
+            inputResponsiveness = 8.8f,
+            driftSlipFactor = 0.30f,
 
-            worldSpeedMultiplier = 1.06f,
+            worldSpeedMultiplier = 1.07f,
 
-            maxTurnRollDeg = 6.4f,
-            rollStiffness = 66f,
-            rollDamping = 16.2f,
-            maxTurnYawDeg = 7.8f,
-            yawSmoothSpeed = 8.8f,
+            maxTurnRollDeg = 11.8f,
+            rollStiffness = 38f,
+            rollDamping = 9.8f,
+            maxTurnYawDeg = 10.2f,
+            yawSmoothSpeed = 7.4f,
 
             idlePitchDeg = -0.5f,
-            cruisePlaningPitchDeg = -2.2f,
-            boostPlaningPitchDeg = -4.0f,
-            turnBowDipDeg = 0.60f,
-            pitchSmoothSpeed = 8.0f,
+            cruisePlaningPitchDeg = -2.6f,
+            boostPlaningPitchDeg = -4.8f,
+            boostPitchKickDeg = -2.2f,
+            turnBowDipDeg = 2.00f,
+            pitchSmoothSpeed = 6.2f,
 
-            waveHeaveMultiplier = 0.96f,
-            wavePitchMultiplier = 0.50f,
-            waveRollMultiplier = 0.44f,
-            verticalSpringStiffness = 54f,
-            verticalSpringDamping = 15.8f,
+            waveHeaveMultiplier = 0.94f,
+            wavePitchMultiplier = 0.86f,
+            waveRollMultiplier = 0.78f,
+            verticalSpringStiffness = 38f,
+            verticalSpringDamping = 11.1f,
+            verticalDampingRatio = 0.90f,
+            groundEffectLift = 0.015f,
+            wavePierceAllowance = 0.10f,
 
-            chopBounceAmplitude = 0.011f,
-            chopBounceFrequency = 4.6f,
-            chopRollJitterDeg = 0.45f,
-            waveSlamOnTurn = 0.011f,
+            chopBounceAmplitude = 0.016f,
+            chopBounceFrequency = 4.2f,
+            chopRollJitterDeg = 0.55f,
+            waveSlamOnTurn = 0.024f,
 
-            cameraFollowLag = 6.2f,
-            cameraRollMultiplier = 0.28f
+            cameraFollowLag = 5.8f,
+            cameraRollMultiplier = 0.38f
         };
     }
 }

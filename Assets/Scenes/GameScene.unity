@@ -34207,6 +34207,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 01ff8448d23b1434ebd1550edb815fce, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SeaWebcamWheelTracker
+  enableInUnityEditor: 0
   startCameraAutomatically: 1
   requestedWidth: 320
   requestedHeight: 180
@@ -34972,21 +34973,14 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::StormRunAtmosphereController
   stormEnabled: 1
   stormCloudsTexture: {fileID: 2800000, guid: 80d2eb3766283e14cb1430f318a6c5c8, type: 3}
-  prebakedBoltTextures:
-  - {fileID: 2800000, guid: 7b5f79c12079fb549bd85996b74223ee, type: 3}
-  - {fileID: 2800000, guid: 9e861706bd7682f46b56442938c68c0b, type: 3}
-  - {fileID: 2800000, guid: 12160b7ab7697bd48aa5a6aa29c8d6aa, type: 3}
-  - {fileID: 2800000, guid: 6c172a9c06353074a984455e13432a53, type: 3}
-  - {fileID: 2800000, guid: 5bf34cd5c1a527744b503b375881f6e6, type: 3}
   stormSkyboxMaterial: {fileID: 2100000, guid: d8121f4184184e94cb305b36547bfb84, type: 2}
-  rainObjectTransform: {fileID: 2091044534}
+  rainObjectTransform: {fileID: 2115784909}
   mainDirectionalLight: {fileID: 410087040}
   rainStrength: 0.88
   horizonEdgeColor: {r: 0.24, g: 0.33, b: 0.43, a: 1}
   fogStartDistance: 1250
   fogEndDistance: 2750
   baseLightIntensity: 1.65
-  enableThunderAudio: 1
 --- !u!4 &1724478266
 Transform:
   m_ObjectHideFlags: 0
@@ -35000,7 +34994,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 2091044534}
+  - {fileID: 2115784909}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1730764063
@@ -42660,96 +42654,6 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2086892808}
   m_CullTransparentMesh: 1
---- !u!1 &2091044533
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 2091044534}
-  - component: {fileID: 2091044536}
-  - component: {fileID: 2091044535}
-  m_Layer: 0
-  m_Name: StormRunDrivingRain
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &2091044534
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2091044533}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 4.1, y: -1.15, z: -170.8}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 1724478266}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!23 &2091044535
-MeshRenderer:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2091044533}
-  m_Enabled: 1
-  m_CastShadows: 0
-  m_ReceiveShadows: 0
-  m_DynamicOccludee: 1
-  m_StaticShadowCaster: 0
-  m_MotionVectors: 1
-  m_LightProbeUsage: 0
-  m_ReflectionProbeUsage: 0
-  m_RayTracingMode: 2
-  m_RayTraceProcedural: 0
-  m_RayTracingAccelStructBuildFlagsOverride: 0
-  m_RayTracingAccelStructBuildFlags: 1
-  m_SmallMeshCulling: 1
-  m_ForceMeshLod: -1
-  m_MeshLodSelectionBias: 0
-  m_RenderingLayerMask: 1
-  m_RendererPriority: 0
-  m_Materials:
-  - {fileID: 2100000, guid: 42c313be2821ba84db33a6905a206d0f, type: 2}
-  m_StaticBatchInfo:
-    firstSubMesh: 0
-    subMeshCount: 0
-  m_StaticBatchRoot: {fileID: 0}
-  m_ProbeAnchor: {fileID: 0}
-  m_LightProbeVolumeOverride: {fileID: 0}
-  m_ScaleInLightmap: 1
-  m_ReceiveGI: 1
-  m_PreserveUVs: 0
-  m_IgnoreNormalsForChartDetection: 0
-  m_ImportantGI: 0
-  m_StitchLightmapSeams: 1
-  m_SelectedEditorRenderState: 3
-  m_MinimumChartSize: 4
-  m_AutoUVMaxDistance: 0.5
-  m_AutoUVMaxAngle: 89
-  m_LightmapParameters: {fileID: 0}
-  m_GlobalIlluminationMeshLod: 0
-  m_SortingLayerID: 0
-  m_SortingLayer: 0
-  m_SortingOrder: 0
-  m_MaskInteraction: 0
-  m_AdditionalVertexStreams: {fileID: 0}
---- !u!33 &2091044536
-MeshFilter:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2091044533}
-  m_Mesh: {fileID: 4300000, guid: 4a9c4e500e81a4f499cbd76145d88a4a, type: 2}
 --- !u!1001 &2091429866
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -43256,6 +43160,96 @@ MonoBehaviour:
   originalText: "\u0642\u0627\u06CC\u0642 \u062A\u0646\u062F\u0631\u0648"
   fixTags: 1
   forceFix: 0
+--- !u!1 &2115784908
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2115784909}
+  - component: {fileID: 2115784911}
+  - component: {fileID: 2115784910}
+  m_Layer: 0
+  m_Name: StormRunDrivingRain
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &2115784909
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2115784908}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 4.1, y: -1.15, z: -170.8}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1724478266}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!23 &2115784910
+MeshRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2115784908}
+  m_Enabled: 1
+  m_CastShadows: 0
+  m_ReceiveShadows: 0
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 1
+  m_LightProbeUsage: 0
+  m_ReflectionProbeUsage: 0
+  m_RayTracingMode: 2
+  m_RayTraceProcedural: 0
+  m_RayTracingAccelStructBuildFlagsOverride: 0
+  m_RayTracingAccelStructBuildFlags: 1
+  m_SmallMeshCulling: 1
+  m_ForceMeshLod: -1
+  m_MeshLodSelectionBias: 0
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: 2100000, guid: 42c313be2821ba84db33a6905a206d0f, type: 2}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 0
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 3
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_GlobalIlluminationMeshLod: 0
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  m_MaskInteraction: 0
+  m_AdditionalVertexStreams: {fileID: 0}
+--- !u!33 &2115784911
+MeshFilter:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2115784908}
+  m_Mesh: {fileID: 4300000, guid: 4a9c4e500e81a4f499cbd76145d88a4a, type: 2}
 --- !u!1 &2116496925
 GameObject:
   m_ObjectHideFlags: 0
@@ -44421,6 +44415,10 @@ MonoBehaviour:
     wakeHalfBeam: 0
     wakeSternOffset: 0
     spraySternZ: 0
+    wakeStyleBlend: 0
+    bowSprayFactor: 0
+    carveSprayFactor: 0
+    sternMistFactor: 0
     shieldDomePos: {x: 0, y: 0, z: 0}
     shieldDomeScale: {x: 0, y: 0, z: 0}
     shieldRingPos: {x: 0, y: 0, z: 0}
@@ -44439,6 +44437,7 @@ MonoBehaviour:
     idlePitchDeg: 0
     cruisePlaningPitchDeg: 0
     boostPlaningPitchDeg: 0
+    boostPitchKickDeg: 0
     turnBowDipDeg: 0
     pitchSmoothSpeed: 0
     waveHeaveMultiplier: 0
@@ -44446,6 +44445,9 @@ MonoBehaviour:
     waveRollMultiplier: 0
     verticalSpringStiffness: 0
     verticalSpringDamping: 0
+    verticalDampingRatio: 0
+    groundEffectLift: 0
+    wavePierceAllowance: 0
     chopBounceAmplitude: 0
     chopBounceFrequency: 0
     chopRollJitterDeg: 0
@@ -44471,6 +44473,10 @@ MonoBehaviour:
     wakeHalfBeam: 0
     wakeSternOffset: 0
     spraySternZ: 0
+    wakeStyleBlend: 0
+    bowSprayFactor: 0
+    carveSprayFactor: 0
+    sternMistFactor: 0
     shieldDomePos: {x: 0, y: 0, z: 0}
     shieldDomeScale: {x: 0, y: 0, z: 0}
     shieldRingPos: {x: 0, y: 0, z: 0}
@@ -44489,6 +44495,7 @@ MonoBehaviour:
     idlePitchDeg: 0
     cruisePlaningPitchDeg: 0
     boostPlaningPitchDeg: 0
+    boostPitchKickDeg: 0
     turnBowDipDeg: 0
     pitchSmoothSpeed: 0
     waveHeaveMultiplier: 0
@@ -44496,6 +44503,9 @@ MonoBehaviour:
     waveRollMultiplier: 0
     verticalSpringStiffness: 0
     verticalSpringDamping: 0
+    verticalDampingRatio: 0
+    groundEffectLift: 0
+    wavePierceAllowance: 0
     chopBounceAmplitude: 0
     chopBounceFrequency: 0
     chopRollJitterDeg: 0

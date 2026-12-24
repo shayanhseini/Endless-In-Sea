@@ -29,9 +29,6 @@ public static class StormRunGraphicsInstaller
         }
 
         Texture2D cloudsTex = AssetDatabase.LoadAssetAtPath<Texture2D>(CloudsTexPath);
-        Texture2D[] bakedBolts = new Texture2D[5];
-        for (int i = 0; i < 5; i++)
-            bakedBolts[i] = AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/StormRun/Textures/storm_bolt_{i}.png");
 
         Material skyMat = AssetDatabase.LoadAssetAtPath<Material>(SkyMatPath);
         Shader skyShader = Shader.Find("EndlessInSea/URP Storm-Run Skybox");
@@ -39,7 +36,6 @@ public static class StormRunGraphicsInstaller
         {
             skyMat.shader = skyShader;
             if (cloudsTex != null) skyMat.SetTexture("_CloudsFallback", cloudsTex);
-            if (bakedBolts[0] != null) skyMat.SetTexture("_BoltFallback", bakedBolts[0]);
             EditorUtility.SetDirty(skyMat);
         }
 
@@ -125,12 +121,6 @@ public static class StormRunGraphicsInstaller
         so.FindProperty("stormSkyboxMaterial").objectReferenceValue = skyMat;
         so.FindProperty("rainObjectTransform").objectReferenceValue = rainObj.transform;
         so.FindProperty("mainDirectionalLight").objectReferenceValue = mainDirLight;
-
-        SerializedProperty boltsProp = so.FindProperty("prebakedBoltTextures");
-        boltsProp.arraySize = bakedBolts.Length;
-        for (int i = 0; i < bakedBolts.Length; i++)
-            boltsProp.GetArrayElementAtIndex(i).objectReferenceValue = bakedBolts[i];
-
         so.ApplyModifiedPropertiesWithoutUndo();
         EditorUtility.SetDirty(ctrl);
 

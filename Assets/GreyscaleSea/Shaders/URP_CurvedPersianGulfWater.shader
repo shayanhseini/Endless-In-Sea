@@ -65,11 +65,9 @@ Shader "EndlessInSea/URP Curved Persian Gulf Water"
             float4 _VesselWakeData;
             float4 _VesselWakeStyle;
 
-            // Live Storm Sky & Rain uniforms (for synchronized cloud reflection, lightning glints & rain ripples)
+            // Live Storm Sky & Rain uniforms (for synchronized cloud reflection & rain ripples)
             float  _StormMode;
             float  _StormTime;
-            float  _StormFlash;
-            float3 _StormStrikeDir;
             float  _StormRainStrength;
 
             TEXTURE2D(_WaveNormalA);
@@ -209,7 +207,7 @@ Shader "EndlessInSea/URP Curved Persian Gulf Water"
             }
 
             // Live animated Storm-Run cloud sky reflection (Linear space)
-            half3 EvalStormSkyReflection(half3 d, float t, float flash, float3 strike)
+            half3 EvalStormSkyReflection(half3 d, float t)
             {
                 float az = atan2(d.x, max(abs(d.z), 0.0001) * (d.z >= 0.0 ? 1.0 : -1.0)) * 0.159155;
                 float h = max(0.0, d.y);
@@ -218,13 +216,10 @@ Shader "EndlessInSea/URP Curved Persian Gulf Water"
                 float cloud = SAMPLE_TEXTURE2D_LOD(_StormCloudsFallback, sampler_StormCloudsFallback, uv + float2(low - 0.5, low - 0.5) * 0.043, 1.5).g;
                 float n = smoothstep(0.285, 0.81, cloud * 0.74 + low * 0.26);
                 float fall = exp(-h * 5.2);
-                float dist = length((float3)d - strike);
-                float scatter = exp(-dist * 4.5);
 
                 float3 skySrgb = float3(0.075, 0.125, 0.195)
                                + float3(0.235, 0.295, 0.365) * n
                                + float3(0.275, 0.355, 0.430) * fall * (1.0 - 0.68 * n);
-                skySrgb += float3(0.68, 0.80, 1.0) * flash * (0.055 + 0.26 * n + scatter * (0.36 + 0.58 * n));
                 return (half3)FastSrgbToLinear(skySrgb);
             }
 
@@ -338,7 +333,7 @@ Shader "EndlessInSea/URP Curved Persian Gulf Water"
                 // 4. Live Reflection of the Animated Storm Sky Dome (blended cleanly with Fresnel)
                 half3 R = reflect(-V, N);
                 half3 Rsky = normalize(half3(R.x, abs(R.y) + 0.025h, R.z));
-                half3 stormSkyRefl = EvalStormSkyReflection(Rsky, (_StormMode > 0.5) ? _StormTime : t, _StormFlash, _StormStrikeDir);
+                half3 stormSkyRefl = EvalStormSkyReflection(Rsky, (_StormMode > 0.5) ? _StormTime : t);
 
                 #ifdef _SKYCUBE
                 half3 cubeEnv = SAMPLE_TEXTURECUBE_LOD(_SkyCube, sampler_SkyCube, Rsky, 1.5h).rgb * 0.48h;
@@ -349,7 +344,7 @@ Shader "EndlessInSea/URP Curved Persian Gulf Water"
 
                 half3 surfaceColor = lerp(litBody, skyReflect * waveShade, saturate(0.12h + fresnel * 0.84h));
 
-                // 5. Crisp Specular Highlights (sharp wave glints + lightning sparkle across facets)
+                // 5. Crisp Specular Highlights (sharp wave glints across facets)
                 half3 H = normalize(L + V);
                 float NdotH = saturate(dot(N, H));
                 float nh2 = NdotH * NdotH;
@@ -362,17 +357,6 @@ Shader "EndlessInSea/URP Curved Persian Gulf Water"
                 float nh128 = nh64 * nh64;
                 half glitter = (half)((nh128 * nh128) * _SpecularStrength * 0.58);
                 surfaceColor += mainLight.color * (glitter + broadSheen) * (0.45h + 0.55h * (half)farSmooth);
-
-                if (_StormFlash > 0.01)
-                {
-                    float strikeDot = saturate(dot((float3)R, _StormStrikeDir));
-                    float sd2 = strikeDot * strikeDot;
-                    float sd4 = sd2 * sd2;
-                    float sd8 = sd4 * sd4;
-                    float sd16 = sd8 * sd8;
-                    float strikeSpec = (sd16 * sd16 * sd8 * sd4) * _StormFlash;
-                    surfaceColor += half3(0.45h, 0.62h, 0.85h) * (half)strikeSpec;
-                }
 
                 // 6. Razor-Crisp Fine-Grained Lacy Whitecap Foam ONLY on sharp breaking micro-crest tips!
                 //    High-frequency cellular lace + steep micro-chop gating eliminates broad blurry white blotches!
@@ -476,11 +460,11 @@ Shader "EndlessInSea/URP Curved Persian Gulf Water"
                     wakeFoam = saturate(max(wakeFoam, chineFoam * 0.55));
                 }
 
-                // Aerated turquoise wake wash + realistic foam shading (tracks sky & lightning cleanly!)
+                // Aerated turquoise wake wash + realistic foam shading (tracks overcast sky cleanly)
                 surfaceColor = lerp(surfaceColor, _SSSColor.rgb * (mainLight.color * 0.68h + 0.18h), (half)wakeTurquoise);
 
                 float totalFoam = saturate(whitecap + wakeFoam * 0.84);
-                half3 foamLit = _FoamColor.rgb * (SampleSH(half3(0, 1, 0)) * 0.48h + mainLight.color * 0.56h + (half)(_StormFlash * 0.18)) * (half)(0.74 + 0.28 * high);
+                half3 foamLit = _FoamColor.rgb * (SampleSH(half3(0, 1, 0)) * 0.48h + mainLight.color * 0.56h) * (half)(0.74 + 0.28 * high);
                 surfaceColor = lerp(surfaceColor, foamLit, (half)totalFoam);
 
                 // 9. Clean Luminous Shader Sea-Lane Corridor Halo

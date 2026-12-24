@@ -371,14 +371,22 @@ public class SeaBoatSprayVFX : MonoBehaviour
         if (boostSlipstreamRight != null)
             boostSlipstreamRight.transform.localPosition = new Vector3(bowX + 0.25f, 0.72f, bowZ * 0.65f);
 
-        // Agile planing boats carve lively outward bow plumes; heavier hulls slice steadier
-        float bowBase = (isHeavy ? 5.2f : 11f) * speedNorm * (boosting ? 1.65f : 1f);
-        float leftCarveBoost = steer > 0.08f ? (steer * (isHeavy ? 10f : 26f)) : 0f;
-        float rightCarveBoost = steer < -0.08f ? (-steer * (isHeavy ? 10f : 26f)) : 0f;
+        // Per-hull hydrodynamic spray signatures:
+        // - Taregh: dramatic flaring outward carve sheets
+        // - Heydar 110: taut high-speed air-tunnel stern roostertail mist
+        // - Azarakhsh: solid patrol-boat bow shoulders
+        // - Almohandes: steady wave-piercing heavy hull wash
+        float bowFactor = profile.bowSprayFactor > 0.05f ? profile.bowSprayFactor : (isHeavy ? 0.65f : 1.15f);
+        float carveFactor = profile.carveSprayFactor > 0.05f ? profile.carveSprayFactor : (isHeavy ? 0.85f : 1.85f);
+        float sternFactor = profile.sternMistFactor > 0.05f ? profile.sternMistFactor : 1.0f;
+
+        float bowBase = 9.5f * bowFactor * speedNorm * (boosting ? 1.65f : 1f);
+        float leftCarveBoost = steer > 0.08f ? (steer * 14f * carveFactor) : 0f;
+        float rightCarveBoost = steer < -0.08f ? (-steer * 14f * carveFactor) : 0f;
 
         SetRate(bowSprayLeft, bowBase + leftCarveBoost);
         SetRate(bowSprayRight, bowBase + rightCarveBoost);
-        SetRate(sternRoosterMist, (isHeavy ? 15f : 18f) * speedNorm * (boosting ? 1.7f : 1f));
+        SetRate(sternRoosterMist, 16.5f * sternFactor * speedNorm * (boosting ? 1.75f : 1f));
 
         // Smooth ramp for 3D aerial wind-streaks strictly during Speed Boost!
         float targetBoost = boosting ? 1f : 0f;
