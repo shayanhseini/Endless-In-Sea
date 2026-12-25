@@ -1637,7 +1637,39 @@ public static class NavalCombatUIBuilder
         so.FindProperty("normalLabel").objectReferenceValue = normLbl;
         so.FindProperty("hardLabel").objectReferenceValue = hardLbl;
 
-        // 4. BOTTOM-LEFT: Confident Metallic-Gold Beveled Launch Button + CV Wheel Hint Glass Chip
+        // 4. BOTTOM-LEFT: Weather Mode Selector Rail + Confident Metallic-Gold Launch Button + CV Wheel Hint
+        //    Clean frosted marine glass segmented rail sitting directly above StartButton (100% clear of Top-Left Webcam PIP!)
+        GameObject weatherGroup = new GameObject("WeatherSelectorGroup", typeof(RectTransform));
+        weatherGroup.transform.SetParent(root.transform, false);
+        RectTransform wrt = weatherGroup.GetComponent<RectTransform>();
+        wrt.anchorMin = wrt.anchorMax = wrt.pivot = new Vector2(0f, 0f);
+        wrt.anchoredPosition = new Vector2(32f, 156f);
+        wrt.sizeDelta = new Vector2(336f, 80f);
+
+        CreateSprite("WeatherPip", weatherGroup.transform,
+            new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 0.5f),
+            new Vector2(-8f, -12f), new Vector2(8f, 8f), sprDot, IceCyan, Image.Type.Simple);
+        CreateRTLText(weatherGroup.transform, "WeatherCaption", "شرایط آب و هوایی", fontExtraBold, 16f,
+            new Vector2(-12f, 28f), new Vector2(300f, 24f), SoftWhite, TextAlignmentOptions.Right);
+
+        GameObject weatherRail = CreateSprite("WeatherRail", weatherGroup.transform,
+            new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
+            new Vector2(0f, 0f), new Vector2(336f, 48f), sprSegmentRail, PureWhite, Image.Type.Sliced);
+
+        CreatePillButton(weatherRail.transform, "Weather_Stormy", "طوفانی", fontExtraBold, 18.5f,
+            new Vector2(81f, 0f), new Vector2(160f, 38f), sprSegmentPill, SignalYellow, DarkSlateInk,
+            out Button stormyBtn, out Image stormyBg, out TMP_Text stormyLbl);
+        CreatePillButton(weatherRail.transform, "Weather_Sunny", "روز آفتابی", fontExtraBold, 18.5f,
+            new Vector2(-81f, 0f), new Vector2(160f, 38f), sprSegmentPill, new Color(1f, 1f, 1f, 0.01f), SoftWhite,
+            out Button sunnyBtn, out Image sunnyBg, out TMP_Text sunnyLbl);
+
+        so.FindProperty("weatherStormyButton").objectReferenceValue = stormyBtn;
+        so.FindProperty("weatherSunnyButton").objectReferenceValue = sunnyBtn;
+        so.FindProperty("weatherStormyBg").objectReferenceValue = stormyBg;
+        so.FindProperty("weatherSunnyBg").objectReferenceValue = sunnyBg;
+        so.FindProperty("weatherStormyLabel").objectReferenceValue = stormyLbl;
+        so.FindProperty("weatherSunnyLabel").objectReferenceValue = sunnyLbl;
+
         GameObject launchObj = CreateSprite("StartButton", root.transform,
             new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f),
             new Vector2(32f, 66f), new Vector2(336f, 78f), sprBtnGold, PureWhite, Image.Type.Sliced);

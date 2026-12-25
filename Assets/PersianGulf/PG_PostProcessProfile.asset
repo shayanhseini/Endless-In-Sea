@@ -13,8 +13,8 @@ MonoBehaviour:
   m_Name: PG_PostProcessProfile
   m_EditorClassIdentifier: Unity.RenderPipelines.Core.Runtime::UnityEngine.Rendering.VolumeProfile
   components:
-  - {fileID: 8909224219375538518}
---- !u!114 &8909224219375538518
+  - {fileID: 2727543371088132960}
+--- !u!114 &2727543371088132960
 MonoBehaviour:
   m_ObjectHideFlags: 3
   m_CorrespondingSourceObject: {fileID: 0}

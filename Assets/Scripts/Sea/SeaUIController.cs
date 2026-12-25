@@ -64,6 +64,14 @@ public class SeaUIController : MonoBehaviour
     [SerializeField] private TMP_Text azarakhshCardTitle;
     [SerializeField] private TMP_Text azarakhshCardSub;
 
+    [Header("Start Menu — Weather Mode (Stormy / Sunny Day)")]
+    [SerializeField] private Button weatherStormyButton;
+    [SerializeField] private Button weatherSunnyButton;
+    [SerializeField] private Image weatherStormyBg;
+    [SerializeField] private Image weatherSunnyBg;
+    [SerializeField] private TMP_Text weatherStormyLabel;
+    [SerializeField] private TMP_Text weatherSunnyLabel;
+
     [Header("Start Menu — Difficulty & Launch")]
     [SerializeField] private Button easyButton;
     [SerializeField] private Button normalButton;
@@ -278,6 +286,7 @@ public class SeaUIController : MonoBehaviour
         RefreshBestTimeDisplays();
         RefreshVesselUI(VesselSelectionManager.SelectedVessel);
         RefreshDifficultyUI();
+        RefreshWeatherUI(StormRunAtmosphereController.SelectedWeather);
     }
 
     private void OnEnable()
@@ -292,6 +301,7 @@ public class SeaUIController : MonoBehaviour
         GameEvents.LaunchMissile += HandleMissileWarning;
         GameEvents.FinalGroundActivated += HandleTargetInSight;
         VesselSelectionManager.VesselChanged += RefreshVesselUI;
+        StormRunAtmosphereController.WeatherChanged += RefreshWeatherUI;
     }
 
     private void OnDisable()
@@ -306,6 +316,7 @@ public class SeaUIController : MonoBehaviour
         GameEvents.LaunchMissile -= HandleMissileWarning;
         GameEvents.FinalGroundActivated -= HandleTargetInSight;
         VesselSelectionManager.VesselChanged -= RefreshVesselUI;
+        StormRunAtmosphereController.WeatherChanged -= RefreshWeatherUI;
     }
 
     private void ResolveReferences()
@@ -870,6 +881,12 @@ public class SeaUIController : MonoBehaviour
 
         if (hardButton != null)
             hardButton.onClick.AddListener(() => SelectDifficulty(2));
+
+        if (weatherStormyButton != null)
+            weatherStormyButton.onClick.AddListener(() => SelectWeatherMode(SeaWeatherMode.Stormy));
+
+        if (weatherSunnyButton != null)
+            weatherSunnyButton.onClick.AddListener(() => SelectWeatherMode(SeaWeatherMode.SunnyDay));
 
         if (launchButton != null)
             launchButton.onClick.AddListener(StartGame);
@@ -1534,6 +1551,23 @@ public class SeaUIController : MonoBehaviour
     {
         if (bg != null) bg.color = active ? SignalYellow : DiffIdleBg;
         if (label != null) label.color = active ? DarkSlateInk : SoftWhite;
+    }
+
+    private void SelectWeatherMode(SeaWeatherMode mode)
+    {
+        PlayClickSound();
+        StormRunAtmosphereController atm = StormRunAtmosphereController.EnsureInstance();
+        if (atm != null)
+        {
+            atm.SetWeatherMode(mode, savePref: true);
+        }
+        RefreshWeatherUI(mode);
+    }
+
+    private void RefreshWeatherUI(SeaWeatherMode mode)
+    {
+        StyleDiffPill(weatherStormyBg, weatherStormyLabel, mode == SeaWeatherMode.Stormy);
+        StyleDiffPill(weatherSunnyBg, weatherSunnyLabel, mode == SeaWeatherMode.SunnyDay);
     }
 
     private void UpdateHudLive()

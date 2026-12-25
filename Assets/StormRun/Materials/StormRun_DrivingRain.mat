@@ -25,7 +25,7 @@ Material:
     m_TexEnvs: []
     m_Ints: []
     m_Floats:
-    - _RainAlpha: 0.44
+    - _RainAlpha: 0.48
     - _StreakLength: 0.019
     - _StreakWidth: 0.012
     m_Colors: []

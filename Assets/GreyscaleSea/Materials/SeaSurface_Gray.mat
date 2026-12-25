@@ -147,7 +147,7 @@ Material:
     - _SmoothnessTextureChannel: 0
     - _SpecularHighlights: 1
     - _SpecularPower: 260
-    - _SpecularStrength: 2.8
+    - _SpecularStrength: 2.4
     - _SrcBlend: 1
     - _SrcBlendAlpha: 1
     - _Surface: 0

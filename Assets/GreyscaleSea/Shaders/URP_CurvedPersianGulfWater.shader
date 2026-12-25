@@ -487,8 +487,11 @@ Shader "EndlessInSea/URP Curved Persian Gulf Water"
                     float whitecap = 0.0;
                     if (nearDetail > 0.02)
                     {
-                        float slopeSteepness = saturate(length(combinedXZ) * 0.85);
-                        whitecap = smoothstep(_FoamCrestThreshold, 0.98, waveHeight * 0.68 + slopeSteepness * 0.42) * foamLace * _FoamIntensity * nearDetail;
+                        float fineLace = SAMPLE_TEXTURE2D(_WaveFoamTex, sampler_WaveFoamTex, RotateUV(seaPos * 0.24, 0.72, -0.69) - float2(0.06, 0.12) * t).g;
+                        float slopeSteepness = saturate(length(combinedXZ) * 0.82);
+                        whitecap = smoothstep(_FoamCrestThreshold, 0.98, waveHeight * 0.62 + slopeSteepness * 0.44)
+                                 * smoothstep(0.20, 0.78, foamLace * fineLace * 1.65)
+                                 * _FoamIntensity * nearDetail;
                     }
                     surfaceColor = lerp(surfaceColor, _SSSColor.rgb * (mainLight.color * 0.85h + 0.25h), (half)wakeTurquoise);
                     float totalFoam = saturate(whitecap + wakeFoam * 0.84);

@@ -1,14 +1,19 @@
 using RTLTMPro;
+using TMPro;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
+using UnityEngine.UI;
 
 /// <summary>
-/// Clean, Zero-Spike Storm-Run Visual Engine Installer (exact 2334079 cinema aesthetic,
-/// with ZERO lighthouse, ZERO lightning/thunder, NO clipped hull shadow, 1:1 5-band swells,
-/// 4 distinct vessel hydrodynamics, and «شکارچی هرمز» / «نبرد در دریا» title preserved!).
+/// Dual-Weather Atmosphere & Start Menu Toggle Installer for Hormuz Hunter (شکارچی هرمز):
+/// - Wires BOTH Stormy (5102cb8 emerald-slate-teal ocean, smoky-silver clouds, visible rain)
+///   AND SunnyDay (4K HDRI kloppenheim_06_puresky daylight sky, golden sunlight, high-contrast sapphire-turquoise sea)
+///   on StormRunAtmosphereController for instant zero-lag live switching!
+/// - Adds & wires the sleek Bottom-Left Weather Selector («طوفانی» | «روز آفتابی») right above StartButton in GameScene.unity.
+/// - Preserves «شکارچی هرمز» / «نبرد در دریا» title, 4 distinct vessel hydrodynamics, and zero lighthouse/lightning/orange glow.
 /// </summary>
 public static class StormRunGraphicsInstaller
 {
@@ -18,10 +23,15 @@ public static class StormRunGraphicsInstaller
     private const string HorizonWaterMatPath = "Assets/StormRun/Materials/StormRun_HorizonOcean.mat";
     private const string RainMeshPath = "Assets/StormRun/StormRunDrivingRain.asset";
     private const string WaterMatPath = "Assets/GreyscaleSea/Materials/SeaSurface_Gray.mat";
+    private const string SunnySkyMatPath = "Assets/PersianGulf/Materials/PG_RealisticSky_HDRI.mat";
+    private const string SunnyCubePath = "Assets/Enviroment/Skybox/kloppenheim_06_puresky_4k.hdr";
     private const string PostProfilePath = "Assets/PersianGulf/PG_PostProcessProfile.asset";
     private const string ScenePath = "Assets/Scenes/GameScene.unity";
 
-    [MenuItem("Tools/Hormuz Hunter/Install Clean Storm-Run Visuals (No Lighthouse, No Lightning)")]
+    private const string SpriteFolder = "Assets/UI/SeaMinimal/Sprites";
+    private const string FontFolder = "Assets/Font/NavalPersian";
+
+    [MenuItem("Tools/Hormuz Hunter/Install Dual-Weather System (Stormy + Sunny Day)")]
     public static void Install()
     {
         if (EditorApplication.isPlaying)
@@ -41,6 +51,8 @@ public static class StormRunGraphicsInstaller
             if (dirty) cloudsImp.SaveAndReimport();
         }
         Texture2D cloudsTex = AssetDatabase.LoadAssetAtPath<Texture2D>(CloudsTexPath);
+        Material sunnySkyMat = AssetDatabase.LoadAssetAtPath<Material>(SunnySkyMatPath);
+        Cubemap sunnyCube = AssetDatabase.LoadAssetAtPath<Cubemap>(SunnyCubePath);
 
         // 2. Configure Storm-Run Skybox Material
         Material skyMat = AssetDatabase.LoadAssetAtPath<Material>(SkyMatPath);
@@ -58,23 +70,32 @@ public static class StormRunGraphicsInstaller
         if (rainMat != null && rainShader != null)
         {
             rainMat.shader = rainShader;
-            rainMat.SetFloat("_RainAlpha", 0.44f);
+            rainMat.SetFloat("_RainAlpha", 0.48f);
             rainMat.SetFloat("_StreakWidth", 0.012f);
             rainMat.SetFloat("_StreakLength", 0.019f);
             EditorUtility.SetDirty(rainMat);
         }
         Mesh rainMesh = AssetDatabase.LoadAssetAtPath<Mesh>(RainMeshPath);
 
-        // 4. Configure SeaSurface_Gray.mat & StormRun_HorizonOcean.mat
+        // 4. Configure SeaSurface_Gray.mat & StormRun_HorizonOcean.mat for BOTH Stormy & SunnyDay!
         Material seaMat = AssetDatabase.LoadAssetAtPath<Material>(WaterMatPath);
         if (seaMat != null)
         {
             if (cloudsTex != null && seaMat.HasProperty("_StormCloudsFallback"))
                 seaMat.SetTexture("_StormCloudsFallback", cloudsTex);
-            if (seaMat.HasProperty("_NormalStrength"))
-                seaMat.SetFloat("_NormalStrength", 1.15f);
-            if (seaMat.HasProperty("_FoamIntensity"))
-                seaMat.SetFloat("_FoamIntensity", 0.55f);
+            if (sunnyCube != null && seaMat.HasProperty("_SkyCube"))
+            {
+                seaMat.SetTexture("_SkyCube", sunnyCube);
+                seaMat.EnableKeyword("_SKYCUBE");
+            }
+            seaMat.SetColor("_DeepColor", new Color(0.015f, 0.14f, 0.27f, 1f));
+            seaMat.SetColor("_MidColor", new Color(0.04f, 0.34f, 0.50f, 1f));
+            seaMat.SetColor("_SSSColor", new Color(0.10f, 0.72f, 0.76f, 1f));
+            seaMat.SetColor("_SkyZenithColor", new Color(0.26f, 0.54f, 0.84f, 1f));
+            seaMat.SetColor("_SkyHorizonColor", new Color(0.76f, 0.84f, 0.92f, 1f));
+            seaMat.SetFloat("_NormalStrength", 1.15f);
+            seaMat.SetFloat("_SpecularStrength", 2.4f);
+            seaMat.SetFloat("_FoamIntensity", 0.55f);
             EditorUtility.SetDirty(seaMat);
         }
 
@@ -82,6 +103,7 @@ public static class StormRunGraphicsInstaller
         if (seaMat != null && horizonWaterMat != null)
         {
             horizonWaterMat.CopyPropertiesFromMaterial(seaMat);
+            horizonWaterMat.EnableKeyword("_SKYCUBE");
             horizonWaterMat.SetFloat("_CurvatureScale", 0f);
             horizonWaterMat.SetFloat("_WaveSwellScale", 0f);
             horizonWaterMat.SetFloat("_WakeEnabled", 0f);
@@ -89,11 +111,11 @@ public static class StormRunGraphicsInstaller
             EditorUtility.SetDirty(horizonWaterMat);
         }
 
-        // 5. Rebuild ACES Filmic + Subtle Storm Bloom + Vignette Post-Process Profile
-        RebuildStormPostProcessProfile();
+        // 5. Clean subtle Bloom-only Post-Process Profile (works seamlessly for BOTH Stormy & SunnyDay!)
+        RebuildCleanPostProcessProfile();
         AssetDatabase.SaveAssets();
 
-        // 6. Open GameScene & wire clean Storm-Run rig (NO lighthouse, NO lightning!)
+        // 6. Open GameScene & wire Dual-Weather Atmosphere Rig (defaults to Stormy in Edit Mode)
         var scene = EditorSceneManager.GetActiveScene();
         if (scene.path != ScenePath)
             scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
@@ -120,9 +142,8 @@ public static class StormRunGraphicsInstaller
         rmr.lightProbeUsage = LightProbeUsage.Off;
         rmr.reflectionProbeUsage = ReflectionProbeUsage.Off;
 
-        // Clean overcast coastal-storm directional light & exact 5102cb8 silver-mist horizon!
         Color stormKeyCol = new Color(0.84f, 0.90f, 0.98f, 1f);
-        Color stormHazeCol = new Color(0.538f, 0.598f, 0.656f, 1f); // Linear = (0.252, 0.317, 0.392)
+        Color stormHazeCol = new Color(0.538f, 0.598f, 0.656f, 1f);
         const float fogDensity = 0.00135f;
 
         Light mainDirLight = null;
@@ -144,7 +165,7 @@ public static class StormRunGraphicsInstaller
             EditorUtility.SetDirty(mainDirLight);
         }
 
-        // Pre-place InfiniteHorizonOceanSkirt under PersianGulfHorizon so distant ocean blends seamlessly into horizon mist
+        Transform skirtTf = null;
         PersianGulfHorizonManager horiz = Object.FindFirstObjectByType<PersianGulfHorizonManager>(FindObjectsInactive.Include);
         if (horiz != null && horizonWaterMat != null)
         {
@@ -166,26 +187,38 @@ public static class StormRunGraphicsInstaller
                 sr.lightProbeUsage = LightProbeUsage.Off;
                 sr.reflectionProbeUsage = ReflectionProbeUsage.Off;
             }
+            skirtTf = skirt.transform;
         }
 
-        // Wire all serialized references on StormRunAtmosphereController
+        // Wire ALL Stormy + SunnyDay serialized fields on StormRunAtmosphereController
         SerializedObject so = new SerializedObject(ctrl);
+        so.FindProperty("currentWeatherMode").enumValueIndex = (int)SeaWeatherMode.Stormy;
         so.FindProperty("stormEnabled").boolValue = true;
         so.FindProperty("stormCloudsTexture").objectReferenceValue = cloudsTex;
         so.FindProperty("stormSkyboxMaterial").objectReferenceValue = skyMat;
         so.FindProperty("stormRainMaterial").objectReferenceValue = rainMat;
         so.FindProperty("prebakedRainMesh").objectReferenceValue = rainMesh;
+        so.FindProperty("sunnySkyboxMaterial").objectReferenceValue = sunnySkyMat;
+        so.FindProperty("sunnyReflectionCubemap").objectReferenceValue = sunnyCube;
+        so.FindProperty("seaWaterMaterial").objectReferenceValue = seaMat;
+        so.FindProperty("horizonWaterMaterial").objectReferenceValue = horizonWaterMat;
         so.FindProperty("rainObjectTransform").objectReferenceValue = rainObj.transform;
+        so.FindProperty("horizonOceanSkirtTransform").objectReferenceValue = skirtTf;
         so.FindProperty("mainDirectionalLight").objectReferenceValue = mainDirLight;
         so.FindProperty("rainStrength").floatValue = 0.85f;
         so.FindProperty("stormHazeColor").colorValue = stormHazeCol;
         so.FindProperty("stormFogDensity").floatValue = fogDensity;
         so.FindProperty("stormKeyLightColor").colorValue = stormKeyCol;
         so.FindProperty("stormKeyLightIntensity").floatValue = 1.75f;
+        so.FindProperty("sunnyFogColor").colorValue = new Color(0.75f, 0.83f, 0.90f, 1f);
+        so.FindProperty("sunnyFogStart").floatValue = 420f;
+        so.FindProperty("sunnyFogEnd").floatValue = 2100f;
+        so.FindProperty("sunnyKeyLightColor").colorValue = new Color(1.0f, 0.97f, 0.91f, 1f);
+        so.FindProperty("sunnyKeyLightIntensity").floatValue = 2.05f;
         so.ApplyModifiedPropertiesWithoutUndo();
         EditorUtility.SetDirty(ctrl);
 
-        // Configure GameScene RenderSettings to exact 5102cb8 smoky-silver sky, bright readable vessels & horizon mist
+        // Default RenderSettings to Stormy so Edit Mode matches our current look cleanly
         RenderSettings.skybox = skyMat;
         RenderSettings.defaultReflectionMode = DefaultReflectionMode.Skybox;
         RenderSettings.customReflectionTexture = null;
@@ -199,7 +232,10 @@ public static class StormRunGraphicsInstaller
         RenderSettings.fogColor = stormHazeCol;
         RenderSettings.fogDensity = fogDensity;
 
-        // Preserve Start Screen Title -> «شکارچی هرمز» & Subtitle -> «نبرد در دریا» + 4-vessel descriptions
+        // 7. Build & Wire Weather Selector UI directly on StartPanel in GameScene.unity!
+        InstallWeatherSelectorUIInScene();
+
+        // 8. Preserve Start Screen Title -> «شکارچی هرمز» & Subtitle -> «نبرد در دریا» + 4-vessel descriptions
         UpdateSceneRTLText("GameTitle", "شکارچی هرمز");
         UpdateSceneRTLText("GameSub", "نبرد در دریا");
         UpdateCardSubRTL("Card_Taregh", "تندرو سبک · دریفت و پرش روی موج");
@@ -211,10 +247,146 @@ public static class StormRunGraphicsInstaller
         EditorSceneManager.SaveScene(scene);
         AssetDatabase.SaveAssets();
 
-        Debug.Log("[StormRunInstaller] Matched exact 5102cb8 emerald-slate-teal sea & smoky-silver sky (NO lighthouse/lightning/orange glow/veins/speedlines)!");
+        Debug.Log("[StormRunInstaller] Installed Dual-Weather System (Stormy + Sunny Day) & wired Start Menu Weather Toggle!");
     }
 
-    private static void RebuildStormPostProcessProfile()
+    private static void InstallWeatherSelectorUIInScene()
+    {
+        SeaUIController uiCtrl = Object.FindFirstObjectByType<SeaUIController>(FindObjectsInactive.Include);
+        if (uiCtrl == null)
+        {
+            Debug.LogWarning("[StormRunInstaller] SeaUIController not found in scene; skipping Weather UI install.");
+            return;
+        }
+
+        SerializedObject uiSo = new SerializedObject(uiCtrl);
+        GameObject startPanel = uiSo.FindProperty("startPanel")?.objectReferenceValue as GameObject;
+        if (startPanel == null)
+        {
+            Transform found = uiCtrl.transform.Find("StartPanel");
+            if (found != null) startPanel = found.gameObject;
+        }
+        if (startPanel == null)
+        {
+            Debug.LogWarning("[StormRunInstaller] StartPanel not found; skipping Weather UI install.");
+            return;
+        }
+
+        DestroyChildIfExists(startPanel.transform, "WeatherSelectorGroup");
+
+        Sprite sprSegmentRail = AssetDatabase.LoadAssetAtPath<Sprite>($"{SpriteFolder}/SegmentedRail_Glass.png");
+        Sprite sprSegmentPill = AssetDatabase.LoadAssetAtPath<Sprite>($"{SpriteFolder}/SegmentPill_Active.png");
+        Sprite sprDot = AssetDatabase.LoadAssetAtPath<Sprite>($"{SpriteFolder}/ProgressDot.png");
+        TMP_FontAsset fontExtraBold = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>($"{FontFolder}/Vazirmatn-ExtraBold SDF.asset");
+        if (fontExtraBold == null)
+            fontExtraBold = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>($"{FontFolder}/Vazirmatn-Bold SDF.asset");
+
+        Color IceCyan = new Color(0.24f, 0.80f, 0.98f, 1f);
+        Color SignalYellow = new Color(0.97f, 0.79f, 0.19f, 1f);
+        Color DarkSlateInk = new Color(0.07f, 0.13f, 0.19f, 1f);
+        Color SoftWhite = new Color(0.90f, 0.94f, 0.98f, 0.92f);
+
+        GameObject weatherGroup = new GameObject("WeatherSelectorGroup", typeof(RectTransform));
+        weatherGroup.transform.SetParent(startPanel.transform, false);
+        weatherGroup.layer = startPanel.layer;
+        RectTransform wrt = weatherGroup.GetComponent<RectTransform>();
+        wrt.anchorMin = wrt.anchorMax = wrt.pivot = new Vector2(0f, 0f);
+        wrt.anchoredPosition = new Vector2(32f, 156f);
+        wrt.sizeDelta = new Vector2(336f, 80f);
+
+        // Glowing cyan indicator pip + Persian caption above the rail
+        CreateUiSprite("WeatherPip", weatherGroup.transform,
+            new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 0.5f),
+            new Vector2(-8f, -12f), new Vector2(8f, 8f), sprDot, IceCyan, Image.Type.Simple);
+        CreateUiRTLText(weatherGroup.transform, "WeatherCaption", "شرایط آب و هوایی", fontExtraBold, 16f,
+            new Vector2(-12f, 28f), new Vector2(300f, 24f), SoftWhite, TextAlignmentOptions.Right);
+
+        // Frosted marine glass segmented rail (matches DifficultyRail design language 100%)
+        GameObject railObj = CreateUiSprite("WeatherRail", weatherGroup.transform,
+            new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
+            new Vector2(0f, 0f), new Vector2(336f, 48f), sprSegmentRail, Color.white, Image.Type.Sliced);
+
+        CreateWeatherPill(railObj.transform, "Weather_Stormy", "طوفانی", fontExtraBold, 18.5f,
+            new Vector2(81f, 0f), new Vector2(160f, 38f), sprSegmentPill, SignalYellow, DarkSlateInk,
+            out Button stormyBtn, out Image stormyBg, out TMP_Text stormyLbl);
+
+        CreateWeatherPill(railObj.transform, "Weather_Sunny", "روز آفتابی", fontExtraBold, 18.5f,
+            new Vector2(-81f, 0f), new Vector2(160f, 38f), sprSegmentPill, new Color(1f, 1f, 1f, 0.01f), SoftWhite,
+            out Button sunnyBtn, out Image sunnyBg, out TMP_Text sunnyLbl);
+
+        uiSo.FindProperty("weatherStormyButton").objectReferenceValue = stormyBtn;
+        uiSo.FindProperty("weatherSunnyButton").objectReferenceValue = sunnyBtn;
+        uiSo.FindProperty("weatherStormyBg").objectReferenceValue = stormyBg;
+        uiSo.FindProperty("weatherSunnyBg").objectReferenceValue = sunnyBg;
+        uiSo.FindProperty("weatherStormyLabel").objectReferenceValue = stormyLbl;
+        uiSo.FindProperty("weatherSunnyLabel").objectReferenceValue = sunnyLbl;
+        uiSo.ApplyModifiedPropertiesWithoutUndo();
+        EditorUtility.SetDirty(uiCtrl);
+    }
+
+    private static GameObject CreateUiSprite(
+        string name, Transform parent, Vector2 anchorMin, Vector2 anchorMax, Vector2 pivot,
+        Vector2 pos, Vector2 size, Sprite sprite, Color color, Image.Type type)
+    {
+        GameObject obj = new GameObject(name, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        obj.transform.SetParent(parent, false);
+        obj.layer = parent.gameObject.layer;
+        RectTransform rt = obj.GetComponent<RectTransform>();
+        rt.anchorMin = anchorMin;
+        rt.anchorMax = anchorMax;
+        rt.pivot = pivot;
+        rt.anchoredPosition = pos;
+        rt.sizeDelta = size;
+        Image img = obj.GetComponent<Image>();
+        img.sprite = sprite;
+        img.type = type;
+        img.color = color;
+        img.raycastTarget = false;
+        return obj;
+    }
+
+    private static TMP_Text CreateUiRTLText(
+        Transform parent, string name, string text, TMP_FontAsset font, float size,
+        Vector2 pos, Vector2 box, Color color, TextAlignmentOptions align)
+    {
+        GameObject obj = new GameObject(name, typeof(RectTransform), typeof(CanvasRenderer), typeof(RTLTextMeshPro));
+        obj.transform.SetParent(parent, false);
+        obj.layer = parent.gameObject.layer;
+        RectTransform rt = obj.GetComponent<RectTransform>();
+        rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0.5f);
+        rt.anchoredPosition = pos;
+        rt.sizeDelta = box;
+        RTLTextMeshPro tmp = obj.GetComponent<RTLTextMeshPro>();
+        if (font != null) tmp.font = font;
+        tmp.Farsi = true;
+        tmp.PreserveNumbers = false;
+        tmp.FixTags = true;
+        tmp.fontSize = size;
+        tmp.alignment = align;
+        tmp.color = color;
+        tmp.raycastTarget = false;
+        tmp.text = text;
+        tmp.UpdateText();
+        return tmp;
+    }
+
+    private static void CreateWeatherPill(
+        Transform parent, string name, string labelText, TMP_FontAsset font, float fontSize,
+        Vector2 pos, Vector2 size, Sprite bgSprite, Color bgColor, Color textColor,
+        out Button button, out Image bg, out TMP_Text label)
+    {
+        GameObject obj = CreateUiSprite(name, parent,
+            new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+            pos, size, bgSprite, bgColor, Image.Type.Sliced);
+        bg = obj.GetComponent<Image>();
+        bg.raycastTarget = true;
+        button = obj.AddComponent<Button>();
+        button.transition = Selectable.Transition.None;
+        label = CreateUiRTLText(obj.transform, "Label", labelText, font, fontSize,
+            Vector2.zero, size - new Vector2(8f, 4f), textColor, TextAlignmentOptions.Center);
+    }
+
+    private static void RebuildCleanPostProcessProfile()
     {
         VolumeProfile profile = AssetDatabase.LoadAssetAtPath<VolumeProfile>(PostProfilePath);
         if (profile == null)
@@ -230,7 +402,6 @@ public static class StormRunGraphicsInstaller
         }
         profile.components.Clear();
 
-        // Subtle crisp Bloom ONLY (no dark ACES/Vignette crushing 5102cb8 emerald-teal ocean & smoky-silver sky!)
         Bloom bloom = profile.Add<Bloom>(true);
         bloom.threshold.Override(1.15f);
         bloom.intensity.Override(0.20f);
