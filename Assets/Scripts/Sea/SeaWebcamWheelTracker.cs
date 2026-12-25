@@ -27,7 +27,9 @@ using UnityEngine.UI;
 public class SeaWebcamWheelTracker : MonoBehaviour, ILandmarkSource
 {
     [Header("Camera Capture")]
-    [SerializeField] private bool startCameraAutomatically = true;
+    [Tooltip("Keep disabled in Unity Editor so the webcam only activates in WebGL builds.")]
+    [SerializeField] private bool enableInUnityEditor = false;
+    [SerializeField] private bool startCameraAutomatically = false;
     [SerializeField] private int requestedWidth = 320;
     [SerializeField] private int requestedHeight = 180;
     [SerializeField] private int requestedFps = 30;
@@ -141,6 +143,13 @@ public class SeaWebcamWheelTracker : MonoBehaviour, ILandmarkSource
 
     private void Start()
     {
+#if UNITY_EDITOR
+        if (!enableInUnityEditor)
+        {
+            trackingEnabled = false;
+            return;
+        }
+#endif
         trackingEnabled = startCameraAutomatically;
         BuildOverlayUI();
         if (trackingEnabled)
@@ -161,6 +170,10 @@ public class SeaWebcamWheelTracker : MonoBehaviour, ILandmarkSource
 
     private void Update()
     {
+#if UNITY_EDITOR
+        if (!enableInUnityEditor)
+            return;
+#endif
         HandleShortcuts();
 
         if (trackingEnabled && webCam != null && webCam.isPlaying && webCam.width >= 32 && webCam.didUpdateThisFrame)

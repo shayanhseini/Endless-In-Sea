@@ -4,18 +4,19 @@ Shader "EndlessInSea/URP Curved Persian Gulf Water"
     {
         _WaveNormalA ("Wave Normal Map A (Normal)", 2D) = "bump" {}
         _WaveFoamTex ("Foam Lace & Height Map (R=Height, G=FoamLace, B=Micro)", 2D) = "gray" {}
+        _StormCloudsFallback ("Storm Clouds Reflection Fallback", 2D) = "gray" {}
 
         _DeepColor ("Deep Marine Trough Color", Color) = (0.015, 0.14, 0.27, 1)
         _MidColor ("Persian Gulf Sapphire-Teal", Color) = (0.04, 0.34, 0.50, 1)
-        _SSSColor ("Subsurface Turquoise Glow", Color) = (0.11, 0.72, 0.76, 1)
-        _SkyZenithColor ("Sky Reflection Zenith", Color) = (0.18, 0.48, 0.80, 1)
-        _SkyHorizonColor ("Sky Reflection Horizon", Color) = (0.64, 0.84, 0.95, 1)
+        _SSSColor ("Subsurface Turquoise Glow", Color) = (0.10, 0.72, 0.76, 1)
+        _SkyZenithColor ("Sky Reflection Zenith", Color) = (0.26, 0.54, 0.84, 1)
+        _SkyHorizonColor ("Sky Reflection Horizon", Color) = (0.76, 0.84, 0.92, 1)
         _FoamColor ("Whitecap & Wake Foam Color", Color) = (0.95, 0.99, 1.0, 1)
 
         _TilingA ("Primary Swell Tiling", Float) = 0.036
         _TilingB ("Secondary Chop Tiling", Float) = 0.074
         _TilingDetail ("Micro Glitter Tiling", Float) = 0.175
-        _NormalStrength ("Wave Normal Strength", Range(0.2, 2.5)) = 1.35
+        _NormalStrength ("Wave Normal Strength", Range(0.2, 2.5)) = 1.15
         _WaveSpeed ("Wave Animation Speed", Float) = 1.0
 
         _SpecularPower ("Sun Glitter Sharpness", Float) = 260.0
@@ -59,19 +60,26 @@ Shader "EndlessInSea/URP Curved Persian Gulf Water"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
-            // Distance-baked spatial curve (synced 1:1 with URP_CurvedSeaLit.shader)
             float4 _WorldCurveGeo;
             float4 _WorldCurveShape;
-            // Live vessel wake parameters:
-            // _VesselWakeData:  x = playerX, y = playerZ, z = speedNorm (0..1.85), w = halfBeam
-            // _VesselWakeStyle: x = vesselType (0 = Speedboat, 1 = USV), y = steerDrift (-1..1), z = sternOffset, w = waveSlamFoam (0..1)
             float4 _VesselWakeData;
             float4 _VesselWakeStyle;
+
+            // Global Storm-Run Uniforms (NO lightning, NO lighthouse, NO orange lantern!)
+            float  _StormMode;
+            float  _StormTime;
+            float4 _StormHazeColor;   // Already Linear via Shader.SetGlobalColor!
+            float  _StormRainStrength;
+            float  _StormFogDensity;
 
             TEXTURE2D(_WaveNormalA);
             SAMPLER(sampler_WaveNormalA);
             TEXTURE2D(_WaveFoamTex);
             SAMPLER(sampler_WaveFoamTex);
+            TEXTURE2D(_StormCloudsTex);
+            SAMPLER(sampler_StormCloudsTex);
+            TEXTURE2D(_StormCloudsFallback);
+            SAMPLER(sampler_StormCloudsFallback);
             #ifdef _SKYCUBE
             TEXTURECUBE(_SkyCube);
             SAMPLER(sampler_SkyCube);
@@ -114,10 +122,16 @@ Shader "EndlessInSea/URP Curved Persian Gulf Water"
                 float4 positionCS : SV_POSITION;
                 float3 positionWS : TEXCOORD0;
                 float3 seaData    : TEXCOORD1; // xy = uncurved (x, sCoord), z = origWS.z
-                float  waveCrest  : TEXCOORD2;
+                float4 waveInfo   : TEXCOORD2; // x = crestNorm (0..1), y = displacedY, zw = analytical swell slope (dH/dx, dH/dz)
                 float  fogFactor  : TEXCOORD3;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
+
+            float3 StormSrgbToLinear(float3 c)
+            {
+                float3 s = max(c, 0.0);
+                return s * (s * (s * 0.305306011 + 0.682171111) + 0.012522878);
+            }
 
             float EvalSeaPathX(float s)
             {
@@ -144,6 +158,83 @@ Shader "EndlessInSea/URP Curved Persian Gulf Water"
                 return float2(uv.x * c - uv.y * s, uv.x * s + uv.y * c);
             }
 
+            // 5-band sharpened-crest ocean swell synced 1:1 with SeaWaveField.cs (_Time.y * _WaveSpeed)
+            // Returns float3(height, dH/dx, dH/dz)
+            float3 EvalStormSwell(float2 p, float t)
+            {
+                float3 w = float3(0.0, 0.0, 0.0);
+
+                // Wave 1: Primary diagonal roller (L=49m)
+                {
+                    float2 k = float2(0.0391, 0.1221);
+                    float a = dot(k, p) - 1.121 * t + 0.58;
+                    float s = cos(a);
+                    w += 0.24 * float3(s + 0.14 * (2.0 * s * s - 1.0), -sin(a) * (1.0 + 0.56 * s) * k);
+                }
+                // Wave 2: Opposing cross-swell (L=33m)
+                {
+                    float2 k = float2(-0.0896, 0.1679);
+                    float a = dot(k, p) - 1.366 * t + 1.32;
+                    float s = cos(a);
+                    w += 0.145 * float3(s + 0.14 * (2.0 * s * s - 1.0), -sin(a) * (1.0 + 0.56 * s) * k);
+                }
+                // Wave 3: Long ocean swell (L=70m)
+                {
+                    float2 k = float2(0.0564, 0.0697);
+                    float a = dot(k, p) - 0.938 * t - 0.67;
+                    float s = cos(a);
+                    w += 0.125 * float3(s + 0.14 * (2.0 * s * s - 1.0), -sin(a) * (1.0 + 0.56 * s) * k);
+                }
+                // Wave 4: Steep wind wave (L=23m)
+                {
+                    float2 k = float2(-0.0408, 0.2701);
+                    float a = dot(k, p) - 1.637 * t + 1.17;
+                    float s = cos(a);
+                    w += 0.085 * float3(s + 0.14 * (2.0 * s * s - 1.0), -sin(a) * (1.0 + 0.56 * s) * k);
+                }
+                // Wave 5: Oblique short wind chop (L=15m)
+                {
+                    float2 k = float2(0.327, 0.261);
+                    float a = dot(k, p) - 2.027 * t - 0.56;
+                    float s = cos(a);
+                    w += 0.048 * float3(s + 0.14 * (2.0 * s * s - 1.0), -sin(a) * (1.0 + 0.56 * s) * k);
+                }
+
+                return w;
+            }
+
+            // Exact 5102cb8 live animated smoky-silver storm sky reflection + subtle horizon cloud-break (matches Skybox 1:1!)
+            float3 EvalStormSkyLinear(float3 d, float t)
+            {
+                float az = atan2(d.x, max(abs(d.z), 0.0001) * (d.z >= 0.0 ? 1.0 : -1.0)) * 0.159155;
+                float h = max(0.0, d.y);
+                float2 uv = float2(0.713 + az + t * 0.0022, 0.505 + asin(min(0.999, h)) * 0.41);
+                float low = SAMPLE_TEXTURE2D_LOD(_StormCloudsFallback, sampler_StormCloudsFallback, uv * float2(1.0, 1.16) - float2(t * 0.0036, 0.06), 1.5).g;
+                float cloud = SAMPLE_TEXTURE2D_LOD(_StormCloudsFallback, sampler_StormCloudsFallback, uv + float2(low - 0.5, low - 0.5) * 0.043, 1.5).g;
+                float n = smoothstep(0.26, 0.80, cloud * 0.74 + low * 0.26);
+                float fall = exp(-h * 6.2);
+
+                float3 col = float3(0.032, 0.060, 0.112)
+                           + float3(0.195, 0.248, 0.305) * n
+                           + float3(0.245, 0.305, 0.352) * fall * (1.0 - 0.72 * n);
+
+                float3 breakDir = normalize(float3(0.42, 0.09, 0.90));
+                float breakDot = saturate(dot(d, breakDir));
+                float cloudBreak = pow(breakDot, 5.0) * exp(-h * 4.5) * (1.0 - 0.55 * n);
+                col += float3(0.22, 0.20, 0.15) * cloudBreak;
+                return col;
+            }
+
+            float EvalRainDrops(float2 p, float t)
+            {
+                float2 i = floor(p);
+                float2 u = frac(p) - 0.5;
+                float3 r = SAMPLE_TEXTURE2D(_WaveFoamTex, sampler_WaveFoamTex, (i + 0.5) * 0.00390625).rgb;
+                float rt = frac(t * 1.93 + r.x);
+                float len = length((u + (r.yz - 0.5) * 0.39) * float2(1.3, 1.1));
+                return exp(-abs(len - rt * 0.22) * 34.0) * (1.0 - rt) * step(0.58, r.y);
+            }
+
             Varyings vert(Attributes IN)
             {
                 Varyings OUT;
@@ -154,134 +245,83 @@ Shader "EndlessInSea/URP Curved Persian Gulf Water"
                 float sCoord;
                 float3 curvedWS = ApplyWorldCurve(origWS, sCoord);
 
-                // Realistic multi-directional Persian Gulf swell (synced 1:1 with SeaWaveField.cs!)
-                float t = _Time.y * _WaveSpeed;
-                float sw1 = sin(sCoord * 0.13 + origWS.x * 0.055 + t * 1.45);
-                float sw2 = sin(sCoord * 0.24 - origWS.x * 0.165 + t * 1.95);
-                float sw3 = sin(origWS.x * 0.21 + sCoord * 0.09 - t * 1.25);
-
-                float rawSwell = sw1 * 0.11 + sw2 * 0.055 + sw3 * 0.035;
                 float dzAhead = max(0.0, origWS.z - _WorldCurveGeo.w);
-                float distAtten = saturate(1.0 - dzAhead / 260.0);
-                curvedWS.y += rawSwell * distAtten * _WaveSwellScale;
+                float distAtten = saturate(1.0 - dzAhead / 340.0);
+
+                // Always use _Time.y * _WaveSpeed so rendered 3D swells match SeaWaveField.cs & DepthOnly 1:1!
+                float swellTime = _Time.y * _WaveSpeed;
+                float3 sw = EvalStormSwell(float2(origWS.x, sCoord), swellTime);
+                float displacedY = sw.x * distAtten * _WaveSwellScale;
+                float2 swellSlope = sw.yz * distAtten * _WaveSwellScale;
+                float crestNorm = saturate((sw.x / 0.58) * 0.5 + 0.5);
+
+                curvedWS.y += displacedY;
 
                 OUT.positionWS = curvedWS;
                 OUT.seaData = float3(origWS.x, sCoord, origWS.z);
-                OUT.waveCrest = saturate((sw1 * 0.55 + sw2 * 0.30 + sw3 * 0.15) * 0.5 + 0.5);
+                OUT.waveInfo = float4(crestNorm, displacedY, swellSlope.x, swellSlope.y);
                 OUT.positionCS = TransformWorldToHClip(curvedWS);
                 OUT.fogFactor = ComputeFogFactor(OUT.positionCS.z);
                 return OUT;
-            }
-
-            half3 DecodePackedNormal(float2 xy, float strength)
-            {
-                float2 nxy = (xy * 2.0 - 1.0) * strength;
-                float nz = sqrt(saturate(1.0 - dot(nxy, nxy)));
-                return normalize(half3(nxy.x, nz, nxy.y));
             }
 
             half4 frag(Varyings IN) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(IN);
 
-                float2 seaPos = IN.seaData.xy; // (origX, sCoord) — 100% locked to world travel!
-                float t = _Time.y * _WaveSpeed;
+                bool stormOn = (_StormMode > 0.5);
+                float2 seaPos = IN.seaData.xy;
+                float t = stormOn ? _StormTime : (_Time.y * _WaveSpeed);
 
-                float viewDist = length(_WorldSpaceCameraPos - IN.positionWS);
-                float nearDetail = saturate(1.0 - viewDist / 320.0);
-                float farSmooth = saturate(1.0 - viewDist / 1150.0);
+                float3 viewDelta = IN.positionWS - _WorldSpaceCameraPos;
+                float viewDist = length(viewDelta);
+                half3 V = (half3)(-viewDelta / max(viewDist, 0.0001));
+                float nearDetail = saturate(1.0 - viewDist / 340.0);
+                float farSmooth = saturate(1.0 - viewDist / 1200.0);
 
-                // Triple-layer non-repeating scrolling ocean UVs (distance-gated for WebGL 60 FPS!)
-                float2 uvA = seaPos * _TilingA + float2(t * 0.018, t * 0.032);
-                float2 uvB = RotateUV(seaPos * _TilingB, 0.80, 0.60) + float2(-t * 0.034, t * 0.048);
+                float2 uvA = seaPos * _TilingA + float2(t * 0.022, t * 0.038);
+                float2 uvB = RotateUV(seaPos * _TilingB, 0.80, 0.60) + float2(-t * 0.038, t * 0.054);
 
-                // Sample dual seamless wave normal maps + primary height/foam
                 float4 nSampleA = SAMPLE_TEXTURE2D(_WaveNormalA, sampler_WaveNormalA, uvA);
                 float4 nSampleB = SAMPLE_TEXTURE2D(_WaveNormalA, sampler_WaveNormalA, uvB);
                 float4 fSampleA = SAMPLE_TEXTURE2D(_WaveFoamTex, sampler_WaveFoamTex, uvA * 1.15);
 
-                // Blend world-space wave normals (Y-up!) with distance-based anti-aliasing fade
-                float strA = _NormalStrength * (0.45 + 0.55 * farSmooth);
-                float strB = _NormalStrength * 0.72 * (0.25 + 0.75 * nearDetail);
+                float stormBoost = stormOn ? 1.32 : 1.0;
+                float strA = _NormalStrength * stormBoost * (0.48 + 0.52 * farSmooth);
+                float strB = _NormalStrength * stormBoost * 0.78 * (0.28 + 0.72 * nearDetail);
                 float2 combinedXZ = (nSampleA.rg * 2.0 - 1.0) * strA + (nSampleB.rg * 2.0 - 1.0) * strB;
 
-                // Distance-gated 3rd micro-glitter normal + 2nd foam tap (skips 2 texture taps across distant horizon!)
+                if (stormOn)
+                {
+                    // Exact 5102cb8 bold 3D sculpted swell slopes for dramatic shaded wave faces & silver crest highlights!
+                    combinedXZ += IN.waveInfo.zw * 2.35;
+                }
+
                 float fSampleB_r = fSampleA.r;
                 float fSampleB_g = fSampleA.g;
                 if (nearDetail > 0.02)
                 {
-                    float2 uvC = RotateUV(seaPos * _TilingDetail, 0.52, -0.85) + float2(t * 0.062, -t * 0.051);
+                    float2 uvC = RotateUV(seaPos * _TilingDetail, 0.52, -0.85) + float2(t * 0.068, -t * 0.056);
                     float4 nSampleC = SAMPLE_TEXTURE2D(_WaveNormalA, sampler_WaveNormalA, uvC);
                     float4 fSampleB = SAMPLE_TEXTURE2D(_WaveFoamTex, sampler_WaveFoamTex, uvB * 1.45);
-                    combinedXZ += (nSampleC.rg * 2.0 - 1.0) * (_NormalStrength * 0.42 * nearDetail);
+                    combinedXZ += (nSampleC.rg * 2.0 - 1.0) * (_NormalStrength * stormBoost * 0.46 * nearDetail);
                     fSampleB_r = fSampleB.r;
                     fSampleB_g = fSampleB.g;
                 }
 
-                half3 N = normalize(half3(combinedXZ.x, 1.0h, combinedXZ.y));
+                half3 N = normalize(half3(-combinedXZ.x, 1.0h, -combinedXZ.y));
+                half NdotV = saturate(dot(N, V));
+                half3 R = reflect(-V, N);
+                half3 Rsky = normalize(half3(R.x, abs(R.y) + 0.025h, R.z));
 
-                half3 V = normalize(GetWorldSpaceViewDir(IN.positionWS));
                 Light mainLight = GetMainLight();
                 half3 L = normalize(mainLight.direction);
                 half NdotL = saturate(dot(N, L));
-                half NdotV = saturate(dot(N, V));
 
-                // Combined organic wave height (vertex swell + dual texture height)
-                float waveHeight = saturate(IN.waveCrest * 0.45 + fSampleA.r * 0.35 + fSampleB_r * 0.25);
-
-                // 1. Base Persian Gulf water body color (deep marine navy troughs -> rich sapphire-teal slopes)
-                half3 waterBody = lerp(_DeepColor.rgb, _MidColor.rgb, (half)smoothstep(0.18, 0.85, waveHeight));
-
-                // 2. Luminous Turquoise Subsurface Scattering (algebraic cube avoids WebGL2 pow() cost!)
-                half3 sssDir = normalize(L + N * 0.48h);
-                half sssDot = saturate(dot(V, -sssDir));
-                half sssBack = sssDot * sssDot * sssDot;
-                half sssCrest = saturate((half)waveHeight * 0.85h + (1.0h - NdotV) * 0.35h);
-                half3 sssContribution = _SSSColor.rgb * (sssBack * 0.65h + (half)smoothstep(0.55, 0.95, waveHeight) * 0.38h) * sssCrest;
-
-                // Lit water body with ambient sky hemisphere bounce
-                half3 litBody = waterBody * (SampleSH(N) * 0.75h + mainLight.color * (0.38h + 0.62h * NdotL)) + sssContribution * mainLight.color;
-
-                // 3. Fast Schlick Fresnel (algebraic 4th power -> zero pow() per pixel!)
-                half omv = 1.0h - NdotV;
-                half omv2 = omv * omv;
-                half fresnel = 0.03h + 0.97h * (omv2 * omv2);
-                half3 R = reflect(-V, N);
-                half3 Rsky = normalize(half3(R.x, max(0.04h, R.y), R.z));
-                half skyGrad = saturate(Rsky.y * 1.8h);
-                half3 skyFallback = lerp(_SkyHorizonColor.rgb, _SkyZenithColor.rgb, skyGrad);
-                #ifdef _SKYCUBE
-                half3 skyEnv = SAMPLE_TEXTURECUBE_LOD(_SkyCube, sampler_SkyCube, Rsky, 1.35h).rgb * 1.15h;
-                half3 skyReflect = lerp(skyFallback, clamp(skyEnv, 0.25h, 2.0h), 0.72h);
-                #else
-                half3 skyReflect = skyFallback;
-                #endif
-                half3 surfaceColor = lerp(litBody, skyReflect, saturate(fresnel * 0.85h));
-
-                // 4. Crisp sparkling afternoon sun glints (full-precision float squaring chain: exact pow^24 & pow^256 with ZERO pow()!)
-                half3 H = normalize(L + V);
-                float NdotH = saturate(dot(N, H));
-                float nh2 = NdotH * NdotH;
-                float nh4 = nh2 * nh2;
-                float nh8 = nh4 * nh4;
-                float nh16 = nh8 * nh8;
-                half broadSheen = (half)((nh16 * nh8) * 0.18);
-                float nh32 = nh16 * nh16;
-                float nh64 = nh32 * nh32;
-                float nh128 = nh64 * nh64;
-                half glitter = (half)((nh128 * nh128) * _SpecularStrength);
-                surfaceColor += mainLight.color * (glitter + broadSheen) * (0.45h + 0.55h * (half)farSmooth);
-
-                // 5. Crisp organic whitecap seafoam lace on steep choppy wave peaks
+                float waveHeight = saturate(IN.waveInfo.x * 0.52 + fSampleA.r * 0.30 + fSampleB_r * 0.24);
                 float foamLace = saturate(fSampleA.g * 0.65 + fSampleB_g * 0.55);
-                float whitecap = 0.0;
-                if (nearDetail > 0.02)
-                {
-                    float slopeSteepness = saturate(length(combinedXZ) * 0.85);
-                    whitecap = smoothstep(_FoamCrestThreshold, 0.98, waveHeight * 0.68 + slopeSteepness * 0.42) * foamLace * _FoamIntensity * nearDetail;
-                }
 
-                // 6. Physically Distinct Aft Stern Wakes (strict spatial early-out skips 95% of ocean pixels!)
+                // Physically Distinct Aft Stern Wakes (NO dark rectangular contact box!)
                 float wakeFoam = 0.0;
                 float wakeTurquoise = 0.0;
                 float wakeSpeed = _VesselWakeData.z * _WakeEnabled;
@@ -294,10 +334,8 @@ Shader "EndlessInSea/URP Curved Persian Gulf Water"
                     float slamBoost = _VesselWakeStyle.w;
                     float halfBeam = max(0.65, _VesselWakeData.w);
 
-                    // Positive strictly BEHIND the vessel transom/engines!
                     float aftDist = (_VesselWakeData.y - sternOffset) - IN.seaData.z;
 
-                    // Subtle side chine spray beside aft hull (stronger on planing Speedboat, minimal on wave-piercing USV)
                     float hullRelX = abs(IN.seaData.x - _VesselWakeData.x);
                     float hullMidZ = IN.seaData.z - (_VesselWakeData.y - 0.65);
                     float chineMask = saturate(1.0 - abs(hullRelX - (halfBeam * 1.15 + 0.18)) / 0.52)
@@ -308,64 +346,160 @@ Shader "EndlessInSea/URP Curved Persian Gulf Water"
                     if (aftDist > -0.35 && aftDist < 34.0)
                     {
                         float dPos = max(0.0, aftDist);
-                        // Smooth onset right at the propellers/waterjet nozzle (eliminates sharp cutoff!)
                         float sternOnset = smoothstep(-0.35, 0.85, aftDist);
-                        // Wake tail bends organically opposite to turning drift
                         float driftCurve = steerDrift * pow(saturate(dPos / 18.0), 1.30) * lerp(2.55, 1.35, isUsv);
                         float relX = abs(IN.seaData.x - (_VesselWakeData.x - driftCurve));
 
-                        // Racing cellular froth texture astern (two scales for organic bubbly lace)
                         float2 wakeUV = float2((IN.seaData.x - _VesselWakeData.x) * 0.34, IN.seaData.y * 0.28 - t * 0.85);
                         float lace1 = SAMPLE_TEXTURE2D(_WaveFoamTex, sampler_WaveFoamTex, wakeUV).g;
                         float lace2 = SAMPLE_TEXTURE2D(_WaveFoamTex, sampler_WaveFoamTex, wakeUV * 2.35 + float2(0.41, -t * 0.55)).g;
                         float organicFroth = saturate(lace1 * 0.68 + lace2 * 0.62);
 
-                        // --- Speedboat (Planing Twin-Outboard V-Hull) ---
                         float sbFade = pow(saturate(1.0 - dPos / 30.0), 1.55);
                         float sbArmCenter = halfBeam * 0.68 + dPos * 0.245;
                         float sbArmWidth = 0.36 + dPos * 0.088;
-                        float sbVArm = exp(-pow((relX - sbArmCenter) / sbArmWidth, 2.0));
-                        // Twin turbulent outboard jets right behind transom (0..9m aft), dissolving into hollow V!
-                        float sbTwinJet = (exp(-pow((relX - 0.36) / (0.28 + dPos * 0.045), 2.0))
-                                         + exp(-pow((relX + 0.36) / (0.28 + dPos * 0.045), 2.0)))
-                                        * exp(-dPos * 0.14);
-                        // Translucent aerated turquoise wash inside the V-wake
+                        float sbArmNorm = (relX - sbArmCenter) / sbArmWidth;
+                        float sbVArm = exp(-(sbArmNorm * sbArmNorm));
+                        float jL = (relX - 0.36) / (0.28 + dPos * 0.045);
+                        float jR = (relX + 0.36) / (0.28 + dPos * 0.045);
+                        float sbTwinJet = (exp(-(jL * jL)) + exp(-(jR * jR))) * exp(-dPos * 0.14);
                         float sbInterior = smoothstep(sbArmCenter + 0.3, sbArmCenter * 0.35, relX) * exp(-dPos * 0.065);
                         float sbFoam = (sbVArm * (0.48 + 0.62 * organicFroth) + sbTwinJet * (0.42 + 0.55 * organicFroth)
                                      + sbInterior * organicFroth * 0.22) * sbFade * (0.85 + slamBoost * 0.28);
 
-                        // --- USV (Wave-Piercing Stealth Waterjet) ---
                         float usvFade = pow(saturate(1.0 - dPos / 26.0), 1.35);
-                        // High-pressure razor-narrow central waterjet roostertail stream
-                        float usvJetWidth = 0.28 + dPos * 0.048;
-                        float usvJet = exp(-pow(relX / usvJetWidth, 2.0)) * (0.62 + 0.52 * organicFroth) * exp(-dPos * 0.055);
-                        // Tight, low-signature stealth V-ripples (~11 deg)
+                        float usvJetNorm = relX / (0.28 + dPos * 0.048);
+                        float usvJet = exp(-(usvJetNorm * usvJetNorm)) * (0.62 + 0.52 * organicFroth) * exp(-dPos * 0.055);
                         float usvArmCenter = halfBeam * 0.50 + dPos * 0.125;
-                        float usvArmWidth = 0.24 + dPos * 0.045;
-                        float usvVArm = exp(-pow((relX - usvArmCenter) / usvArmWidth, 2.0)) * (0.34 + 0.42 * organicFroth);
+                        float usvArmNorm = (relX - usvArmCenter) / (0.24 + dPos * 0.045);
+                        float usvVArm = exp(-(usvArmNorm * usvArmNorm)) * (0.34 + 0.42 * organicFroth);
                         float usvInterior = smoothstep(usvArmCenter + 0.2, 0.0, relX) * exp(-dPos * 0.085) * 0.65;
                         float usvFoam = (usvJet + usvVArm) * usvFade;
 
                         float rawFoam = lerp(sbFoam, usvFoam, isUsv) * sternOnset * saturate(wakeSpeed);
                         wakeTurquoise = lerp(sbInterior, usvInterior, isUsv) * sternOnset * saturate(wakeSpeed) * 0.48;
-                        // Keep foam airy and translucent (never a solid flat white snow triangle!)
-                        wakeFoam = saturate(rawFoam * 0.78);
+                        wakeFoam = saturate(rawFoam * 0.82);
                     }
 
                     wakeFoam = saturate(max(wakeFoam, chineFoam * 0.55));
                 }
 
-                // Aerated turquoise under-glow inside the wake before crisp white foam lace
-                surfaceColor = lerp(surfaceColor, _SSSColor.rgb * (mainLight.color * 0.85h + 0.25h), (half)wakeTurquoise);
+                half3 surfaceColor;
 
-                float totalFoam = saturate(whitecap + wakeFoam * 0.84);
-                half3 foamLit = _FoamColor.rgb * (SampleSH(half3(0, 1, 0)) * 0.55h + mainLight.color * 0.65h);
-                surfaceColor = lerp(surfaceColor, foamLit, (half)totalFoam);
+                if (stormOn)
+                {
+                    // =========================================================================
+                    // EXACT 5102cb8 EMERALD-SLATE-TEAL STORM OCEAN (pixel-matched to user target,
+                    // with NO Voronoi veins, NO orange stern fire, NO lighthouse, NO lightning!)
+                    // =========================================================================
+                    float omv = 1.0 - (float)NdotV;
+                    float omv2 = omv * omv;
+                    float fres = 0.032 + 0.95 * (omv2 * omv2 * sqrt(max(omv, 0.0001)));
 
-                // 7. Clean Luminous Shader Sea-Lane Corridor Halo (replaces cluttered floating buoys!)
-                //    Curves seamlessly with the strait S-bend, shimmers organically across 3D waves,
-                //    pulses gently forward, brightens softly on whichever edge the player nears,
-                //    and fades cleanly into horizon haze & the open Final Enemy Carrier Bay.
+                    float high = saturate(smoothstep(-0.32, 0.48, IN.waveInfo.y) * 0.65 + waveHeight * 0.42);
+                    float shade = 0.58 + 0.42 * high;
+
+                    // 1. Rich luminous storm-teal body + glowing translucent emerald-teal wave crests
+                    float3 deepLin = float3(0.018, 0.076, 0.104) * (0.68 + high * 1.15);
+                    deepLin += float3(0.024, 0.145, 0.152) * (high * high) * (1.0 - fres) * 0.56;
+
+                    // 2. Live animated smoky-silver storm cloud sky reflection (exact 5102cb8 match!)
+                    float3 reflLin = EvalStormSkyLinear((float3)Rsky, t);
+                    float3 colLin = lerp(deepLin, reflLin * shade, saturate(0.18 + fres * 0.78));
+
+                    // 3. Rich Organic Wind-Driven Storm Surf & Feathered Seafoam Streaks (matches 5102cb8 choppy ocean drama
+                    //    using soft cloud/streak noise — ZERO harsh Voronoi spiderweb lines!)
+                    float2 drift = float2(0.055, 0.123) * t;
+                    float nMacro = SAMPLE_TEXTURE2D(_WaveFoamTex, sampler_WaveFoamTex, (seaPos - drift) * 0.045).r;
+                    float nMid   = SAMPLE_TEXTURE2D(_WaveFoamTex, sampler_WaveFoamTex, (seaPos - drift * 1.7) * 0.14 + nMacro * 0.08).r;
+                    float nFine  = SAMPLE_TEXTURE2D(_WaveFoamTex, sampler_WaveFoamTex, (seaPos * 0.34) - drift * 1.1).r;
+                    float streak = SAMPLE_TEXTURE2D(_WaveFoamTex, sampler_WaveFoamTex, float2(seaPos.x - 0.38 * seaPos.y, seaPos.y - t * 1.35) * float2(0.11, 0.017) + nMacro * 0.08).r;
+
+                    float slopeSteep = saturate(length(combinedXZ) * 0.54);
+                    float chopCrest = saturate((slopeSteep - 0.42) * 1.55 + (high - 0.58) * 1.15);
+                    float softFoamCloud = smoothstep(0.32, 0.78, nMacro * 0.48 + nMid * 0.52) * (0.65 + 0.35 * nFine);
+                    float windStreaks = smoothstep(0.56, 0.88, streak) * smoothstep(0.45, 0.82, high) * 0.42;
+                    float stormFoam = saturate(chopCrest * softFoamCloud * 0.72 + windStreaks) * (0.38 + 0.62 * nearDetail);
+
+                    // Break stern wake organically into choppy storm froth (eliminates flat glowing triangle!)
+                    float organicWake = wakeFoam * (0.48 + 0.72 * softFoamCloud);
+                    colLin = lerp(colLin, float3(0.06, 0.22, 0.26) * 0.80, wakeTurquoise * 0.52 * (0.55 + 0.45 * nMid));
+                    float totalFoam = saturate(stormFoam * 0.75 + organicWake * 0.74);
+                    float3 foamCol = float3(0.42, 0.53, 0.60) * (0.72 + 0.32 * high) * (0.78 + 0.30 * nFine);
+                    colLin = lerp(colLin, foamCol, totalFoam);
+
+                    // Raindrop surface ripple glints near camera
+                    if (nearDetail > 0.35 && _StormRainStrength > 0.05)
+                    {
+                        float rainRipples = EvalRainDrops(seaPos * 1.85, t) * saturate((nearDetail - 0.35) * 1.8) * _StormRainStrength;
+                        colLin += float3(0.12, 0.17, 0.21) * rainRipples;
+                    }
+
+                    // 4. Crisp silver-white overcast & cloud-break facet glints across sculpted choppy waves!
+                    half3 H = normalize(L + V);
+                    float NdotH = saturate(dot(N, H));
+                    float nh2 = NdotH * NdotH;
+                    float nh4 = nh2 * nh2;
+                    float nh8 = nh4 * nh4;
+                    float nh16 = nh8 * nh8;
+                    float nh64 = (nh16 * nh16) * (nh16 * nh16);
+                    colLin += (float3)mainLight.color * (nh64 * nh64 * 0.78 + nh16 * nh8 * 0.068) * (0.45 + 0.55 * farSmooth);
+
+                    surfaceColor = (half3)colLin;
+                }
+                else
+                {
+                    // Classic sunlit Persian Gulf water fallback
+                    half3 waterBody = lerp(_DeepColor.rgb, _MidColor.rgb, (half)smoothstep(0.18, 0.85, waveHeight));
+                    half3 sssDir = normalize(L + N * 0.48h);
+                    half sssDot = saturate(dot(V, -sssDir));
+                    half sssBack = sssDot * sssDot * sssDot;
+                    half sssCrest = saturate((half)waveHeight * 0.85h + (1.0h - NdotV) * 0.35h);
+                    half3 sssContribution = _SSSColor.rgb * (sssBack * 0.65h + (half)smoothstep(0.55, 0.95, waveHeight) * 0.38h) * sssCrest;
+                    half3 litBody = waterBody * (SampleSH(N) * 0.75h + mainLight.color * (0.38h + 0.62h * NdotL)) + sssContribution * mainLight.color;
+
+                    half omv = 1.0h - NdotV;
+                    half omv2 = omv * omv;
+                    half fresnel = 0.03h + 0.97h * (omv2 * omv2);
+                    half skyGrad = saturate(Rsky.y * 1.8h);
+                    half3 skyFallback = lerp(_SkyHorizonColor.rgb, _SkyZenithColor.rgb, skyGrad);
+                    #ifdef _SKYCUBE
+                    half3 skyEnv = SAMPLE_TEXTURECUBE_LOD(_SkyCube, sampler_SkyCube, Rsky, 1.35h).rgb * 1.15h;
+                    half3 skyReflect = lerp(skyFallback, clamp(skyEnv, 0.25h, 2.0h), 0.72h);
+                    #else
+                    half3 skyReflect = skyFallback;
+                    #endif
+                    surfaceColor = lerp(litBody, skyReflect, saturate(fresnel * 0.85h));
+
+                    half3 H = normalize(L + V);
+                    float NdotH = saturate(dot(N, H));
+                    float nh2 = NdotH * NdotH;
+                    float nh4 = nh2 * nh2;
+                    float nh8 = nh4 * nh4;
+                    float nh16 = nh8 * nh8;
+                    half broadSheen = (half)((nh16 * nh8) * 0.18);
+                    float nh32 = nh16 * nh16;
+                    float nh64 = nh32 * nh32;
+                    float nh128 = nh64 * nh64;
+                    half glitter = (half)((nh128 * nh128) * _SpecularStrength);
+                    surfaceColor += mainLight.color * (glitter + broadSheen) * (0.45h + 0.55h * (half)farSmooth);
+
+                    float whitecap = 0.0;
+                    if (nearDetail > 0.02)
+                    {
+                        float fineLace = SAMPLE_TEXTURE2D(_WaveFoamTex, sampler_WaveFoamTex, RotateUV(seaPos * 0.24, 0.72, -0.69) - float2(0.06, 0.12) * t).g;
+                        float slopeSteepness = saturate(length(combinedXZ) * 0.82);
+                        whitecap = smoothstep(_FoamCrestThreshold, 0.98, waveHeight * 0.62 + slopeSteepness * 0.44)
+                                 * smoothstep(0.20, 0.78, foamLace * fineLace * 1.65)
+                                 * _FoamIntensity * nearDetail;
+                    }
+                    surfaceColor = lerp(surfaceColor, _SSSColor.rgb * (mainLight.color * 0.85h + 0.25h), (half)wakeTurquoise);
+                    float totalFoam = saturate(whitecap + wakeFoam * 0.84);
+                    half3 foamLit = _FoamColor.rgb * (SampleSH(half3(0, 1, 0)) * 0.55h + mainLight.color * 0.65h);
+                    surfaceColor = lerp(surfaceColor, foamLit, (half)totalFoam);
+                }
+
+                // 7. Clean Luminous Shader Sea-Lane Corridor Halo (crisp against storm waves!)
                 if (_LaneHaloEnabled > 0.5h)
                 {
                     float laneX = IN.seaData.x;
@@ -385,10 +519,8 @@ Shader "EndlessInSea/URP Curved Persian Gulf Water"
                         float isRightEdge = step(distRight, distLeft);
                         float distToEdge = min(distLeft, distRight);
 
-                        // Early-out outside lane corridor & halo edges (skips 3 exp() + 2 sin() across open flanks!)
                         if (distToEdge < 6.8 || abs(laneX) < halfW + 0.5)
                         {
-                            // Dynamic gentle proximity warning when player steers close to this specific lane boundary
                             float playerX = _VesselWakeData.x;
                             float edgeSign = lerp(-1.0, 1.0, isRightEdge);
                             float playerProximity = saturate((playerX * edgeSign - (halfW - 4.4)) / 3.4);
@@ -413,27 +545,39 @@ Shader "EndlessInSea/URP Curved Persian Gulf Water"
                                 waveMod = 0.62 + 0.52 * waveHeight + 0.18 * foamLace;
                             }
 
-                            float corridorFloor = smoothstep(halfW + 0.5, halfW - 3.5, abs(laneX)) * 0.032 * distFarFade;
+                            float corridorFloor = smoothstep(halfW + 0.5, halfW - 3.5, abs(laneX)) * 0.016 * distFarFade;
+                            float stormIntensityScale = stormOn ? 0.54 : 1.0;
 
                             half3 haloTint = lerp(_LaneHaloColor.rgb, _LaneWarnColor.rgb, (half)(localProx * 0.72));
-                            half3 coreTint = lerp(half3(0.76h, 0.99h, 1.0h), _LaneWarnColor.rgb * 1.25h, (half)(localProx * 0.65));
+                            half3 coreTint = lerp(half3(0.65h, 0.96h, 1.0h), _LaneWarnColor.rgb * 1.2h, (half)(localProx * 0.65));
 
                             float energy = (softHalo * 0.44 * flowWave * waveMod
                                           + crispCore * (0.72 + 0.35 * dashPulse)
                                           + innerEdgeLine * 0.32 * dashPulse)
-                                         * _LaneHaloIntensity * (1.0 + localProx * 0.55) * laneMask;
+                                         * _LaneHaloIntensity * stormIntensityScale * (1.0 + localProx * 0.55) * laneMask;
 
-                            half3 laneEmission = haloTint * (half)(softHalo * 0.48 * flowWave * waveMod * _LaneHaloIntensity * (1.0 + localProx * 0.55) * laneMask)
-                                               + coreTint * (half)((crispCore * (0.78 + 0.36 * dashPulse) + innerEdgeLine * 0.34 * dashPulse) * _LaneHaloIntensity * (1.0 + localProx * 0.50) * laneMask)
-                                               + _LaneHaloColor.rgb * (half)(corridorFloor * bayOpenFade);
+                            half3 laneEmission = haloTint * (half)(softHalo * 0.46 * flowWave * waveMod * _LaneHaloIntensity * stormIntensityScale * (1.0 + localProx * 0.55) * laneMask)
+                                               + coreTint * (half)((crispCore * (0.72 + 0.34 * dashPulse) + innerEdgeLine * 0.32 * dashPulse) * _LaneHaloIntensity * stormIntensityScale * (1.0 + localProx * 0.50) * laneMask)
+                                               + _LaneHaloColor.rgb * (half)(corridorFloor * bayOpenFade * stormIntensityScale);
 
-                            surfaceColor = lerp(surfaceColor, surfaceColor * 0.62h + laneEmission, saturate((half)energy * 0.82h));
-                            surfaceColor += laneEmission * 0.36h;
+                            surfaceColor = lerp(surfaceColor, surfaceColor * 0.74h + laneEmission, saturate((half)energy * 0.78h));
+                            surfaceColor += laneEmission * 0.26h;
                         }
                     }
                 }
 
-                surfaceColor = MixFog(surfaceColor, IN.fogFactor);
+                // 8. Smooth Linear Exponential Storm Mist (synced seamlessly to _StormHazeColor — NO lighthouse shaft!)
+                if (stormOn)
+                {
+                    float fogDens = max(0.0008, _StormFogDensity);
+                    float stormMist = 1.0 - exp(-viewDist * (fogDens + 0.00025 * (1.0 - waveHeight)));
+                    surfaceColor = lerp(surfaceColor, (half3)_StormHazeColor.rgb, (half)saturate(stormMist));
+                }
+                else
+                {
+                    surfaceColor = MixFog(surfaceColor, IN.fogFactor);
+                }
+
                 return half4(surfaceColor, 1.0h);
             }
             ENDHLSL
@@ -504,17 +648,32 @@ Shader "EndlessInSea/URP Curved Persian Gulf Water"
                 return _WorldCurveShape.x * env * sin(_WorldCurveShape.w * 3.14159265 * u);
             }
 
+            float EvalDepthWave(float2 p, float t)
+            {
+                float h = 0.0;
+                { float s = cos(dot(float2(0.0391, 0.1221), p) - 1.121 * t + 0.58); h += 0.24 * (s + 0.14 * (2.0 * s * s - 1.0)); }
+                { float s = cos(dot(float2(-0.0896, 0.1679), p) - 1.366 * t + 1.32); h += 0.145 * (s + 0.14 * (2.0 * s * s - 1.0)); }
+                { float s = cos(dot(float2(0.0564, 0.0697), p) - 0.938 * t - 0.67); h += 0.125 * (s + 0.14 * (2.0 * s * s - 1.0)); }
+                { float s = cos(dot(float2(-0.0408, 0.2701), p) - 1.637 * t + 1.17); h += 0.085 * (s + 0.14 * (2.0 * s * s - 1.0)); }
+                { float s = cos(dot(float2(0.327, 0.261), p) - 2.027 * t - 0.56); h += 0.048 * (s + 0.14 * (2.0 * s * s - 1.0)); }
+                return h;
+            }
+
             Varyings DepthVert(Attributes IN)
             {
                 Varyings OUT;
                 UNITY_SETUP_INSTANCE_ID(IN);
 
-                float3 posWS = TransformObjectToWorld(IN.positionOS.xyz);
-                float dz = posWS.z - _WorldCurveGeo.w;
+                float3 origWS = TransformObjectToWorld(IN.positionOS.xyz);
+                float dz = origWS.z - _WorldCurveGeo.w;
                 float sCoord = _WorldCurveGeo.x + dz;
                 float pathX = EvalSeaPathX(sCoord);
                 float deltaX = (pathX - _WorldCurveGeo.y) - _WorldCurveGeo.z * dz;
+
+                float3 posWS = origWS;
                 posWS.x += deltaX * _CurvatureScale;
+                float distAtten = saturate(1.0 - max(0.0, dz) / 340.0);
+                posWS.y += EvalDepthWave(float2(origWS.x, sCoord), _Time.y * _WaveSpeed) * distAtten * _WaveSwellScale;
 
                 OUT.positionCS = TransformWorldToHClip(posWS);
                 return OUT;

@@ -96,9 +96,8 @@ public class SeaWaveField : MonoBehaviour
     }
 
     /// <summary>
-    /// Exact C# mirror of URP_CurvedPersianGulfWater.shader vert() swell math:
-    ///   sCoord = TravelDistance + (origWS.z - originZ)
-    ///   rawSwell = sw1 * 0.11 + sw2 * 0.055 + sw3 * 0.035
+    /// Exact C# mirror of URP_CurvedPersianGulfWater.shader vert() 5-band sharpened-crest swell math
+    /// (ported from StarKnightt/storm-run: s + 0.14*(2*s*s - 1) for realistic ocean crests & deep troughs).
     /// </summary>
     private static float EvaluateShaderMatchedHeight(
         float baseSeaLevel,
@@ -114,15 +113,23 @@ public class SeaWaveField : MonoBehaviour
         float sCoord = travelDistance + dz;
         float t = time * speed;
 
-        float sw1 = Mathf.Sin(sCoord * 0.13f + origX * 0.055f + t * 1.45f);
-        float sw2 = Mathf.Sin(sCoord * 0.24f - origX * 0.165f + t * 1.95f);
-        float sw3 = Mathf.Sin(origX * 0.21f + sCoord * 0.09f - t * 1.25f);
+        float w = 0f;
+        w += 0.24f * EvalSharpWave(0.0391f * origX + 0.1221f * sCoord - 1.121f * t + 0.58f);
+        w += 0.145f * EvalSharpWave(-0.0896f * origX + 0.1679f * sCoord - 1.366f * t + 1.32f);
+        w += 0.125f * EvalSharpWave(0.0564f * origX + 0.0697f * sCoord - 0.938f * t - 0.67f);
+        w += 0.085f * EvalSharpWave(-0.0408f * origX + 0.2701f * sCoord - 1.637f * t + 1.17f);
+        w += 0.048f * EvalSharpWave(0.327f * origX + 0.261f * sCoord - 2.027f * t - 0.56f);
 
-        float rawSwell = sw1 * 0.11f + sw2 * 0.055f + sw3 * 0.035f;
         float dzAhead = Mathf.Max(0f, dz);
-        float distAtten = Mathf.Clamp01(1f - dzAhead / 260f);
+        float distAtten = Mathf.Clamp01(1f - dzAhead / 340f);
 
-        return baseSeaLevel + rawSwell * distAtten * scale;
+        return baseSeaLevel + w * distAtten * scale;
+    }
+
+    private static float EvalSharpWave(float phase)
+    {
+        float s = Mathf.Cos(phase);
+        return s + 0.14f * (2f * s * s - 1f);
     }
 
     /// <summary>
@@ -151,10 +158,10 @@ public class SeaWaveField : MonoBehaviour
 
         // Positive pitch in Unity tilts nose DOWN; if bow is higher than stern, nose tilts UP (negative X rotation)
         float pitchSlope = (sternH - bowH) / Mathf.Max(0.35f, halfLength * 2f);
-        wavePitchDeg = Mathf.Clamp(Mathf.Atan(pitchSlope) * Mathf.Rad2Deg, -8f, 8f);
+        wavePitchDeg = Mathf.Clamp(Mathf.Atan(pitchSlope) * Mathf.Rad2Deg, -11f, 11f);
 
         // Positive roll in Unity tilts port DOWN / starboard UP
         float rollSlope = (starboardH - portH) / Mathf.Max(0.35f, halfBeam * 2f);
-        waveRollDeg = Mathf.Clamp(Mathf.Atan(rollSlope) * Mathf.Rad2Deg, -8f, 8f);
+        waveRollDeg = Mathf.Clamp(Mathf.Atan(rollSlope) * Mathf.Rad2Deg, -11f, 11f);
     }
 }

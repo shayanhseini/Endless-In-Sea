@@ -72,6 +72,8 @@ public class PlaneController : MonoBehaviour
     private float prevHeaveVelocity;
     private float nextWaveSplashTime;
     private float chopPhase;
+    private bool wasBoosting;
+    private float boostPitchKick;
     private SeaBoatSprayVFX boatSprayVfx;
 
     private void Awake()
@@ -171,10 +173,18 @@ public class PlaneController : MonoBehaviour
         // Reset transient angular state so switching on the start screen feels crisp
         rollAngularVelocity = 0f;
         heaveVelocity = 0f;
-        currentHeaveY = SeaWaveField.SampleHeight(transform.position.x, transform.position.z) + activeProfile.waterlineOffset;
+        prevHeaveVelocity = 0f;
+        boostPitchKick = 0f;
+        wasBoosting = false;
+        currentRoll = 0f;
+        currentYaw = 0f;
+        currentPitch = activeProfile.idlePitchDeg;
+        float initWaveY = SeaWaveField.SampleHeight(transform.position.x, transform.position.z);
+        currentHeaveY = SeaWaveField.SeaLevel + (initWaveY - SeaWaveField.SeaLevel) * activeProfile.waveHeaveMultiplier + activeProfile.waterlineOffset;
         Vector3 p = transform.position;
         p.y = currentHeaveY;
         transform.position = p;
+        transform.rotation = initialRotation * Quaternion.Euler(currentPitch, currentYaw, currentRoll);
     }
 
     private void ResetTrailArray(TrailRenderer[] trails, bool active)
@@ -234,6 +244,8 @@ public class PlaneController : MonoBehaviour
         smoothedSteer = 0f;
         lateralVelocity = 0f;
         prevHeaveVelocity = 0f;
+        boostPitchKick = 0f;
+        wasBoosting = false;
         nextWaveSplashTime = Time.time + 0.8f;
 
         if (worldMovement != null)
@@ -445,6 +457,13 @@ public class PlaneController : MonoBehaviour
 
         float speedRatio = Mathf.Clamp01(forwardSpeed / 18f);
         bool isBoosting = speedPowerUp != null && speedPowerUp.IsActive;
+        if (canControl && isBoosting && !wasBoosting)
+        {
+            // Transient bow-surge kick when Speed Boost ignites (dramatic on Taregh, level on Almohandes)
+            boostPitchKick = activeProfile.boostPitchKickDeg;
+        }
+        wasBoosting = canControl && isBoosting;
+        boostPitchKick = Mathf.Lerp(boostPitchKick, 0f, 1f - Mathf.Exp(-3.0f * dt));
 
         // 1. Sample 4-point wave surface under hull
         SeaWaveField.SampleHullSurface(
@@ -460,7 +479,11 @@ public class PlaneController : MonoBehaviour
         float seaLevel = SeaWaveField.SeaLevel;
         float waveDeltaY = (avgWaveY - seaLevel) * activeProfile.waveHeaveMultiplier;
 
-        // 2. Subtle high-speed planing micro-skim (stays strictly ABOVE the wave surface!)
+        // 2. High-speed planing / ground-effect cushion & chop signature per hull class:
+        //    - Taregh: lively crest-skipping & chine chop patter
+        //    - Heydar 110: strong aerodynamic air-tunnel ground-effect lift skimming ultra-flat at top speed
+        //    - Azarakhsh: solid medium patrol gunboat ride
+        //    - Almohandes: zero rattle, zero lift — pure heavy wave-piercing plow!
         chopPhase += activeProfile.chopBounceFrequency * (0.4f + speedRatio) * dt;
         float chopBounce = 0f;
         float chopRoll = 0f;
@@ -468,33 +491,40 @@ public class PlaneController : MonoBehaviour
 
         if (canControl)
         {
-            // Positive-biased skim over crests + slight hydrodynamic lift during cruise & boost
             float chopWave = 0.5f + 0.35f * Mathf.Sin(chopPhase) + 0.15f * Mathf.Sin(chopPhase * 1.73f);
-            float planingLift = speedRatio * (isBoosting ? 0.075f : 0.035f);
-            chopBounce = planingLift + chopWave * activeProfile.chopBounceAmplitude * speedRatio;
+            float groundEffect = activeProfile.groundEffectLift * speedRatio * speedRatio * (isBoosting ? 1.55f : 1.0f);
+            float basePlaningLift = speedRatio * (isBoosting ? 0.045f : 0.020f) * (activeProfile.isHeavyHull ? 0.35f : 1.0f);
+            chopBounce = groundEffect + basePlaningLift + chopWave * activeProfile.chopBounceAmplitude * speedRatio;
             chopRoll = Mathf.Cos(chopPhase * 0.82f) * activeProfile.chopRollJitterDeg * speedRatio;
 
-            // Gentle bow settle on hard carving (never plunges beneath the water surface!)
-            chopBounce -= turnIntensity * activeProfile.waveSlamOnTurn * speedRatio * 0.45f;
+            // Bow settle into hard carving turns
+            chopBounce -= turnIntensity * activeProfile.waveSlamOnTurn * speedRatio * 0.50f;
         }
 
-        // 3. Critically-damped buoyancy tracking (zero bouncy overshoot + strict waterline safety floor!)
-        float clampedDt = Mathf.Min(dt, 0.05f);
+        // 3. Physically-tuned per-vessel spring-damper buoyancy:
+        //    - Taregh (zeta=0.72): lively under-damped crest-rebound & playful hop off big swells
+        //    - Heydar 110 (zeta=0.96): taut, flat high-speed catamaran skim
+        //    - Azarakhsh (zeta=0.90): rhythmic oceanic gunboat swell riding
+        //    - Almohandes (zeta=1.22): heavy overdamped wave-piercer that slices straight through crests
+        float clampedDt = Mathf.Min(dt, 0.04f);
         float targetY = seaLevel + activeProfile.waterlineOffset + waveDeltaY + chopBounce;
 
-        float stiffness = Mathf.Max(36f, activeProfile.verticalSpringStiffness);
-        float minCriticalDamp = 2.04f * Mathf.Sqrt(stiffness);
-        float damping = Mathf.Max(minCriticalDamp, activeProfile.verticalSpringDamping);
+        float stiffness = Mathf.Max(24f, activeProfile.verticalSpringStiffness);
+        float dampRatio = activeProfile.verticalDampingRatio > 0.1f ? activeProfile.verticalDampingRatio : 1.02f;
+        float damping = 2f * Mathf.Sqrt(stiffness) * dampRatio;
 
         float springForce = (targetY - currentHeaveY) * stiffness;
         float dampingForce = -heaveVelocity * damping;
         heaveVelocity += (springForce + dampingForce) * clampedDt;
         currentHeaveY += heaveVelocity * clampedDt;
 
-        // Hard waterline safety floor: the hull can NEVER submerge beneath the local rendered wave surface!
+        // Per-hull waterline safety floor:
+        // Light planing hulls (Taregh) never submerge; heavy wave-piercers (Almohandes) can slice their
+        // sharp twin bows cleanly through the top 0.24m of steep swell crests while keeping the deck dry!
         float localCenterWaveY = SeaWaveField.SampleHeight(transform.position.x, transform.position.z);
         float supportWaveY = Mathf.Max(avgWaveY, localCenterWaveY);
-        float minSafeWaterlineY = supportWaveY + activeProfile.waterlineOffset - 0.025f;
+        float pierceAllow = Mathf.Max(0.02f, activeProfile.wavePierceAllowance);
+        float minSafeWaterlineY = supportWaveY + activeProfile.waterlineOffset - pierceAllow;
         if (currentHeaveY < minSafeWaterlineY)
         {
             currentHeaveY = minSafeWaterlineY;
@@ -502,28 +532,34 @@ public class PlaneController : MonoBehaviour
                 heaveVelocity = 0f;
         }
 
-        // Detect brisk wave-crest skims & hard carving turns -> crisp sea-spray & lens droplets without sinking!
+        // Detect wave-crest landings, wave-piercing bow slices, & hard carving turns -> sea-spray & audio!
         if (canControl && speedRatio > 0.40f && Time.time >= nextWaveSplashTime)
         {
-            bool isUsv = activeProfile.isHeavyHull;
-            float slamVelThreshold = isUsv ? -0.24f : -0.32f;
+            bool isHeavy = activeProfile.isHeavyHull;
+            float slamVelThreshold = isHeavy ? -0.22f : -0.34f;
             bool bottomedOut = prevHeaveVelocity < slamVelThreshold && heaveVelocity > prevHeaveVelocity;
-            bool hardCarveSlam = turnIntensity > 0.68f && speedRatio > 0.55f;
+            bool hardCarveSlam = turnIntensity > 0.66f && speedRatio > 0.55f && activeProfile.carveSprayFactor >= 0.9f;
+            float crestPierceDepth = (supportWaveY + activeProfile.waterlineOffset) - currentHeaveY;
+            bool wavePierced = pierceAllow > 0.08f && crestPierceDepth > 0.095f && speedRatio > 0.45f;
 
-            if (bottomedOut || hardCarveSlam)
+            if (bottomedOut || hardCarveSlam || wavePierced)
             {
-                float impactMag = Mathf.Clamp01((-prevHeaveVelocity - 0.12f) / (isUsv ? 0.55f : 0.75f) + (isBoosting ? 0.28f : 0f) + (hardCarveSlam ? 0.25f : 0f));
-                float clampedMag = Mathf.Max(0.28f, impactMag);
-                CameraWaterSplashController.TriggerWaveSplash(clampedMag, isUsv, smoothedSteer);
-                SeaDynamicAudioController.PlayWaveSlam(clampedMag, isUsv);
+                float pierceBoost = wavePierced ? Mathf.Clamp01(crestPierceDepth / pierceAllow) * 0.45f : 0f;
+                float impactMag = Mathf.Clamp01((-prevHeaveVelocity - 0.10f) / (isHeavy ? 0.55f : 0.72f)
+                                              + (isBoosting ? 0.28f : 0f)
+                                              + (hardCarveSlam ? 0.26f : 0f)
+                                              + pierceBoost);
+                float clampedMag = Mathf.Max(0.30f, impactMag);
+                CameraWaterSplashController.TriggerWaveSplash(clampedMag, isHeavy, smoothedSteer);
+                SeaDynamicAudioController.PlayWaveSlam(clampedMag, isHeavy);
                 if (boatSprayVfx != null)
-                    boatSprayVfx.EmitWaveSlamBurst(clampedMag, isUsv, smoothedSteer);
+                    boatSprayVfx.EmitWaveSlamBurst(clampedMag, isHeavy, smoothedSteer);
                 if (SeaWorldCurvatureController.Instance != null)
-                    SeaWorldCurvatureController.Instance.NotifyWaveSlam(Mathf.Max(0.40f, clampedMag));
-                if (planeCameraController != null && clampedMag > 0.48f)
-                    planeCameraController.AddImpulseShake(isUsv ? 0.028f : 0.055f * clampedMag, 0.12f);
+                    SeaWorldCurvatureController.Instance.NotifyWaveSlam(Mathf.Max(0.42f, clampedMag));
+                if (planeCameraController != null && clampedMag > 0.45f)
+                    planeCameraController.AddImpulseShake((isHeavy ? 0.032f : 0.062f) * clampedMag, 0.13f);
 
-                nextWaveSplashTime = Time.time + (isUsv ? Random.Range(1.45f, 2.20f) : Random.Range(0.95f, 1.55f));
+                nextWaveSplashTime = Time.time + (isHeavy ? Random.Range(1.25f, 1.95f) : Random.Range(0.85f, 1.40f));
             }
         }
         prevHeaveVelocity = heaveVelocity;
@@ -533,8 +569,10 @@ public class PlaneController : MonoBehaviour
         transform.position = pos;
 
         // 4. Roll (Heel angle):
-        // Speedboat carves sharply INWARD (+roll on right turn -> negative Z euler in Unity)
-        // USV stays flat & gyro-stabilized with gentle damped roll
+        //    - Taregh (+18.5°): carves DEEP INWARD like a racing V-hull speedboat
+        //    - Heydar 110 (-3.2°): razor-flat with authentic slight OUTWARD catamaran rail-stance
+        //    - Azarakhsh (+11.8°): heavy deliberate inward monohull heel with slow oceanic inertia
+        //    - Almohandes (+2.8°): rock-steady heavy warship platform
         float velNorm = CurrentLateralNormalized;
         float turnBlended = Mathf.Lerp(velNorm, smoothedSteer, 0.55f);
         float targetRoll = -turnBlended * activeProfile.maxTurnRollDeg
@@ -544,19 +582,19 @@ public class PlaneController : MonoBehaviour
         // Spring-damper roll gives genuine aquatic heel & settle feel
         float rollAccel = (targetRoll - currentRoll) * activeProfile.rollStiffness
                           - rollAngularVelocity * activeProfile.rollDamping;
-        rollAngularVelocity += rollAccel * dt;
-        currentRoll += rollAngularVelocity * dt;
+        rollAngularVelocity += rollAccel * clampedDt;
+        currentRoll += rollAngularVelocity * clampedDt;
 
         // 5. Yaw (Heading angle):
-        // Speedboat exhibits hydro-drift (bow leads into turn more aggressively than velocity vector)
-        // USV tracks tightly with crisp waterjet rudder authority
+        //    - Taregh: aggressive stern hydro-drift (bow whips ahead of lateral velocity)
+        //    - Heydar 110: razor-crisp on-rails catamaran cornering with almost zero tail-slide
+        //    - Azarakhsh: authoritative balanced patrol turn
+        //    - Almohandes: wide steady warship sweep
         float headingDrive = Mathf.Lerp(velNorm, smoothedSteer, activeProfile.driftSlipFactor);
         float targetYaw = headingDrive * activeProfile.maxTurnYawDeg;
         currentYaw = Mathf.Lerp(currentYaw, targetYaw, 1f - Mathf.Exp(-activeProfile.yawSmoothSpeed * dt));
 
-        // 6. Pitch (Bow trim & planing attitude):
-        // Speedboat lifts bow significantly when planing & surges higher on boost; dips slightly into sharp turns
-        // USV slices flat through water
+        // 6. Pitch (Bow trim, planing lift & boost kick):
         float basePlaningPitch = canControl
             ? (isBoosting
                 ? activeProfile.boostPlaningPitchDeg
@@ -565,7 +603,7 @@ public class PlaneController : MonoBehaviour
 
         float turnDip = turnIntensity * activeProfile.turnBowDipDeg * speedRatio;
         float chopPitch = canControl ? Mathf.Sin(chopPhase * 0.9f) * activeProfile.chopRollJitterDeg * 0.65f * speedRatio : 0f;
-        float targetPitch = basePlaningPitch + turnDip + wavePitchDeg * activeProfile.wavePitchMultiplier + chopPitch;
+        float targetPitch = basePlaningPitch + boostPitchKick + turnDip + wavePitchDeg * activeProfile.wavePitchMultiplier + chopPitch;
 
         currentPitch = Mathf.Lerp(currentPitch, targetPitch, 1f - Mathf.Exp(-activeProfile.pitchSmoothSpeed * dt));
 

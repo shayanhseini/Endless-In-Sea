@@ -312,6 +312,14 @@ public static class BuildWebGL
             return;
         }
 
+        if (content == "install_storm_run")
+        {
+            Debug.Log("[BuildWebGL] Running StormRunGraphicsInstaller.Install()...");
+            StormRunGraphicsInstaller.Install();
+            File.WriteAllText(StatusPath, "STORM_RUN_INSTALLED");
+            return;
+        }
+
         if (content == "refresh")
         {
             Debug.Log("[BuildWebGL] AssetDatabase.Refresh() requested...");

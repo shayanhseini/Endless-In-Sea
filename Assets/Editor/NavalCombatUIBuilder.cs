@@ -1531,9 +1531,9 @@ public static class NavalCombatUIBuilder
         // 2. TOP-RIGHT: Authoritative Naval Title Lockup (soft horizon vignette, zero heavy box)
         GameObject titleZone = CreateSprite("TitleZone", root.transform,
             new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f),
-            new Vector2(-24f, -18f), new Vector2(490f, 114f), sprBannerFade, new Color(0.04f, 0.11f, 0.19f, 0.64f), Image.Type.Simple);
-        CreateRTLText(titleZone.transform, "GameTitle", "نبرد در دریا", fontBlack, 50f,
-            new Vector2(-24f, 16f), new Vector2(410f, 60f), PureWhite, TextAlignmentOptions.Right);
+            new Vector2(-24f, -18f), new Vector2(510f, 114f), sprBannerFade, new Color(0.04f, 0.11f, 0.19f, 0.64f), Image.Type.Simple);
+        CreateRTLText(titleZone.transform, "GameTitle", "شکارچی هرمز", fontBlack, 50f,
+            new Vector2(-24f, 16f), new Vector2(440f, 60f), PureWhite, TextAlignmentOptions.Right);
         // Dual-tone tactical gold + ice-cyan rule
         CreateSprite("TitleGoldRule", titleZone.transform,
             new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f),
@@ -1541,8 +1541,8 @@ public static class NavalCombatUIBuilder
         CreateSprite("TitleCyanRule", titleZone.transform,
             new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f),
             new Vector2(-148f, -16f), new Vector2(38f, 3.5f), sprWhite, IceCyan, Image.Type.Simple);
-        CreateRTLText(titleZone.transform, "GameSub", "عملیات شناورهای تندرو · تنگه هرمز", fontBold, 18f,
-            new Vector2(-24f, -38f), new Vector2(410f, 26f), SoftWhite, TextAlignmentOptions.Right);
+        CreateRTLText(titleZone.transform, "GameSub", "نبرد در دریا", fontBold, 20f,
+            new Vector2(-24f, -38f), new Vector2(440f, 28f), SoftWhite, TextAlignmentOptions.Right);
 
         // 3. BOTTOM-RIGHT: AAA 4-Vessel Showcase Deck (2x2 Grid) + Unified Segmented Glass Difficulty Rail
         GameObject rightPanel = new GameObject("BottomRightSelector", typeof(RectTransform));
@@ -1562,7 +1562,7 @@ public static class NavalCombatUIBuilder
         Vector2 cardSize = new Vector2(336f, 94f);
 
         // Row 1 Right (RTL #1): طارق (قایق تندرو)
-        CreateMenuVesselCard(rightPanel.transform, "Card_Taregh", "طارق", "قایق تندرو · سریع و دریفت", sprIconSpeedboat,
+        CreateMenuVesselCard(rightPanel.transform, "Card_Taregh", "طارق", "تندرو سبک · دریفت و پرش روی موج", sprIconSpeedboat,
             "چابکی", 0.96f, "سرعت", 0.92f,
             new Vector2(174f, 77f), cardSize,
             out Button boatBtn, out Image boatBg, out Image boatAcc, out Image boatIcon, out TMP_Text boatTitle, out TMP_Text boatSub);
@@ -1574,7 +1574,7 @@ public static class NavalCombatUIBuilder
         so.FindProperty("speedboatCardSub").objectReferenceValue = boatSub;
 
         // Row 1 Left (RTL #2): حیدر ۱۱۰
-        CreateMenuVesselCard(rightPanel.transform, "Card_Heydar110", "حیدر ۱۱۰", "کاتاماران فوق‌سریع · رکوردشکن", sprIconSpeedboat,
+        CreateMenuVesselCard(rightPanel.transform, "Card_Heydar110", "حیدر ۱۱۰", "کاتاماران بالدار · پرواز روی آب", sprIconSpeedboat,
             "سرعت", 1.00f, "چابکی", 0.88f,
             new Vector2(-174f, 77f), cardSize,
             out Button heydarBtn, out Image heydarBg, out Image heydarAcc, out Image heydarIcon, out TMP_Text heydarTitle, out TMP_Text heydarSub);
@@ -1586,7 +1586,7 @@ public static class NavalCombatUIBuilder
         so.FindProperty("heydarCardSub").objectReferenceValue = heydarSub;
 
         // Row 2 Right (RTL #3): آذرخش
-        CreateMenuVesselCard(rightPanel.transform, "Card_Azarakhsh", "آذرخش", "گشتی موشکی · متعادل و پایدار", sprIconUSV,
+        CreateMenuVesselCard(rightPanel.transform, "Card_Azarakhsh", "آذرخش", "گشتی موشکی · مانور سنگین و متعادل", sprIconUSV,
             "پایداری", 0.88f, "سرعت", 0.86f,
             new Vector2(174f, -25f), cardSize,
             out Button azarakhshBtn, out Image azarakhshBg, out Image azarakhshAcc, out Image azarakhshIcon, out TMP_Text azarakhshTitle, out TMP_Text azarakhshSub);
@@ -1598,7 +1598,7 @@ public static class NavalCombatUIBuilder
         so.FindProperty("azarakhshCardSub").objectReferenceValue = azarakhshSub;
 
         // Row 2 Left (RTL #4): ابومهدی مهندس
-        CreateMenuVesselCard(rightPanel.transform, "Card_Almohandes", "ابومهدی مهندس", "زرهی سنگین · سپر اولیه", sprIconUSV,
+        CreateMenuVesselCard(rightPanel.transform, "Card_Almohandes", "ابومهدی مهندس", "ناوچه موج‌شکن · زره سنگین", sprIconUSV,
             "زره", 0.98f, "سرعت", 0.80f,
             new Vector2(-174f, -25f), cardSize,
             out Button usvBtn, out Image usvBg, out Image usvAcc, out Image usvIcon, out TMP_Text usvTitle, out TMP_Text usvSub);
@@ -1637,7 +1637,39 @@ public static class NavalCombatUIBuilder
         so.FindProperty("normalLabel").objectReferenceValue = normLbl;
         so.FindProperty("hardLabel").objectReferenceValue = hardLbl;
 
-        // 4. BOTTOM-LEFT: Confident Metallic-Gold Beveled Launch Button + CV Wheel Hint Glass Chip
+        // 4. BOTTOM-LEFT: Weather Mode Selector Rail + Confident Metallic-Gold Launch Button + CV Wheel Hint
+        //    Clean frosted marine glass segmented rail sitting directly above StartButton (100% clear of Top-Left Webcam PIP!)
+        GameObject weatherGroup = new GameObject("WeatherSelectorGroup", typeof(RectTransform));
+        weatherGroup.transform.SetParent(root.transform, false);
+        RectTransform wrt = weatherGroup.GetComponent<RectTransform>();
+        wrt.anchorMin = wrt.anchorMax = wrt.pivot = new Vector2(0f, 0f);
+        wrt.anchoredPosition = new Vector2(32f, 156f);
+        wrt.sizeDelta = new Vector2(336f, 80f);
+
+        CreateSprite("WeatherPip", weatherGroup.transform,
+            new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 0.5f),
+            new Vector2(-8f, -12f), new Vector2(8f, 8f), sprDot, IceCyan, Image.Type.Simple);
+        CreateRTLText(weatherGroup.transform, "WeatherCaption", "شرایط آب و هوایی", fontExtraBold, 16f,
+            new Vector2(-12f, 28f), new Vector2(300f, 24f), SoftWhite, TextAlignmentOptions.Right);
+
+        GameObject weatherRail = CreateSprite("WeatherRail", weatherGroup.transform,
+            new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
+            new Vector2(0f, 0f), new Vector2(336f, 48f), sprSegmentRail, PureWhite, Image.Type.Sliced);
+
+        CreatePillButton(weatherRail.transform, "Weather_Stormy", "طوفانی", fontExtraBold, 18.5f,
+            new Vector2(81f, 0f), new Vector2(160f, 38f), sprSegmentPill, SignalYellow, DarkSlateInk,
+            out Button stormyBtn, out Image stormyBg, out TMP_Text stormyLbl);
+        CreatePillButton(weatherRail.transform, "Weather_Sunny", "روز آفتابی", fontExtraBold, 18.5f,
+            new Vector2(-81f, 0f), new Vector2(160f, 38f), sprSegmentPill, new Color(1f, 1f, 1f, 0.01f), SoftWhite,
+            out Button sunnyBtn, out Image sunnyBg, out TMP_Text sunnyLbl);
+
+        so.FindProperty("weatherStormyButton").objectReferenceValue = stormyBtn;
+        so.FindProperty("weatherSunnyButton").objectReferenceValue = sunnyBtn;
+        so.FindProperty("weatherStormyBg").objectReferenceValue = stormyBg;
+        so.FindProperty("weatherSunnyBg").objectReferenceValue = sunnyBg;
+        so.FindProperty("weatherStormyLabel").objectReferenceValue = stormyLbl;
+        so.FindProperty("weatherSunnyLabel").objectReferenceValue = sunnyLbl;
+
         GameObject launchObj = CreateSprite("StartButton", root.transform,
             new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f),
             new Vector2(32f, 66f), new Vector2(336f, 78f), sprBtnGold, PureWhite, Image.Type.Sliced);

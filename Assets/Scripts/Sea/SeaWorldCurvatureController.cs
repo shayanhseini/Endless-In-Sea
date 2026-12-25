@@ -175,6 +175,7 @@ public class SeaWorldCurvatureController : MonoBehaviour
 
         SeaVesselProfile profile = VesselSelectionManager.GetActiveProfile();
         bool isHeavy = profile.isHeavyHull;
+        float wakeStyle = Mathf.Clamp01(profile.wakeStyleBlend);
         float wakeSpeedNorm = 0.18f; // Subtle idle engine wash at start menu
         if (worldMovement != null && worldMovement.IsMovementEnabled)
         {
@@ -194,7 +195,7 @@ public class SeaWorldCurvatureController : MonoBehaviour
         Shader.SetGlobalVector(WorldCurveGeoId, new Vector4(TravelDistance, pathX0, slope0, originZ));
         Shader.SetGlobalVector(WorldCurveShapeId, new Vector4(signedAmplitude, curveStartS, invCurveLength, halfCycles));
         Shader.SetGlobalVector(VesselWakeDataId, new Vector4(playerX, originZ, wakeSpeedNorm, halfBeam));
-        Shader.SetGlobalVector(VesselWakeStyleId, new Vector4(isHeavy ? 1f : 0f, smoothedWakeDrift, sternOffset, waveSlamFoam));
+        Shader.SetGlobalVector(VesselWakeStyleId, new Vector4(wakeStyle, smoothedWakeDrift, sternOffset, waveSlamFoam));
     }
 
     public static void ClearGlobalShaderValues()

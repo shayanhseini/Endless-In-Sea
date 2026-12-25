@@ -62,6 +62,10 @@ Shader "EndlessInSea/URP Persian Gulf Coastline"
             TEXTURE2D(_SandNormal);
             SAMPLER(sampler_SandNormal);
 
+            float  _StormMode;
+            float4 _StormHazeColor;
+            float  _StormFogDensity;
+
             CBUFFER_START(UnityPerMaterial)
                 half4 _RockTint;
                 half4 _SandTint;
@@ -193,15 +197,29 @@ Shader "EndlessInSea/URP Persian Gulf Coastline"
 
                 half3 color = ambient + diffuse + mainLight.color * wetSpec;
 
-                // Authentic sunlit Persian Gulf maritime aerial perspective (softens distant horizons naturally!)
                 float camDist = length(_WorldSpaceCameraPos - IN.positionWS);
-                float aerial = smoothstep(_HazeStart, _HazeEnd, camDist) * _HazeStrength;
-                // Slightly stronger mist near water surface for realistic humid Gulf air
-                float heightMist = 1.0 - smoothstep(0.0, 26.0, max(0.0, hAboveSea));
-                aerial = saturate(aerial * (0.82 + 0.28 * heightMist));
-                color = lerp(color, _HazeColor.rgb, (half)aerial);
+                if (_StormMode > 0.5)
+                {
+                    // Crisp dramatic dark coastal silhouettes against silver-mist horizon (matches 5102cb8 headlands!)
+                    half lum = dot(baseAlbedo, half3(0.30h, 0.59h, 0.11h));
+                    half3 stormRock = lerp(baseAlbedo, half3(lum * 0.76h, lum * 0.83h, lum * 0.92h), 0.64h);
+                    half3 stormAmb = lerp(half3(0.09h, 0.14h, 0.19h), half3(0.22h, 0.29h, 0.36h), saturate(N.y * 0.5h + 0.5h));
+                    half3 stormSlate = stormRock * (stormAmb + mainLight.color * wrapDiff * 0.62h) + mainLight.color * wetSpec * 0.55h;
 
-                color = MixFog(color, IN.fogFactor);
+                    float fogDens = max(0.0005, _StormFogDensity * 0.58);
+                    float stormMist = 1.0 - exp(-camDist * fogDens);
+                    color = lerp(stormSlate, (half3)_StormHazeColor.rgb, (half)saturate(stormMist * 0.82));
+                }
+                else
+                {
+                    // Authentic sunlit Persian Gulf maritime aerial perspective
+                    float aerial = smoothstep(_HazeStart, _HazeEnd, camDist) * _HazeStrength;
+                    float heightMist = 1.0 - smoothstep(0.0, 26.0, max(0.0, hAboveSea));
+                    aerial = saturate(aerial * (0.82 + 0.28 * heightMist));
+                    color = lerp(color, _HazeColor.rgb, (half)aerial);
+                    color = MixFog(color, IN.fogFactor);
+                }
+
                 return half4(color, 1.0h);
             }
             ENDHLSL

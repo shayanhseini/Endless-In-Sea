@@ -74,12 +74,10 @@ public class SeaBoatSprayVFX : MonoBehaviour
     public void EmitBoostSurgeBurst()
     {
         if (!initialized) return;
-        if (boostAirStreaks != null)
-            boostAirStreaks.Emit(32);
-        if (boostSlipstreamLeft != null)
-            boostSlipstreamLeft.Emit(10);
-        if (boostSlipstreamRight != null)
-            boostSlipstreamRight.Emit(10);
+        // Boost aerial speed streaks disabled cleanly; boost feedback uses physical water spray + FOV + audio
+        if (bowSprayLeft != null) bowSprayLeft.Emit(8);
+        if (bowSprayRight != null) bowSprayRight.Emit(8);
+        if (sternRoosterMist != null) sternRoosterMist.Emit(12);
     }
 
     private void InitializeIfNeeded()
@@ -371,30 +369,28 @@ public class SeaBoatSprayVFX : MonoBehaviour
         if (boostSlipstreamRight != null)
             boostSlipstreamRight.transform.localPosition = new Vector3(bowX + 0.25f, 0.72f, bowZ * 0.65f);
 
-        // Agile planing boats carve lively outward bow plumes; heavier hulls slice steadier
-        float bowBase = (isHeavy ? 5.2f : 11f) * speedNorm * (boosting ? 1.65f : 1f);
-        float leftCarveBoost = steer > 0.08f ? (steer * (isHeavy ? 10f : 26f)) : 0f;
-        float rightCarveBoost = steer < -0.08f ? (-steer * (isHeavy ? 10f : 26f)) : 0f;
+        // Per-hull hydrodynamic spray signatures:
+        // - Taregh: dramatic flaring outward carve sheets
+        // - Heydar 110: taut high-speed air-tunnel stern roostertail mist
+        // - Azarakhsh: solid patrol-boat bow shoulders
+        // - Almohandes: steady wave-piercing heavy hull wash
+        float bowFactor = profile.bowSprayFactor > 0.05f ? profile.bowSprayFactor : (isHeavy ? 0.65f : 1.15f);
+        float carveFactor = profile.carveSprayFactor > 0.05f ? profile.carveSprayFactor : (isHeavy ? 0.85f : 1.85f);
+        float sternFactor = profile.sternMistFactor > 0.05f ? profile.sternMistFactor : 1.0f;
+
+        float bowBase = 9.5f * bowFactor * speedNorm * (boosting ? 1.65f : 1f);
+        float leftCarveBoost = steer > 0.08f ? (steer * 14f * carveFactor) : 0f;
+        float rightCarveBoost = steer < -0.08f ? (-steer * 14f * carveFactor) : 0f;
 
         SetRate(bowSprayLeft, bowBase + leftCarveBoost);
         SetRate(bowSprayRight, bowBase + rightCarveBoost);
-        SetRate(sternRoosterMist, (isHeavy ? 15f : 18f) * speedNorm * (boosting ? 1.7f : 1f));
+        SetRate(sternRoosterMist, 16.5f * sternFactor * speedNorm * (boosting ? 1.75f : 1f));
 
-        // Smooth ramp for 3D aerial wind-streaks strictly during Speed Boost!
-        float targetBoost = boosting ? 1f : 0f;
-        float rateLerp = boosting ? 12f : 5.5f;
-        boostAirBlend = Mathf.Lerp(boostAirBlend, targetBoost, 1f - Mathf.Exp(-rateLerp * Time.deltaTime));
-
-        if (boostAirStreaks != null)
-        {
-            // Keep wind tunnel upright relative to world horizon even when boat rolls in a turn
-            boostAirStreaks.transform.rotation = Quaternion.identity;
-            SetRate(boostAirStreaks, boostAirBlend > 0.03f ? (92f * boostAirBlend) : 0f);
-        }
-        if (boostSlipstreamLeft != null)
-            SetRate(boostSlipstreamLeft, boostAirBlend > 0.03f ? (28f * boostAirBlend) : 0f);
-        if (boostSlipstreamRight != null)
-            SetRate(boostSlipstreamRight, boostAirBlend > 0.03f ? (28f * boostAirBlend) : 0f);
+        // Keep aerial boost speed streaks disabled cleanly (boost feel uses physical water spray + FOV + engine surge)
+        boostAirBlend = 0f;
+        if (boostAirStreaks != null) SetRate(boostAirStreaks, 0f);
+        if (boostSlipstreamLeft != null) SetRate(boostSlipstreamLeft, 0f);
+        if (boostSlipstreamRight != null) SetRate(boostSlipstreamRight, 0f);
     }
 
     /// <summary>Blasts a crisp physical 3D white-water splash plume when hull skims a wave or carves hard.</summary>
