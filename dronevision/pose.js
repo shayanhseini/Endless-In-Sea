@@ -119,9 +119,9 @@ export class PoseDetector {
             baseOptions: { modelAssetPath: m.url, delegate: del },
             runningMode: 'VIDEO',
             numPoses: this.numPoses,
-            minPoseDetectionConfidence: 0.60,
-            minPosePresenceConfidence: 0.58,
-            minTrackingConfidence: 0.55,
+            minPoseDetectionConfidence: 0.5,
+            minPosePresenceConfidence: 0.5,
+            minTrackingConfidence: 0.5,
             outputSegmentationMasks: false,
           });
           if (this.landmarker) this.landmarker.close();

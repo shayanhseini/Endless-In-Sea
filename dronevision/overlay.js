@@ -13,8 +13,14 @@ export const FRAME_COLORS = { searching: 'rgba(255,255,255,0.85)', detected: '#f
  * Draws a sleek steering wheel (فرمون) centered between both tracked wrists.
  */
 function drawSteeringWheel(ctx, lw, rw, w, h, wheelColor, scale) {
-  const lx = lw.x * w, ly = lw.y * h;
-  const rx = rw.x * w, ry = rw.y * h;
+  // Spatial L/R wrist swap guard (matches DroneTracker.cs so the steering wheel graphic never flips upside-down)
+  let lx = lw.x * w, ly = lw.y * h;
+  let rx = rw.x * w, ry = rw.y * h;
+  if (rx - lx > w * 0.04) {
+    const tx = lx, ty = ly;
+    lx = rx; ly = ry;
+    rx = tx; ry = ty;
+  }
   const cx = (lx + rx) * 0.5;
   const cy = (ly + ry) * 0.5;
   const vx = lx - rx;
