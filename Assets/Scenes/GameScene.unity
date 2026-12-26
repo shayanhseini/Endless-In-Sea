@@ -34904,13 +34904,13 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2b8ad55f989610d4d8415a30ee05ee75, type: 3}
   m_Name: 
   m_EditorClassIdentifier: DroneVision.Runtime::DroneVision.DroneVisionInput
-  model: auto
-  modelDelegate: auto
-  numPoses: 3
-  maxFps: 20
+  model: lite
+  modelDelegate: CPU
+  numPoses: 1
+  maxFps: 15
   startupDelaySeconds: 0.5
-  cameraWidth: 640
-  cameraHeight: 360
+  cameraWidth: 320
+  cameraHeight: 240
   autoPreview: 0
   previewMode: 1
   previewCorner: 2
@@ -34918,21 +34918,23 @@ MonoBehaviour:
   statusBox: 1
   lockedShowSeconds: 1
   steeringWheelMode: 1
+  wheelRollEnter: 0.26
+  wheelRollFull: 0.78
   wheelDeadzoneDeg: 7
   wheelEnterDeg: 11
   wheelFullDeg: 26
   rollEnter: 0.5
   upMargin: 0.25
   downMargin: 0.3
-  lockMs: 420
-  lockGraceMs: 1200
-  holdLine: 0.88
+  lockMs: 450
+  lockGraceMs: 1000
+  holdLine: 0.9
   invert: 0
-  stageZone: 0.46
-  minPlayerSize: 0.145
-  strictForegroundGate: 1
+  stageZone: 0.8
+  minPlayerSize: 0.04
+  strictForegroundGate: 0
   foregroundDominanceRatio: 0.78
-  acquireConfirmMs: 280
+  acquireConfirmMs: 0
   keyRight: 100
   keyLeft: 97
   keyUp: 119

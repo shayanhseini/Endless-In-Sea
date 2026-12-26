@@ -61,6 +61,7 @@ public class PlaneController : MonoBehaviour
 
     // Hydrodynamic state
     private float externalHorizontalInput;
+    private float smoothedCvHorizontal;
     private float smoothedSteer;
     private float lateralVelocity;
     private float currentRoll;
@@ -241,6 +242,7 @@ public class PlaneController : MonoBehaviour
         isAutoPilot = false;
         finalTarget = null;
         Input = Vector2.zero;
+        smoothedCvHorizontal = 0f;
         smoothedSteer = 0f;
         lateralVelocity = 0f;
         prevHeaveVelocity = 0f;
@@ -260,6 +262,7 @@ public class PlaneController : MonoBehaviour
         isAutoPilot = false;
         finalTarget = null;
         Input = Vector2.zero;
+        smoothedCvHorizontal = 0f;
         SetActiveWakeEmission(false);
     }
 
@@ -270,6 +273,7 @@ public class PlaneController : MonoBehaviour
         isAutoPilot = false;
         finalTarget = null;
         Input = Vector2.zero;
+        smoothedCvHorizontal = 0f;
     }
 
     private void SetActiveWakeEmission(bool emitting)
@@ -364,15 +368,28 @@ public class PlaneController : MonoBehaviour
                 rawHorizontal += 1f;
         }
 
-        // Steering Wheel Computer Vision horizontal control ONLY (vertical intentionally ignored on sea)
+        // Steering Wheel Computer Vision horizontal control ONLY (exact Shahed Drone zone-gated analog scaling + 15fps->60fps interpolation)
+        float rawCvX = 0f;
         if (DroneVisionInput.Instance != null)
         {
             DroneVisionInput vision = DroneVisionInput.Instance;
             if (vision.IsLocked && vision.WingsOpen)
             {
-                rawHorizontal += vision.steeringWheelMode ? vision.Roll : vision.Horizontal;
+                int h = vision.Horizontal;
+                if (h != 0)
+                {
+                    float rollScale = Mathf.Lerp(0.75f, 1.0f, Mathf.Clamp01(Mathf.Abs(vision.Roll)));
+                    rawCvX = Mathf.Sign(h) * rollScale;
+                }
             }
         }
+
+        float cvDt = Mathf.Min(dt, 0.05f);
+        smoothedCvHorizontal = Mathf.Lerp(smoothedCvHorizontal, rawCvX, 1f - Mathf.Exp(-14f * cvDt));
+        if (rawCvX == 0f && Mathf.Abs(smoothedCvHorizontal) < 0.002f)
+            smoothedCvHorizontal = 0f;
+
+        rawHorizontal += smoothedCvHorizontal;
 
         rawHorizontal = Mathf.Clamp(rawHorizontal, -1f, 1f);
 

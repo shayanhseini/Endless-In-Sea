@@ -8,7 +8,7 @@ namespace DroneVision.Core
     public enum DroneHint
     {
         None = 0, StepBack = 1, FaceCamera = 2, ComeCloser = 3, MoveToCenter = 4,
-        /// <summary>Both hands are down: raise them like wings.</summary>
+        /// <summary>Both hands are down: raise them onto the steering wheel / wings.</summary>
         RaiseHands = 5,
         /// <summary>Only one hand is up: raise both.</summary>
         BothHands = 6,
@@ -29,25 +29,25 @@ namespace DroneVision.Core
     public sealed class DroneState
     {
         public DroneStatus Status = DroneStatus.Searching;
-        /// <summary>Analog -1..1, + = bank to the player's own right.</summary>
+        /// <summary>Analog -1..1, + = turn / bank to the player's own right.</summary>
         public double Roll;
-        /// <summary>Analog -1..1, + = up.</summary>
+        /// <summary>Analog -1..1, + = up (0 in steering-wheel mode).</summary>
         public double Pitch;
         /// <summary>Smoothed steering wheel angle in degrees (+ = clockwise / turn right, - = counter-clockwise / turn left).</summary>
         public double WheelAngleDeg;
-        /// <summary>Wrist height difference in shoulder widths (or wheel degrees in wheel mode, rest tilt removed).</summary>
+        /// <summary>Wrist height difference in shoulder widths (rest tilt removed).</summary>
         public double RawRoll;
         /// <summary>Mean wrist height above the shoulder line, in shoulder widths.</summary>
         public double RawPitch;
         /// <summary>Roll zone: -1 left / 0 / +1 right (hysteresis + debounce). = keys A / D.</summary>
         public int Side;
-        /// <summary>Pitch zone: -1 down / 0 / +1 up. = keys S / W.</summary>
+        /// <summary>Pitch zone: -1 down / 0 / +1 up. = keys S / W (0 in steering-wheel mode).</summary>
         public int Vert;
         /// <summary>Zone entries while locked (monotonic counters).</summary>
         public int Turns;
         public int Climbs;
         public int Dives;
-        /// <summary>Wings up: both wrists usable and above the hold line.</summary>
+        /// <summary>Hands up: both wrists usable and above the hold line.</summary>
         public bool HandsHeld;
         public DroneHint Hint = DroneHint.None;
         /// <summary>= LockProgress.</summary>
@@ -60,15 +60,14 @@ namespace DroneVision.Core
     }
 
     /// <summary>
-    /// Fixed-wing drone gesture ("wings"), measured on the WRISTS only. Pure: the caller
-    /// passes landmarks and a timestamp. 1:1 port of the PC app's mashk/drone.py
-    /// (golden: golden/drone_vectors.json).
-    ///   wings  both wrists in the frame and above the hold line (how far apart does not matter).
-    ///   roll   left / right = how much higher one wrist is than the other, in shoulder widths.
-    ///   pitch  up / down = both wrists above (+1) / below (-1) the shoulder line.
-    ///   lock   wings held for lockMs, moving or not. The resting tilt is learned afterwards,
-    ///          slowly, only while no roll zone is active.
-    /// Positive = the PLAYER'S OWN right / up. Landmarks: raw (unmirrored) image, 0..1.
+    /// Gesture tracker ported 1:1 from the Shahed Drone WebGL vision core, with an exact
+    /// Steering Wheel ("فرمون") equivalent on the WRISTS only:
+    ///   - Spatial L/R wrist swap guard (prevents MediaPipe Lite front/back label flips).
+    ///   - Grip: both wrists in the frame and above the hold line (forgiving at any natural wheel width).
+    ///   - Steering: wrist height difference (lUp - rUp) in shoulder widths (zero noisy dx division),
+    ///     with OneEuroFilter + velocity lead + Schmitt trigger hysteresis + raw-wrist glitch veto +
+    ///     tight rebound-free resting tilt adaptation.
+    /// Positive = the PLAYER'S OWN right / clockwise wheel turn. Landmarks: raw (unmirrored) image, 0..1.
     /// </summary>
     public sealed class DroneTracker
     {
@@ -82,8 +81,8 @@ namespace DroneVision.Core
         private bool _hasGrip;
         private double _lastGrip;
         private bool _hasGripSince;
-        private double _gripSince;      // start of the current wings-up stretch (the lock timer)
-        private double _tilt;           // learned resting tilt (left up - right up, or degrees in wheel mode)
+        private double _gripSince;      // start of the current hands-up stretch (the lock timer)
+        private double _tilt;           // learned resting tilt (left up - right up in shoulder widths)
         private bool _lostLocked;
         private readonly int[] _want = new int[2];   // debounce: pending zone and how many frames it has held
         private readonly int[] _count = new int[2];
@@ -275,23 +274,31 @@ namespace DroneVision.Core
 
             bool facing = !m.HasTorso || m.ShoulderWidth / m.TorsoLen >= cfg.minFacing;
             double torso = m.HasTorso ? m.TorsoLen : m.ShoulderWidth / 0.68;
-            Wrist L = MeasureWrist(frame.Landmarks[PoseFrame.LWrist], m, torso);
-            Wrist R = MeasureWrist(frame.Landmarks[PoseFrame.RWrist], m, torso);
-            bool wheelGeomOk = true;
-            if (cfg.steeringWheelMode && L.Held && R.Held)
+
+            Landmark lw = frame.Landmarks[PoseFrame.LWrist];
+            Landmark rw = frame.Landmarks[PoseFrame.RWrist];
+            Landmark ls = frame.Landmarks[PoseFrame.LShoulder];
+            Landmark rs = frame.Landmarks[PoseFrame.RShoulder];
+
+            // Exact Shahed Drone Guard against intermittent MediaPipe Lite front/back anatomical L/R label swaps:
+            // In a raw unmirrored front-facing image, the player's physical left hand is on +X
+            // and physical right hand is on -X. Enforce spatial X ordering when separated,
+            // falling back to shoulder X ordering when wrists are close (critical for steering wheel grip!).
+            double minSpanFactor = cfg.steeringWheelMode ? 0.18 : 0.25;
+            double minSpanX = minSpanFactor * (_wRef / Math.Max(0.25, frame.Aspect));
+            bool swappedByWrists = (rw.X - lw.X) > minSpanX;
+            bool wristsClose = Math.Abs(lw.X - rw.X) <= minSpanX;
+            bool swappedByShoulders = wristsClose && (rs.X - ls.X) > 0.02;
+            if (swappedByWrists || swappedByShoulders)
             {
-                Landmark lw = frame.Landmarks[PoseFrame.LWrist];
-                Landmark rw = frame.Landmarks[PoseFrame.RWrist];
-                double asp = frame.Aspect > 0.1 ? frame.Aspect : (16.0 / 9.0);
-                double wdx = (lw.X - rw.X) * asp;
-                double wdy = lw.Y - rw.Y;
-                double wDist = MathUtil.Hypot(wdx, wdy);
-                double midX = ((lw.X + rw.X) * 0.5 - m.CenterX) * asp;
-                wheelGeomOk = wDist >= cfg.minWheelSpanRatio * m.ShoulderWidth
-                           && wDist <= cfg.maxWheelSpanRatio * m.ShoulderWidth
-                           && Math.Abs(midX) <= 1.30 * m.ShoulderWidth;
+                Landmark tmp = lw;
+                lw = rw;
+                rw = tmp;
             }
-            bool grip = facing && L.Held && R.Held && wheelGeomOk;
+
+            Wrist L = MeasureWrist(lw, m, torso);
+            Wrist R = MeasureWrist(rw, m, torso);
+            bool grip = facing && L.Held && R.Held;
 
             DroneHint hint = m.Scale < cfg.minScale ? DroneHint.ComeCloser : DroneHint.None;
             if (!facing) hint = DroneHint.FaceCamera;
@@ -300,6 +307,8 @@ namespace DroneVision.Core
 
             if (grip)
             {
+                double lUp = L.Up, rUp = R.Up;
+                if (cfg.invert) { double tmp = lUp; lUp = rUp; rUp = tmp; }
                 bool hadGrip = _hasGrip;
                 double prevGrip = _lastGrip;
                 _hasGrip = true;
@@ -307,101 +316,65 @@ namespace DroneVision.Core
                 if (!_hasGripSince) { _hasGripSince = true; _gripSince = tMs; }
                 s.HandsHeld = true;
                 if (hadGrip && tMs - prevGrip > cfg.filterResetGapMs) ResetFilters();
-                double t = tMs / 1000;
+
+                double t = tMs / 1000.0;
                 double rel = cfg.releaseRatio;
 
-                if (cfg.steeringWheelMode)
+                // Exact Shahed Drone roll algorithm (wrist height difference in shoulder widths):
+                // Turning steering wheel CLOCKWISE (right) raises left wrist (lUp+) and lowers right wrist (rUp-) -> rawRoll > 0.
+                // Immune to horizontal wrist-span (dx) jitter that plagued atan2 steering-wheel angle calculation!
+                double enter = cfg.steeringWheelMode ? cfg.wheelRollEnter : cfg.rollEnter;
+                double full = cfg.steeringWheelMode ? cfg.wheelRollFull : cfg.rollFull;
+                double restLim = cfg.steeringWheelMode ? cfg.wheelRestRollLimit : cfg.restRollLimit;
+
+                double rawRoll = (lUp - rUp) - _tilt;
+                double f = _fRoll.Apply(rawRoll, t);
+                double v = f + MathUtil.Clamp(_fRoll.Dx * cfg.leadMs / 1000.0, -cfg.maxLead, cfg.maxLead);
+
+                int side = Zone(v, s.Side, enter, enter * rel);
+                // Raw-wrist glitch veto: filter tail of a 1-frame landmark jump never enters a new zone
+                if (side != 0 && side != s.Side && rawRoll * side <= enter * rel) side = 0;
+                side = Debounce(0, s.Side, side);
+
+                int vert = 0;
+                double rawPitch = 0.0;
+                if (!cfg.steeringWheelMode)
                 {
-                    // Steering wheel gesture: measure the actual rotation angle between left and right wrists.
-                    // Raw (unmirrored) camera: player's left wrist is +X, right wrist is -X.
-                    // Turning wheel RIGHT (clockwise): left hand rises (smaller Y), right hand drops (larger Y) -> dy > 0.
-                    Landmark lw = frame.Landmarks[PoseFrame.LWrist];
-                    Landmark rw = frame.Landmarks[PoseFrame.RWrist];
-                    double aspect = frame.Aspect > 0.1 ? frame.Aspect : (16.0 / 9.0);
-                    double dx = (lw.X - rw.X) * aspect;
-                    double dy = rw.Y - lw.Y;
-                    if (cfg.invert) dy = -dy;
-                    double span = Math.Max(0.24 * _wRef, Math.Abs(dx));
-                    double rawAngleDeg = Math.Atan2(dy, span) * (180.0 / Math.PI);
-                    double adjAngleDeg = rawAngleDeg - _tilt;
-
-                    // Normalize by 30 deg so OneEuroFilter's default minCutoff/beta work at optimal scale
-                    const double angleScale = 30.0;
-                    double fNorm = _fRoll.Apply(adjAngleDeg / angleScale, t);
-                    double vNorm = fNorm + MathUtil.Clamp(_fRoll.Dx * cfg.leadMs / 1000.0, -cfg.maxLead, cfg.maxLead);
-                    double fDeg = fNorm * angleScale;
-                    double vDeg = vNorm * angleScale;
-
-                    int side = Zone(vDeg, s.Side, cfg.wheelEnterDeg, cfg.wheelEnterDeg * rel);
-                    if (side != 0 && side != s.Side && adjAngleDeg * side <= cfg.wheelEnterDeg * rel) side = 0;
-                    side = Debounce(0, s.Side, side);
-                    if (s.Locked && side != 0 && side != s.Side) s.Turns++;
-
-                    s.Side = side;
-                    s.Vert = 0;
-                    s.WheelAngleDeg = fDeg;
-                    s.RawRoll = adjAngleDeg;
-                    s.RawPitch = 0;
-                    s.Pitch = 0;
-
-                    double absDeg = Math.Abs(fDeg);
-                    double dead = Math.Max(0.0, cfg.wheelDeadzoneDeg);
-                    double full = Math.Max(dead + 5.0, cfg.wheelFullDeg);
-                    double mag = absDeg <= dead ? 0.0 : MathUtil.Clamp((absDeg - dead) / (full - dead), 0.0, 1.0);
-                    s.Roll = mag > 0.0 ? Math.Sign(fDeg) * Math.Pow(mag, 0.90) : 0.0;
-
-                    // Gently adapt resting wheel tilt only while centered and locked
-                    if (side == 0 && s.Locked && hadGrip && tMs - prevGrip <= cfg.filterResetGapMs
-                        && Math.Abs(rawAngleDeg) <= cfg.wheelRestLimitDeg)
-                    {
-                        double a = 1 - Math.Exp(-(tMs - prevGrip) / 1000.0 / cfg.restAdaptTauS);
-                        _tilt = MathUtil.Clamp(_tilt + (rawAngleDeg - _tilt) * a, -cfg.wheelRestLimitDeg, cfg.wheelRestLimitDeg);
-                    }
-                }
-                else
-                {
-                    double lUp = L.Up, rUp = R.Up;
-                    if (cfg.invert) { double tmp = lUp; lUp = rUp; rUp = tmp; }
-                    double rawRoll = (lUp - rUp) - _tilt;         // left wrist higher = bank right
-                    double f = _fRoll.Apply(rawRoll, t);
-                    double v = f + MathUtil.Clamp(_fRoll.Dx * cfg.leadMs / 1000, -cfg.maxLead, cfg.maxLead);
                     double lu = _fLeft.Apply(lUp, t), ru = _fRight.Apply(rUp, t);
-                    int side = Zone(v, s.Side, cfg.rollEnter, cfg.rollEnter * rel);
                     double lo = Math.Min(lu, ru), hi = Math.Max(lu, ru);
-                    int vert;
                     if (s.Vert > 0) vert = lo > cfg.upMargin * rel ? 1 : 0;
                     else if (s.Vert < 0) vert = hi < -cfg.downMargin * rel ? -1 : 0;
                     else vert = 0;
                     if (vert == 0) vert = lo > cfg.upMargin ? 1 : hi < -cfg.downMargin ? -1 : 0;
-                    // a NEW zone also needs the raw wrists to be there: the filter tail of a
-                    // one-frame landmark glitch (a wrist jumping to a bystander) is not a gesture
-                    if (side != 0 && side != s.Side && rawRoll * side <= cfg.rollEnter * rel) side = 0;
                     if (vert > 0 && s.Vert <= 0 && Math.Min(lUp, rUp) <= cfg.upMargin * rel) vert = 0;
                     if (vert < 0 && s.Vert >= 0 && Math.Max(lUp, rUp) >= -cfg.downMargin * rel) vert = 0;
-                    side = Debounce(0, s.Side, side);
                     vert = Debounce(1, s.Vert, vert);
-                    if (s.Locked)
+                    rawPitch = (lu + ru) / 2.0;
+                }
+
+                if (s.Locked)
+                {
+                    if (side != 0 && side != s.Side) s.Turns++;
+                    if (vert != 0 && vert != s.Vert)
                     {
-                        if (side != 0 && side != s.Side) s.Turns++;
-                        if (vert != 0 && vert != s.Vert)
-                        {
-                            if (vert > 0) s.Climbs++;
-                            else s.Dives++;
-                        }
+                        if (vert > 0) s.Climbs++;
+                        else s.Dives++;
                     }
-                    s.Side = side;
-                    s.Vert = vert;
-                    s.WheelAngleDeg = MathUtil.Clamp(f / cfg.rollFull, -1, 1) * 45.0;
-                    s.RawRoll = rawRoll;
-                    s.RawPitch = (lu + ru) / 2;
-                    s.Roll = MathUtil.Clamp(f / cfg.rollFull, -1, 1);
-                    s.Pitch = MathUtil.Clamp(s.RawPitch / cfg.pitchFull, -1, 1);
-                    // the resting tilt drifts in only while nothing is pressed
-                    if (side == 0 && s.Locked && hadGrip && tMs - prevGrip <= cfg.filterResetGapMs)
-                    {
-                        double a = 1 - Math.Exp(-(tMs - prevGrip) / 1000 / cfg.restAdaptTauS);
-                        _tilt = MathUtil.Clamp(_tilt + ((lUp - rUp) - _tilt) * a, -cfg.restRollLimit, cfg.restRollLimit);
-                    }
+                }
+
+                s.Side = side;
+                s.Vert = vert;
+                s.RawRoll = rawRoll;
+                s.RawPitch = rawPitch;
+                s.Roll = MathUtil.Clamp(f / Math.Max(0.1, full), -1.0, 1.0);
+                s.WheelAngleDeg = s.Roll * 45.0;
+                s.Pitch = cfg.steeringWheelMode ? 0.0 : MathUtil.Clamp(rawPitch / cfg.pitchFull, -1.0, 1.0);
+
+                // Resting tilt drifts in slowly ONLY while centered and strictly below release threshold (zero rebound)
+                if (side == 0 && s.Locked && hadGrip && tMs - prevGrip <= cfg.filterResetGapMs)
+                {
+                    double a = 1 - Math.Exp(-(tMs - prevGrip) / 1000.0 / cfg.restAdaptTauS);
+                    _tilt = MathUtil.Clamp(_tilt + ((lUp - rUp) - _tilt) * a, -restLim, restLim);
                 }
             }
             else if (!_hasGrip || tMs - _lastGrip > cfg.handGraceMs)
@@ -412,14 +385,14 @@ namespace DroneVision.Core
             }
             else
             {
-                hint = DroneHint.None; // a wrist that blurs out for a moment keeps the wings (and the held keys)
+                hint = DroneHint.None; // a wrist that blurs out for a moment keeps the grip (and the held keys)
             }
             s.Hint = hint;
 
             s.Tracking = true;
             if (!s.Locked)
             {
-                // the lock only advances while the wings are really up (not during the hand grace)
+                // the lock only advances while hands are really up (not during the hand grace)
                 if (!_hasGripSince) s.LockProgress = 0;
                 else if (grip) s.LockProgress = MathUtil.Clamp((tMs - _gripSince) / cfg.lockMs, 0, 1);
                 if (s.LockProgress >= 1) s.Locked = true;

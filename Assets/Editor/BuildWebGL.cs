@@ -615,31 +615,34 @@ public static class BuildWebGL
                 Debug.Log("[BuildWebGL] Added SeaWebcamWheelTracker to DroneVision GameObject.");
             }
 
-            // Enforce Exhibition Multi-Person Crowd Lock + Steering Wheel CV defaults
+            // Exact Shahed Drone CV pipeline defaults adapted for Steering Wheel ("فرمون"):
+            // lite model on CPU worker, 320x240 -> 256px direct input, numPoses=1 for fast rock-solid single-player tracking!
             var vision = existing.GetComponent<DroneVision.DroneVisionInput>();
-            vision.cameraWidth = 640;
-            vision.cameraHeight = 360;
-            vision.model = "auto";
-            vision.modelDelegate = "auto";
-            vision.maxFps = 20;
+            vision.cameraWidth = 320;
+            vision.cameraHeight = 240;
+            vision.model = "lite";
+            vision.modelDelegate = "CPU";
+            vision.maxFps = 15;
             vision.startupDelaySeconds = 0.5f;
-            vision.numPoses = 3; // Exhibition Crowd Mode: track up to 3 people so OperatorTracker locks ONLY onto foreground player!
+            vision.numPoses = 1;
 
-            // Exhibition single-player foreground podium & depth dominance gate (ignores bystanders & hallway walkers)
-            vision.stageZone = 0.46f;
-            vision.minPlayerSize = 0.145f;
-            vision.strictForegroundGate = true;
+            // Forgiving Shahed Drone framing & distance tolerances (works accurately from desk, room, OR TV distance)
+            vision.stageZone = 0.80f;
+            vision.minPlayerSize = 0.04f;
+            vision.strictForegroundGate = false;
             vision.foregroundDominanceRatio = 0.78f;
-            vision.acquireConfirmMs = 280f;
+            vision.acquireConfirmMs = 0f;
 
-            // Steering wheel mode settings (left/right rotation angle, gentle ergonomic range)
+            // Steering wheel mode settings (Shahed Drone wrist-height difference calibrated for steering wheel span)
             vision.steeringWheelMode = true;
+            vision.wheelRollEnter = 0.26f;
+            vision.wheelRollFull = 0.78f;
             vision.wheelDeadzoneDeg = 7f;
             vision.wheelEnterDeg = 11f;
             vision.wheelFullDeg = 26f;
-            vision.holdLine = 0.88f;
-            vision.lockMs = 420f;
-            vision.lockGraceMs = 1200f;
+            vision.holdLine = 0.90f;
+            vision.lockMs = 450f;
+            vision.lockGraceMs = 1000f;
             vision.invert = false;
 
             // Clean non-intrusive Top-Left corner preview (below Pause/BestTime HUD bar)

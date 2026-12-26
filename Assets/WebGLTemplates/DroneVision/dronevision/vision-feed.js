@@ -54,9 +54,9 @@ export class VisionFeed {
    */
   constructor(o = {}) {
     this.opts = {
-      model: 'lite', delegate: 'auto', numPoses: 1, adaptive: true, worker: 'auto', maxFps: 30,
+      model: 'lite', delegate: 'CPU', numPoses: 1, adaptive: false, worker: 'auto', maxFps: 15,
       exposure: true,
-      width: 640, height: 360, fps: 30,
+      width: 320, height: 240, fps: 16,
       assetsBase: new URL('../vendor/', import.meta.url).href,
       ...o,
     };
@@ -380,8 +380,8 @@ export class VisionFeed {
       const t0 = performance.now();
       this._lastSent = t0;
       const w = v.videoWidth, h = v.videoHeight;
-      // never more than 512 px on the long side (the model works at 256 anyway)
-      const k = Math.min(1, 512 / Math.max(w, h));
+      // never more than 256 px on the long side (matches 256px pose model input directly, exact Shahed Drone tuning)
+      const k = Math.min(1, 256 / Math.max(w, h));
       const bitmap = await createImageBitmap(v,
         k < 1 ? { resizeWidth: Math.round(w * k), resizeHeight: Math.round(h * k), resizeQuality: 'low' } : undefined);
       if (token !== this._loopToken || !this.detector) { bitmap.close(); return; }
@@ -427,18 +427,34 @@ export class VisionFeed {
   /** Kept for API compatibility: the web build never crops (see the header). */
   setFocus() {}
 
-  // Lower the model when the device cannot keep up (like the Python app's fallback).
+  // Lower model or crowd-slot count gracefully only when an underpowered device cannot keep up.
   _adapt(now) {
-    if (!this.opts.adaptive || !this.detector || this.detector.model === 'lite') return;   // only 'full' can drop
-    if (now - this._startedAt < 3000) return;
-    // as the PC app: slow AND the model itself is slow (a slow camera alone is not the model's fault)
-    if (this.stats.fps > 0 && this.stats.fps < 18 && this.stats.inferMs > 40) {
+    if (!this.opts.adaptive || !this.detector) return;
+    if (now - this._startedAt < 3500) return;
+
+    if (this.detector.model !== 'lite') {
+      if (this.stats.fps > 0 && this.stats.fps < 18 && this.stats.inferMs > 40) {
+        if (!this._slowSince) this._slowSince = now;
+        if (now - this._slowSince > 5000 && !this._swapping) {
+          this._swapping = true;
+          const next = 'lite';
+          console.info(`[dronevision] ${this.stats.fps.toFixed(1)} fps: switching to ${next} model`);
+          this.setModel(next).finally(() => { this._swapping = false; this._startedAt = performance.now(); });
+        }
+      } else {
+        this._slowSince = 0;
+      }
+      return;
+    }
+
+    // Already on lite model: if numPoses=3 is too heavy on a weak CPU (<13 FPS & >78ms),
+    // gracefully step down 3 -> 2 (still keeps multi-person crowd protection active!)
+    if (this.opts.numPoses > 2 && this.stats.fps > 0 && this.stats.fps < 13 && this.stats.inferMs > 78) {
       if (!this._slowSince) this._slowSince = now;
-      if (now - this._slowSince > 5000 && !this._swapping) {
+      if (now - this._slowSince > 4500 && !this._swapping) {
         this._swapping = true;
-        const next = 'lite';
-        console.info(`[dronevision] ${this.stats.fps.toFixed(1)} fps: switching to ${next} model`);
-        this.setModel(next).finally(() => { this._swapping = false; this._startedAt = performance.now(); });
+        console.info(`[dronevision] ${this.stats.fps.toFixed(1)} fps (${this.stats.inferMs.toFixed(0)} ms): stepping numPoses 3 → 2`);
+        this.setNumPoses(2).finally(() => { this._swapping = false; this._startedAt = performance.now(); });
       }
     } else {
       this._slowSince = 0;

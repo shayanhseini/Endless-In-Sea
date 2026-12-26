@@ -652,10 +652,10 @@ public class SeaUIController : MonoBehaviour
         }
 
         DroneVision.DroneVisionInput vision = DroneVision.DroneVisionInput.Instance;
-        float steer = vision.steeringWheelMode ? vision.Roll : vision.Horizontal;
+        float steer = vision.Horizontal;
 
         // Hands-Free Vessel Selection on Start Menu:
-        // Tilt wheel RIGHT (> 0.45) to cycle to previous/right vessel, LEFT (< -0.45) to cycle to next/left vessel!
+        // Turn wheel RIGHT (Horizontal > 0) to cycle to previous/right vessel, LEFT (Horizontal < 0) to cycle to next/left vessel!
         if (Mathf.Abs(steer) > 0.45f)
         {
             int dir = steer > 0f ? -1 : 1; // RTL visual order: tilting left advances leftwards through the 4 cards
@@ -781,7 +781,7 @@ public class SeaUIController : MonoBehaviour
         DroneVision.DroneVisionInput vision = DroneVision.DroneVisionInput.Instance;
         bool cvReadyForRetry = enableHandsFreeCvAutoStart
             && vision != null && vision.IsLocked && vision.WingsOpen
-            && Mathf.Abs(vision.steeringWheelMode ? vision.Roll : vision.Horizontal) <= 0.42f;
+            && vision.Horizontal == 0;
 
         if (cvReadyForRetry)
         {
@@ -1226,20 +1226,43 @@ public class SeaUIController : MonoBehaviour
         if (isReturningToMenu) return;
         isReturningToMenu = true;
 
-        // After defeat, show brief tactical callout and restart directly into active gameplay with the exact same vessel & difficulty!
+        // Restart directly into active gameplay immediately after defeat (zero end-screen countdown wait)
         bool timedOut = gameManager != null && gameManager.TimedOut;
         bool missed = gameManager != null && gameManager.TargetMissed;
         string defeatToast = timedOut
-            ? "زمان تمام شد · شروع مجدد عملیات..."
+            ? "زمان تمام شد · شروع مجدد..."
             : (missed ? "هدف را از دست دادید · شروع مجدد..." : "شناور منهدم شد · شروع مجدد...");
-        SeaCombatHUDFeedback.ShowFloatingToast(defeatToast, AlertRed, 1.15f);
+        float restartDelay = (timedOut || missed) ? 0.55f : 0.25f;
+        SeaCombatHUDFeedback.ShowFloatingToast(defeatToast, AlertRed, 0.85f);
 
-        StartCoroutine(DirectDefeatRestartRoutine());
+        StartCoroutine(DirectImmediateRestartRoutine(restartDelay));
     }
 
-    private IEnumerator DirectDefeatRestartRoutine()
+    private void HandleVictory()
     {
-        yield return new WaitForSecondsRealtime(1.05f);
+        SetPaused(false);
+        if (isReturningToMenu) return;
+        isReturningToMenu = true;
+
+        // Save victory time record silently, then restart immediately into the next round (zero 26s/30s wait)
+        float elapsed = gameManager != null ? gameManager.ElapsedTime : 0f;
+        float remaining = gameManager != null ? gameManager.RemainingTime : 0f;
+        VesselType vessel = VesselSelectionManager.SelectedVessel;
+        GameDifficulty diff = difficultyManager != null ? difficultyManager.CurrentDifficulty : DifficultyManager.SelectedDifficulty;
+        string defaultName = SeaLeaderboardManager.GetNextDefaultPlayerName();
+        SeaLeaderboardManager.AddRecord(defaultName, elapsed, remaining, vessel, diff, out latestSavedRecordId);
+        RefreshBestTimeDisplays();
+
+        string winToast = $"ماموریت موفق! ({SeaLeaderboardManager.FormatTime(elapsed)}) · شروع دور جدید...";
+        SeaCombatHUDFeedback.ShowFloatingToast(winToast, SignalYellow, 1.0f);
+
+        StartCoroutine(DirectImmediateRestartRoutine(0.85f));
+    }
+
+    private IEnumerator DirectImmediateRestartRoutine(float delaySeconds)
+    {
+        if (delaySeconds > 0f)
+            yield return new WaitForSecondsRealtime(delaySeconds);
 
         if (pausePanel != null) pausePanel.SetActive(false);
         if (endPanel != null) endPanel.SetActive(false);
@@ -1250,12 +1273,6 @@ public class SeaUIController : MonoBehaviour
         Time.timeScale = 1f;
         if (gameManager != null)
             gameManager.RestartImmediate();
-    }
-
-    private void HandleVictory()
-    {
-        SetPaused(false);
-        ShowEndScreen(victory: true);
     }
 
     private void ShowEndScreen(bool victory)

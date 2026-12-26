@@ -54,9 +54,9 @@ export class VisionFeed {
    */
   constructor(o = {}) {
     this.opts = {
-      model: 'lite', delegate: 'auto', numPoses: 3, adaptive: true, worker: 'auto', maxFps: 30,
+      model: 'lite', delegate: 'CPU', numPoses: 1, adaptive: false, worker: 'auto', maxFps: 15,
       exposure: true,
-      width: 640, height: 360, fps: 30,
+      width: 320, height: 240, fps: 16,
       assetsBase: new URL('../vendor/', import.meta.url).href,
       ...o,
     };
@@ -380,8 +380,8 @@ export class VisionFeed {
       const t0 = performance.now();
       this._lastSent = t0;
       const w = v.videoWidth, h = v.videoHeight;
-      // never more than 512 px on the long side (the model works at 256 anyway)
-      const k = Math.min(1, 512 / Math.max(w, h));
+      // never more than 256 px on the long side (matches 256px pose model input directly, exact Shahed Drone tuning)
+      const k = Math.min(1, 256 / Math.max(w, h));
       const bitmap = await createImageBitmap(v,
         k < 1 ? { resizeWidth: Math.round(w * k), resizeHeight: Math.round(h * k), resizeQuality: 'low' } : undefined);
       if (token !== this._loopToken || !this.detector) { bitmap.close(); return; }

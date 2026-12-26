@@ -92,9 +92,9 @@ function options(url, del) {
     baseOptions: { modelAssetPath: url, delegate: del },
     runningMode: 'VIDEO',
     numPoses,
-    minPoseDetectionConfidence: 0.60,
-    minPosePresenceConfidence: 0.58,
-    minTrackingConfidence: 0.55,
+    minPoseDetectionConfidence: 0.5,
+    minPosePresenceConfidence: 0.5,
+    minTrackingConfidence: 0.5,
     outputSegmentationMasks: false,
   };
   // GPU inside a worker needs an OffscreenCanvas for its WebGL2 context
@@ -234,8 +234,8 @@ self.onmessage = async e => {
     } else if (msg.type === 'init') {
       numPoses = msg.numPoses || 1;
       const libSource = await loadLibrary(msg.libs);
-      const want = msg.delegate || 'auto';
-      const info = await build(msg.models, want === 'CPU' ? 'CPU' : 'GPU');
+      const want = msg.delegate || 'CPU';
+      const info = await build(msg.models, want === 'GPU' ? 'GPU' : 'CPU');
       if (want === 'auto' && info.delegate === 'GPU') probe = { stage: 'GPU', times: [] };
       self.postMessage({ type: 'ready', ...info, libSource });
     } else if (msg.type === 'model') {

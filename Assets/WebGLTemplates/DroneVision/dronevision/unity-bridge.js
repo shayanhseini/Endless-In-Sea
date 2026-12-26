@@ -50,15 +50,16 @@ let feed = null;
 let view = null;
 let pendingCmd = 0; // bit 1 = Recalibrate / reset player lock from browser hotkey
 // Live exhibition booth calibration overrides (persisted in localStorage, editable via Alt+[ ] / Alt+- = / URL params)
-const BOOTH_ZONE_KEY = 'dronevision.boothZone';
-const BOOTH_MINSIZE_KEY = 'dronevision.boothMinSize';
-const booth = { zone: 0.46, minSize: 0.145, defaultZone: 0.46, defaultMinSize: 0.145 };
+// Defaults match Shahed Drone (stageZone=0.80, minSize=0.04) so steering wheel detection works cleanly at any distance.
+const BOOTH_ZONE_KEY = 'dronevision.boothZone.v2';
+const BOOTH_MINSIZE_KEY = 'dronevision.boothMinSize.v2';
+const booth = { zone: 0.80, minSize: 0.04, defaultZone: 0.80, defaultMinSize: 0.04 };
 // what C# decided on the last frame (drives the drawing only)
 const ui = { op: -1, phase: 'searching', progress: 0, hint: 0, side: 0, vert: 0, held: false, keys: 0, lockedAt: 0, rev: 0 };
 
 function loadBoothConfig(cfg) {
-  const defZone = typeof cfg.stageZone === 'number' && cfg.stageZone >= 0.25 ? cfg.stageZone : 0.46;
-  const defMin = typeof cfg.minPlayerSize === 'number' && cfg.minPlayerSize >= 0.05 ? cfg.minPlayerSize : 0.145;
+  const defZone = typeof cfg.stageZone === 'number' && cfg.stageZone >= 0.25 ? cfg.stageZone : 0.80;
+  const defMin = typeof cfg.minPlayerSize === 'number' && cfg.minPlayerSize >= 0.02 ? cfg.minPlayerSize : 0.04;
   booth.defaultZone = defZone;
   booth.defaultMinSize = defMin;
 
@@ -66,16 +67,16 @@ function loadBoothConfig(cfg) {
   let ms = defMin;
   try {
     const sz = parseFloat(localStorage.getItem(BOOTH_ZONE_KEY));
-    if (Number.isFinite(sz) && sz >= 0.28 && sz <= 0.85) z = sz;
+    if (Number.isFinite(sz) && sz >= 0.28 && sz <= 0.95) z = sz;
     const sm = parseFloat(localStorage.getItem(BOOTH_MINSIZE_KEY));
-    if (Number.isFinite(sm) && sm >= 0.06 && sm <= 0.30) ms = sm;
+    if (Number.isFinite(sm) && sm >= 0.02 && sm <= 0.30) ms = sm;
   } catch { /* private mode */ }
 
   const params = new URLSearchParams(location.search);
   const uz = parseFloat(params.get('zone'));
-  if (Number.isFinite(uz) && uz >= 0.28 && uz <= 0.85) z = uz;
+  if (Number.isFinite(uz) && uz >= 0.28 && uz <= 0.95) z = uz;
   const um = parseFloat(params.get('minsize'));
-  if (Number.isFinite(um) && um >= 0.06 && um <= 0.30) ms = um;
+  if (Number.isFinite(um) && um >= 0.02 && um <= 0.30) ms = um;
 
   booth.zone = z;
   booth.minSize = ms;
@@ -219,11 +220,12 @@ function draw(v, now) {
   const ctx = v.ctx;
   ctx.clearRect(0, 0, v.canvas.width, v.canvas.height);
   const hasBystanders = feed.poses && feed.poses.length > 1;
-  if (ui.phase === 'searching') {
-    drawStageZone(ctx, booth.zone, false);
-  } else if (hasBystanders) {
-    // Gently dim outer bystander flanks while keeping ONLY the locked foreground player highlighted
-    drawStageZone(ctx, booth.zone, true);
+  if (booth.zone < 0.72) {
+    if (ui.phase === 'searching') {
+      drawStageZone(ctx, booth.zone, false);
+    } else if (hasBystanders) {
+      drawStageZone(ctx, booth.zone, true);
+    }
   }
   // Draw ONLY the single locked foreground player (never draw ghost skeletons on bystanders!)
   const player = ui.op >= 0 ? feed.poses[ui.op] : null;
@@ -308,10 +310,10 @@ const api = {
     const urlModel = new URLSearchParams(location.search).get('model');
     const chosenModel = (urlModel === 'full' || urlModel === 'lite') ? urlModel : (cfg.model === 'full' ? 'full' : 'lite');
     feed = new VisionFeed({
-      model: chosenModel,                              // lite: fast 20 FPS on exhibition PCs; ?model=full for high-end rigs
-      delegate: cfg.delegate || 'auto',                // auto = CPU on desktops (no GPU shared with the game), probe on phones
-      numPoses: cfg.numPoses || 3, maxFps: cfg.maxFps || 30, video: view.video,
-      width: cfg.width || 640, height: cfg.height || 360,   // 16:9; bigger frames measured the same model time and landmarks
+      model: chosenModel,                              // lite: exact Shahed Drone tuning (fast, accurate CPU worker)
+      delegate: cfg.delegate || 'CPU',                 // CPU on desktops (never fights Unity WebGL GPU)
+      numPoses: cfg.numPoses || 1, maxFps: cfg.maxFps || 15, video: view.video,
+      width: cfg.width || 320, height: cfg.height || 240, fps: 16,
     });
     window.DroneVisionFeed = feed; // for debugging from the console
     const ok = await feed.start();

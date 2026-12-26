@@ -56,19 +56,19 @@ namespace DroneVision
         public static DroneVisionInput Instance { get; private set; }
 
         [Header("Camera & model")]
-        [Tooltip("auto (default): lite on phones and on PCs with 4 or fewer CPU threads (weak devices never start heavy); full on the others, as the PC app (3x fewer wrist jumps than lite on a real exhibition video), dropping to lite by itself if it cannot keep 18 FPS · full · lite")]
-        public string model = "auto";
-        [Tooltip("auto (default): CPU on desktops, so the model never shares the GPU with the game (measured: GPU made the game stutter and ran at 11 FPS during play, CPU 20 FPS with no effect on the game); phones measure GPU vs CPU · CPU · GPU")]
-        public string modelDelegate = "auto";
-        [Tooltip("People the model looks for. 3 = Exhibition Crowd Mode (detects up to 3 people so OperatorTracker locks only onto the foreground active player and ignores background bystanders).")]
-        [Range(1, 3)] public int numPoses = 3;
+        [Tooltip("lite (default, exact Shahed Drone tuning for fast smooth WebGL tracking) · auto · full")]
+        public string model = "lite";
+        [Tooltip("CPU (default for WebGL 3D so pose inference in worker never fights Unity WebGL GPU) · auto · GPU")]
+        public string modelDelegate = "CPU";
+        [Tooltip("People the model looks for. 1 (default, exact Shahed Drone tuning): MediaPipe tracks the active player smoothly without re-scanning the whole frame every frame.")]
+        [Range(1, 3)] public int numPoses = 1;
         [Tooltip("Max model runs per second")]
-        [Range(10, 30)] public int maxFps = 20;
+        [Range(10, 30)] public int maxFps = 15;
         [Tooltip("Delay camera/model startup so MediaPipe warm-up does not compete with the first Unity frames")]
-        [Range(0f, 5f)] public float startupDelaySeconds = 1.5f;
-        [Tooltip("Camera format asked of the browser (16:9: open wings need a wide picture). Bigger frames measured the same model time and landmarks")]
-        public int cameraWidth = 640;
-        public int cameraHeight = 360;
+        [Range(0f, 5f)] public float startupDelaySeconds = 0.5f;
+        [Tooltip("Camera format asked of the browser (320x240 feeds 256px pose inference directly without starving WebGL)")]
+        public int cameraWidth = 320;
+        public int cameraHeight = 240;
 
         [Header("Preview & connection box (WebGL)")]
         [Tooltip("Lobby (big mirror + frame) until the player is locked, then the small corner box. Turned off by SetPreviewMode().")]
@@ -80,45 +80,49 @@ namespace DroneVision
         [Tooltip("Status pill under the corner preview: connected / locking / waiting, and the four keys lit while pressed")]
         public bool statusBox = true;
         [Tooltip("How long the green frame stays big before moving to the corner (auto preview)")]
-        [Range(0, 3)] public float lockedShowSeconds = 1.0f;
+        [Range(0, 3)] public float lockedShowSeconds = 0.7f;
 
-        [Header("Steering Wheel Mode (Sea)")]
-        [Tooltip("Measure steering-wheel rotation angle between both hands (left/right only, ideal for sea vessels)")]
+        [Header("Steering Wheel Mode (Sea — Shahed Drone Wrist-Height Method)")]
+        [Tooltip("Left/right steering wheel detection using Shahed Drone's wrist-height difference + spatial L/R swap guard")]
         public bool steeringWheelMode = true;
-        [Tooltip("Center deadzone in degrees so small hand tremors stay straight")]
+        [Tooltip("Wrist height difference (shoulder widths) to enter Left/Right steering turn (~14 deg wheel tilt)")]
+        [Range(0.12f, 0.60f)] public float wheelRollEnter = 0.26f;
+        [Tooltip("Wrist height difference (shoulder widths) that maps to full 100% steering (~42 deg wheel tilt)")]
+        [Range(0.35f, 1.40f)] public float wheelRollFull = 0.78f;
+        [Tooltip("Legacy degree field kept for scene compatibility")]
         [Range(2f, 20f)] public float wheelDeadzoneDeg = 7f;
-        [Tooltip("Wheel rotation angle in degrees to trigger discrete left/right zone")]
+        [Tooltip("Legacy degree field kept for scene compatibility")]
         [Range(5f, 30f)] public float wheelEnterDeg = 11f;
-        [Tooltip("Wheel rotation angle in degrees that reaches full 100% steering")]
+        [Tooltip("Legacy degree field kept for scene compatibility")]
         [Range(16f, 65f)] public float wheelFullDeg = 26f;
 
         [Header("Gesture tuning (shoulder widths of the player: same near or far)")]
-        [Tooltip("Left / right: wrist height difference. Higher = fewer accidental turns")]
+        [Tooltip("Left / right (wings mode): wrist height difference. Higher = fewer accidental turns")]
         [Range(0.25f, 1.0f)] public float rollEnter = 0.5f;
         [Tooltip("Up: both wrists this far above the shoulder line")]
         [Range(0.1f, 0.6f)] public float upMargin = 0.25f;
         [Tooltip("Down: both wrists this far below the shoulder line")]
         [Range(0.1f, 0.6f)] public float downMargin = 0.3f;
-        [Tooltip("Wings held up this long locks the player (green frame)")]
+        [Tooltip("Hands held up this long locks the player (green frame)")]
         [Range(200, 2000)] public float lockMs = 450;
         [Tooltip("A locked player may be hidden this long without losing the lock")]
         [Range(250, 3000)] public float lockGraceMs = 1000;
-        [Tooltip("Wrists count as wings above this line: fraction of the shoulder → hip distance (hanging arms 1.12-1.19)")]
-        [Range(0.5f, 1.05f)] public float holdLine = 0.88f;
+        [Tooltip("Wrists count as raised above this line: fraction of the shoulder → hip distance (hanging arms 1.12-1.19)")]
+        [Range(0.5f, 1.05f)] public float holdLine = 0.90f;
         [Tooltip("Swap left and right")]
         public bool invert = false;
 
         [Header("Crowd / Exhibition Lock")]
-        [Tooltip("A new player is only accepted inside this central podium band of the image (fraction of its width)")]
-        [Range(0.28f, 0.9f)] public float stageZone = 0.46f;
-        [Tooltip("Minimum foreground shoulder width (fraction of frame width) to ignore distant hallway passersby")]
-        [Range(0.05f, 0.30f)] public float minPlayerSize = 0.145f;
-        [Tooltip("Always enforce minPlayerSize even if only one distant person is in view (recommended for exhibitions)")]
-        public bool strictForegroundGate = true;
+        [Tooltip("A new player is only accepted inside this central band of the image (fraction of its width)")]
+        [Range(0.28f, 1.0f)] public float stageZone = 0.80f;
+        [Tooltip("Minimum shoulder width (fraction of frame width) when separating multiple people in a crowd")]
+        [Range(0.02f, 0.30f)] public float minPlayerSize = 0.04f;
+        [Tooltip("When false (default, exact Shahed Drone behavior), a lone player at any camera distance is always accepted")]
+        public bool strictForegroundGate = false;
         [Tooltip("Hard-reject any podium candidate smaller than this fraction of the closest foreground visitor")]
         [Range(0.55f, 0.95f)] public float foregroundDominanceRatio = 0.78f;
-        [Tooltip("How long (ms) a new visitor must remain stably inside the podium before locking (rejects walk-bys)")]
-        [Range(0f, 1000f)] public float acquireConfirmMs = 280f;
+        [Tooltip("How long (ms) a new visitor must remain stably inside the podium before locking (0 = instant, exact Shahed Drone)")]
+        [Range(0f, 1000f)] public float acquireConfirmMs = 0f;
 
         [Header("Keys (as the PC app: D / A / W / S, held while in the zone)")]
         public KeyCode keyRight = KeyCode.D;
@@ -729,6 +733,8 @@ namespace DroneVision
         private void CopyTuning(DroneConfig c)
         {
             c.steeringWheelMode = steeringWheelMode;
+            c.wheelRollEnter = wheelRollEnter;
+            c.wheelRollFull = wheelRollFull;
             c.wheelDeadzoneDeg = wheelDeadzoneDeg;
             c.wheelEnterDeg = wheelEnterDeg;
             c.wheelFullDeg = wheelFullDeg;
