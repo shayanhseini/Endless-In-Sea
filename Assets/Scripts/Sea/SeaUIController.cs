@@ -1244,7 +1244,7 @@ public class SeaUIController : MonoBehaviour
         if (isReturningToMenu) return;
         isReturningToMenu = true;
 
-        // Save victory time record silently, then restart immediately into the next round (zero 26s/30s wait)
+        // Save victory time record silently, then restart after the 4s post-explosion victory showcase
         float elapsed = gameManager != null ? gameManager.ElapsedTime : 0f;
         float remaining = gameManager != null ? gameManager.RemainingTime : 0f;
         VesselType vessel = VesselSelectionManager.SelectedVessel;
@@ -1253,10 +1253,16 @@ public class SeaUIController : MonoBehaviour
         SeaLeaderboardManager.AddRecord(defaultName, elapsed, remaining, vessel, diff, out latestSavedRecordId);
         RefreshBestTimeDisplays();
 
-        string winToast = $"ماموریت موفق! ({SeaLeaderboardManager.FormatTime(elapsed)}) · شروع دور جدید...";
-        SeaCombatHUDFeedback.ShowFloatingToast(winToast, SignalYellow, 1.0f);
+        // Rocket-salvo victory already held for an exact 4.0s after the final explosion;
+        // fallback direct-hit victory holds ~3.0s more (total 4.0s after impact)
+        float restartDelay = SeaRocketStrikeController.IsStrikeActive ? 0f : 3.0f;
+        if (restartDelay > 0f)
+        {
+            string winToast = $"ماموریت موفق! ({SeaLeaderboardManager.FormatTime(elapsed)}) · شروع دور جدید...";
+            SeaCombatHUDFeedback.ShowFloatingToast(winToast, SignalYellow, 2.8f);
+        }
 
-        StartCoroutine(DirectImmediateRestartRoutine(0.85f));
+        StartCoroutine(DirectImmediateRestartRoutine(restartDelay));
     }
 
     private IEnumerator DirectImmediateRestartRoutine(float delaySeconds)
