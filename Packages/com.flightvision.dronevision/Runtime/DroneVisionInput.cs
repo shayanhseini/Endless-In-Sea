@@ -104,17 +104,21 @@ namespace DroneVision
         [Tooltip("A locked player may be hidden this long without losing the lock")]
         [Range(250, 3000)] public float lockGraceMs = 1000;
         [Tooltip("Wrists count as wings above this line: fraction of the shoulder → hip distance (hanging arms 1.12-1.19)")]
-        [Range(0.5f, 1.05f)] public float holdLine = 0.9f;
+        [Range(0.5f, 1.05f)] public float holdLine = 0.88f;
         [Tooltip("Swap left and right")]
         public bool invert = false;
 
         [Header("Crowd / Exhibition Lock")]
         [Tooltip("A new player is only accepted inside this central podium band of the image (fraction of its width)")]
-        [Range(0.3f, 1f)] public float stageZone = 0.54f;
+        [Range(0.28f, 0.9f)] public float stageZone = 0.46f;
         [Tooltip("Minimum foreground shoulder width (fraction of frame width) to ignore distant hallway passersby")]
-        [Range(0.02f, 0.25f)] public float minPlayerSize = 0.105f;
+        [Range(0.05f, 0.30f)] public float minPlayerSize = 0.145f;
         [Tooltip("Always enforce minPlayerSize even if only one distant person is in view (recommended for exhibitions)")]
         public bool strictForegroundGate = true;
+        [Tooltip("Hard-reject any podium candidate smaller than this fraction of the closest foreground visitor")]
+        [Range(0.55f, 0.95f)] public float foregroundDominanceRatio = 0.78f;
+        [Tooltip("How long (ms) a new visitor must remain stably inside the podium before locking (rejects walk-bys)")]
+        [Range(0f, 1000f)] public float acquireConfirmMs = 280f;
 
         [Header("Keys (as the PC app: D / A / W / S, held while in the zone)")]
         public KeyCode keyRight = KeyCode.D;
@@ -210,11 +214,12 @@ namespace DroneVision
         [DllImport("__Internal")] private static extern string DroneVision_GetCameras();
         [DllImport("__Internal")] private static extern void DroneVision_Stop();
         [DllImport("__Internal")] private static extern void DroneVision_Retry();
+        [DllImport("__Internal")] private static extern int DroneVision_PollCommand();
 #endif
 
         // JSON DTOs: filled by JsonUtility, which the compiler cannot see
 #pragma warning disable 0649
-        [Serializable] private class StartJson { public string model; public string @delegate; public int numPoses; public int maxFps; public int width; public int height; public string previewMode; public string previewCorner; public bool previewLabels; public bool statusBox; public string keyLabels; public bool steeringWheelMode; public float stageZone; }
+        [Serializable] private class StartJson { public string model; public string @delegate; public int numPoses; public int maxFps; public int width; public int height; public string previewMode; public string previewCorner; public bool previewLabels; public bool statusBox; public string keyLabels; public bool steeringWheelMode; public float stageZone; public float minPlayerSize; }
         [Serializable] private class CamerasJson { public string current; public CameraInfo[] cameras; }
 #pragma warning restore 0649
 
@@ -261,7 +266,7 @@ namespace DroneVision
                 model = model, @delegate = modelDelegate, numPoses = numPoses, maxFps = maxFps, width = cameraWidth, height = cameraHeight,
                 previewMode = ModeName(previewMode), previewCorner = CornerName(previewCorner), previewLabels = previewLabels,
                 statusBox = statusBox, keyLabels = KeyLabel(keyRight) + "," + KeyLabel(keyLeft) + "," + KeyLabel(keyUp) + "," + KeyLabel(keyDown),
-                steeringWheelMode = steeringWheelMode, stageZone = stageZone,
+                steeringWheelMode = steeringWheelMode, stageZone = stageZone, minPlayerSize = minPlayerSize,
             };
             DroneVision_Start(JsonUtility.ToJson(cfg));
             _sentPreview = (int)previewMode;
@@ -296,6 +301,12 @@ namespace DroneVision
 #if UNITY_WEBGL && !UNITY_EDITOR
         private void ReadWebGL()
         {
+            int cmd = DroneVision_PollCommand();
+            if ((cmd & 1) != 0)
+            {
+                Recalibrate();
+            }
+
             int n = DroneVision_Read(_buf, _buf.Length);
             if (n < FeedBuffer.PoseData) return;
             Fps = _buf[FeedBuffer.Fps];
@@ -303,6 +314,22 @@ namespace DroneVision
             LatencyMs = _buf[FeedBuffer.LatencyMs];
             ExposureGain = _buf[FeedBuffer.Gain];
             Brightness = _buf[FeedBuffer.Lum];
+
+            // Live booth-staff calibration overrides from browser hotkeys / URL params (Alt+[ ] / Alt+- =)
+            float liveZone = _buf[FeedBuffer.BoothZone];
+            float liveMinSize = _buf[FeedBuffer.BoothMinSize];
+            bool tuningChanged = false;
+            if (liveZone >= 0.25f && liveZone <= 0.95f && Mathf.Abs(liveZone - stageZone) > 0.002f)
+            {
+                stageZone = liveZone;
+                tuningChanged = true;
+            }
+            if (liveMinSize >= 0.04f && liveMinSize <= 0.35f && Mathf.Abs(liveMinSize - minPlayerSize) > 0.002f)
+            {
+                minPlayerSize = liveMinSize;
+                tuningChanged = true;
+            }
+            if (tuningChanged) ApplyTuning();
 
             int feed = (int)_buf[FeedBuffer.Status];
             if (feed != FeedBuffer.StatusRunning)
@@ -392,7 +419,7 @@ namespace DroneVision
         /// <summary>A front-facing player with open wings: each wrist (roll ± pitch) shoulder widths above the shoulder line.</summary>
         private static void FillSimPose(PoseFrame f, float roll, float pitch)
         {
-            const double cx = 0.5, sy = 0.4, sw = 0.1; // shoulder width (frame-width units)
+            const double cx = 0.5, sy = 0.4, sw = 0.22; // realistic foreground shoulder width (frame-width units)
             double aspect = 16.0 / 9.0, swh = sw * aspect;
             f.Aspect = aspect;
             Landmark[] lm = f.Landmarks;
@@ -708,6 +735,7 @@ namespace DroneVision
             c.rollEnter = rollEnter; c.upMargin = upMargin; c.downMargin = downMargin;
             c.lockMs = lockMs; c.lockGraceMs = lockGraceMs; c.holdLine = holdLine; c.invert = invert;
             c.stageZone = stageZone; c.minOperatorScale = minPlayerSize; c.strictForegroundGate = strictForegroundGate;
+            c.foregroundDominanceRatio = foregroundDominanceRatio; c.acquireConfirmMs = acquireConfirmMs;
         }
 
         private static string KeyLabel(KeyCode k)

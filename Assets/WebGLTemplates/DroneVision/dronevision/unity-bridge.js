@@ -15,24 +15,24 @@
 // All overlay elements use pointer-events:none: they never block Unity's UI.
 
 import { VisionFeed } from './vision-feed.js';
-import { drawOverlay, bodyBox, drawBodyFrame } from './overlay.js';
+import { drawOverlay, bodyBox, drawBodyFrame, drawStageZone } from './overlay.js';
 import { BUFFER_LENGTH, packFeed } from './feed-buffer.js';
 
 const PHASE = ['searching', 'detected', 'locked'];
-// codes = DroneVision.Core.DroneHint
+// codes = DroneVision.Core.DroneHint (Sea Steering Wheel Edition)
 const HINT_TEXT = {
-  1: 'کمی عقب‌تر بایستید تا دست‌هایتان در تصویر بماند',
+  1: 'کمی عقب‌تر بایستید تا هر دو دست در تصویر بماند',
   2: 'روبه‌روی دوربین بایستید',
   3: 'کمی نزدیک‌تر بیایید',
   4: 'به وسط تصویر بیایید',
-  5: 'دست‌ها را مثل بال هواپیما بالا بیاورید',
-  6: 'هر دو دست را بالا بیاورید',
+  5: 'دست‌ها را مثل گرفتن فرمون جلوی سینه بالا بیاورید',
+  6: 'هر دو دست را روی فرمون بالا بیاورید',
 };
 const DARK_TEXT = 'نور محیط کم است؛ جای روشن‌تری بایستید یا چراغ را روشن کنید';
 const PHASE_TEXT = {
   searching: 'روبه‌روی دوربین بایستید',
-  detected: 'دست‌ها را بالا نگه دارید…',
-  locked: 'آماده! بال‌ها را کج کنید: چپ و راست · هر دو دست بالا یا پایین شانه: بالا و پایین',
+  detected: 'دست‌ها را مثل گرفتن فرمون نگه دارید…',
+  locked: 'آماده! فرمون را به چپ یا راست بچرخانید',
 };
 const ERROR_TEXT = {
   loading: 'در حال آماده‌سازی دوربین…',
@@ -48,8 +48,45 @@ const ERROR_TEXT = {
 const buf = new Float32Array(BUFFER_LENGTH);
 let feed = null;
 let view = null;
+let pendingCmd = 0; // bit 1 = Recalibrate / reset player lock from browser hotkey
+// Live exhibition booth calibration overrides (persisted in localStorage, editable via Alt+[ ] / Alt+- = / URL params)
+const BOOTH_ZONE_KEY = 'dronevision.boothZone';
+const BOOTH_MINSIZE_KEY = 'dronevision.boothMinSize';
+const booth = { zone: 0.46, minSize: 0.145, defaultZone: 0.46, defaultMinSize: 0.145 };
 // what C# decided on the last frame (drives the drawing only)
 const ui = { op: -1, phase: 'searching', progress: 0, hint: 0, side: 0, vert: 0, held: false, keys: 0, lockedAt: 0, rev: 0 };
+
+function loadBoothConfig(cfg) {
+  const defZone = typeof cfg.stageZone === 'number' && cfg.stageZone >= 0.25 ? cfg.stageZone : 0.46;
+  const defMin = typeof cfg.minPlayerSize === 'number' && cfg.minPlayerSize >= 0.05 ? cfg.minPlayerSize : 0.145;
+  booth.defaultZone = defZone;
+  booth.defaultMinSize = defMin;
+
+  let z = defZone;
+  let ms = defMin;
+  try {
+    const sz = parseFloat(localStorage.getItem(BOOTH_ZONE_KEY));
+    if (Number.isFinite(sz) && sz >= 0.28 && sz <= 0.85) z = sz;
+    const sm = parseFloat(localStorage.getItem(BOOTH_MINSIZE_KEY));
+    if (Number.isFinite(sm) && sm >= 0.06 && sm <= 0.30) ms = sm;
+  } catch { /* private mode */ }
+
+  const params = new URLSearchParams(location.search);
+  const uz = parseFloat(params.get('zone'));
+  if (Number.isFinite(uz) && uz >= 0.28 && uz <= 0.85) z = uz;
+  const um = parseFloat(params.get('minsize'));
+  if (Number.isFinite(um) && um >= 0.06 && um <= 0.30) ms = um;
+
+  booth.zone = z;
+  booth.minSize = ms;
+}
+
+function saveBoothConfig() {
+  try {
+    localStorage.setItem(BOOTH_ZONE_KEY, booth.zone.toFixed(3));
+    localStorage.setItem(BOOTH_MINSIZE_KEY, booth.minSize.toFixed(3));
+  } catch { /* private mode */ }
+}
 
 function createView(cfg) {
   const style = document.createElement('style');
@@ -58,38 +95,41 @@ function createView(cfg) {
   #dv-root *{pointer-events:none;box-sizing:border-box}
   #dv-cam{position:absolute;overflow:hidden;background:#000;transition:all .35s ease}
   #dv-cam video,#dv-cam canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
-  #dv-root.lobby{background:rgba(5,10,20,.55)}
+  #dv-root.lobby{background:rgba(4,12,22,.62);backdrop-filter:blur(4px)}
   #dv-root.lobby #dv-cam{left:50%;top:46%;transform:translate(-50%,-50%);
-    width:min(92vw,calc(72vh*var(--dv-ar,1.778)));aspect-ratio:var(--dv-ar,1.778);max-height:72vh;
-    border-radius:18px;box-shadow:0 10px 40px rgba(0,0,0,.55);border:3px solid rgba(255,255,255,.25)}
-  #dv-root.corner #dv-cam{width:min(26vw,220px);aspect-ratio:var(--dv-ar,1.778);border-radius:12px;border:2px solid rgba(255,255,255,.5)}
-  #dv-root.corner.dv-bottom-left #dv-cam{left:12px;bottom:58px}
-  #dv-root.corner.dv-bottom-right #dv-cam{right:12px;bottom:58px}
-  #dv-root.corner.dv-top-left #dv-cam{left:12px;top:12px}
-  #dv-root.corner.dv-top-right #dv-cam{right:12px;top:12px}
-  #dv-root.locked #dv-cam{border-color:#34d399;box-shadow:0 0 28px rgba(52,211,153,.55)}
+    width:min(90vw,calc(70vh*var(--dv-ar,1.778)));aspect-ratio:var(--dv-ar,1.778);max-height:70vh;
+    border-radius:16px;box-shadow:0 16px 48px rgba(0,0,0,.62),inset 0 0 0 1px rgba(186,232,255,.18);border:2px solid rgba(125,211,252,.36)}
+  #dv-root.corner #dv-cam{width:min(20vw,196px);aspect-ratio:var(--dv-ar,1.778);border-radius:10px;
+    border:1.5px solid rgba(125,211,252,.34);box-shadow:0 8px 24px rgba(3,10,18,.52)}
+  #dv-root.corner.dv-bottom-left #dv-cam{left:24px;bottom:58px}
+  #dv-root.corner.dv-bottom-right #dv-cam{right:24px;bottom:58px}
+  #dv-root.corner.dv-top-left #dv-cam{left:24px;top:106px}
+  #dv-root.corner.dv-top-right #dv-cam{right:24px;top:106px}
+  #dv-root.locked #dv-cam{border-color:rgba(52,211,153,.88);box-shadow:0 8px 24px rgba(3,10,18,.55),0 0 18px rgba(52,211,153,.32)}
   #dv-root.hidden{display:none}
-  #dv-msg{position:absolute;left:50%;bottom:max(4vh,16px);transform:translateX(-50%);max-width:92vw;
-    padding:10px 22px;border-radius:999px;background:rgba(10,18,36,.85);color:#fff;font-size:clamp(15px,2.6vw,22px);
-    font-weight:700;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:background .25s}
-  #dv-root.locked #dv-msg{background:#10b981}
+  #dv-msg{position:absolute;left:50%;bottom:max(4vh,18px);transform:translateX(-50%);max-width:92vw;
+    padding:10px 24px;border-radius:10px;background:rgba(8,21,34,.88);backdrop-filter:blur(8px);
+    border:1px solid rgba(125,211,252,.28);color:#f0f9ff;font-size:clamp(14px,2.2vw,20px);
+    font-weight:700;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:all .25s}
+  #dv-root.locked #dv-msg{background:rgba(6,58,44,.90);border-color:rgba(52,211,153,.72)}
   #dv-root.corner #dv-msg,#dv-root.nolabels #dv-msg{display:none}
-  #dv-box{position:absolute;display:none;align-items:center;gap:8px;padding:6px 10px;border-radius:999px;
-    background:rgba(10,18,36,.86);color:#fff;font-size:14px;font-weight:700;white-space:nowrap;direction:rtl}
+  #dv-box{position:absolute;display:none;align-items:center;gap:8px;padding:5px 11px;border-radius:8px;
+    background:rgba(8,21,34,.86);backdrop-filter:blur(8px);border:1px solid rgba(125,211,252,.24);
+    box-shadow:0 6px 18px rgba(3,10,18,.42);color:#e6f4fb;font-size:12.5px;font-weight:700;white-space:nowrap;direction:rtl}
   #dv-root.corner.box #dv-box{display:flex}
-  #dv-root.dv-bottom-left #dv-box{left:12px;bottom:12px}
-  #dv-root.dv-bottom-right #dv-box{right:12px;bottom:12px}
-  #dv-root.dv-top-left #dv-box{left:12px;top:calc(12px + min(26vw,220px) / var(--dv-ar,1.778) + 8px)}
-  #dv-root.dv-top-right #dv-box{right:12px;top:calc(12px + min(26vw,220px) / var(--dv-ar,1.778) + 8px)}
-  #dv-dot{width:12px;height:12px;border-radius:50%;background:#8a94a6;flex:none}
-  #dv-box.on #dv-dot{background:#34d399;box-shadow:0 0 8px #34d399}
-  #dv-box.wait #dv-dot{background:#f2c14e}
-  #dv-keys{display:flex;gap:3px;direction:ltr}
-  #dv-keys span{min-width:22px;height:22px;padding:0 4px;border-radius:6px;background:rgba(255,255,255,.12);
-    color:rgba(255,255,255,.55);font:700 12px/22px Tahoma,sans-serif;text-align:center}
-  #dv-keys span.on{background:#34d399;color:#06281c}
-  #dv-toast{position:absolute;left:50%;top:16px;transform:translateX(-50%);padding:8px 18px;border-radius:999px;
-    background:rgba(10,18,36,.9);color:#fff;font-size:16px;font-weight:700;display:none}`;
+  #dv-root.dv-bottom-left #dv-box{left:24px;bottom:14px}
+  #dv-root.dv-bottom-right #dv-box{right:24px;bottom:14px}
+  #dv-root.dv-top-left #dv-box{left:24px;top:calc(106px + min(20vw,196px) / var(--dv-ar,1.778) + 6px)}
+  #dv-root.dv-top-right #dv-box{right:24px;top:calc(106px + min(20vw,196px) / var(--dv-ar,1.778) + 6px)}
+  #dv-dot{width:9px;height:9px;border-radius:50%;background:#7c90a6;flex:none}
+  #dv-box.on #dv-dot{background:#34d399;box-shadow:0 0 8px rgba(52,211,153,.8)}
+  #dv-box.wait #dv-dot{background:#f5b82e;box-shadow:0 0 8px rgba(245,184,46,.65)}
+  #dv-keys{display:flex;gap:4px;direction:ltr}
+  #dv-keys span{min-width:20px;height:20px;padding:0 4px;border-radius:5px;background:rgba(125,211,252,.10);
+    border:1px solid rgba(125,211,252,.16);color:rgba(224,242,254,.60);font:700 11px/18px Tahoma,sans-serif;text-align:center}
+  #dv-keys span.on{background:#38bdf8;border-color:#7dd3fc;color:#051420}
+  #dv-toast{position:absolute;left:50%;top:18px;transform:translateX(-50%);padding:7px 18px;border-radius:8px;
+    background:rgba(8,21,34,.92);border:1px solid rgba(125,211,252,.32);color:#f0f9ff;font-size:15px;font-weight:700;display:none}`;
   document.head.appendChild(style);
   const root = document.createElement('div');
   root.id = 'dv-root';
@@ -97,14 +137,19 @@ function createView(cfg) {
     + '<div id="dv-box"><span id="dv-dot"></span><span id="dv-state"></span><span id="dv-keys"></span></div><div id="dv-toast"></div>';
   document.body.appendChild(root);
   const labels = String(cfg.keyLabels || 'D,A,W,S').split(',');
+  const wheelMode = cfg.steeringWheelMode !== false;
   const v = { root, cam: root.querySelector('#dv-cam'), video: root.querySelector('video'),
     canvas: root.querySelector('canvas'), msg: root.querySelector('#dv-msg'), box: null,
     statusBox: root.querySelector('#dv-box'), state: root.querySelector('#dv-state'), keysEl: root.querySelector('#dv-keys'),
-    toast: root.querySelector('#dv-toast'), toastTimer: 0,
-    mode: 'lobby', corner: cfg.previewCorner || 'bottom-left', labels: cfg.previewLabels !== false,
+    toast: root.querySelector('#dv-toast'), toastTimer: 0, wheelMode,
+    stageZone: booth.zone,
+    mode: 'lobby', corner: cfg.previewCorner || 'top-left', labels: cfg.previewLabels !== false,
     showBox: cfg.statusBox !== false, lastText: '', lastBox: '' };
-  // left-to-right on screen: ← left · ↓ down · ↑ up · → right (bits 2, 8, 4, 1)
-  v.keySpans = [[2, labels[1]], [8, labels[3]], [4, labels[2]], [1, labels[0]]].map(([bit, text]) => {
+  // Steering wheel mode shows ONLY Left / Right indicators (bits 2, 1)
+  const keyDefs = wheelMode
+    ? [[2, '←'], [1, '→']]
+    : [[2, labels[1]], [8, labels[3]], [4, labels[2]], [1, labels[0]]];
+  v.keySpans = keyDefs.map(([bit, text]) => {
     const s = document.createElement('span');
     s.textContent = text || '?';
     s.dataset.bit = bit;
@@ -132,9 +177,15 @@ function paintClasses(v) {
 
 function paintBox(v) {
   const state = ui.phase === 'locked' ? 'on' : ui.phase === 'detected' ? 'wait' : 'off';
-  const text = ui.phase === 'locked' ? (ui.held ? 'متصل ✓' : 'متصل · بال‌ها پایین')
-    : ui.phase === 'detected' ? 'در حال اتصال…' : (ERROR_TEXT[feed && feed.status] ? 'دوربین قطع' : 'منتظر بازیکن');
-  const key = state + text + ui.keys;
+  const crowd = feed && feed.poses && feed.poses.length > 1;
+  const text = ui.phase === 'locked'
+    ? (ui.held ? (crowd ? 'قفل روی بازیکن اصلی ✓' : 'فرمون متصل ✓') : 'دست‌ها را مثل فرمون بالا بیاورید')
+    : ui.phase === 'detected' ? (ui.held ? 'در حال قفل روی بازیکن اصلی…' : 'دست‌ها را مثل فرمون بالا بیاورید')
+    : (ERROR_TEXT[feed && feed.status] ? 'دوربین قطع'
+      : ui.hint === 3 ? 'کمی نزدیک‌تر بیایید'
+      : ui.hint === 4 ? 'در کادر وسط بایستید'
+      : 'روبه‌روی دوربین بایستید');
+  const key = state + text + ui.keys + (crowd ? 'c' : '');
   if (key === v.lastBox) return;
   v.lastBox = key;
   v.statusBox.className = state;
@@ -167,15 +218,23 @@ function draw(v, now) {
   }
   const ctx = v.ctx;
   ctx.clearRect(0, 0, v.canvas.width, v.canvas.height);
+  const hasBystanders = feed.poses && feed.poses.length > 1;
+  if (ui.phase === 'searching') {
+    drawStageZone(ctx, booth.zone, false);
+  } else if (hasBystanders) {
+    // Gently dim outer bystander flanks while keeping ONLY the locked foreground player highlighted
+    drawStageZone(ctx, booth.zone, true);
+  }
+  // Draw ONLY the single locked foreground player (never draw ghost skeletons on bystanders!)
   const player = ui.op >= 0 ? feed.poses[ui.op] : null;
   v.box = bodyBox(player, v.box);
   if (!player) v.box = null;
   if (v.mode === 'lobby') {
-    drawOverlay(ctx, player, { side: ui.side, vert: ui.vert, held: ui.held }, { clear: false });
+    drawOverlay(ctx, player, { side: ui.side, vert: ui.vert, held: ui.held }, { clear: false, wheelMode: v.wheelMode });
     const pulse = ui.lockedAt ? Math.max(0, 1 - (now - ui.lockedAt) / 900) : 0;
     drawBodyFrame(ctx, v.box, ui.phase, ui.progress, pulse);
   } else {
-    drawOverlay(ctx, player, { side: ui.side, vert: ui.vert, held: ui.held }, { clear: false, light: true });
+    drawOverlay(ctx, player, { side: ui.side, vert: ui.vert, held: ui.held }, { clear: false, light: true, wheelMode: v.wheelMode });
     if (v.box) drawBodyFrame(ctx, v.box, ui.phase, ui.progress, 0);
   }
   if (v.showBox) paintBox(v);
@@ -198,7 +257,37 @@ async function nextCamera() {
 }
 
 window.addEventListener('keydown', e => {
-  if (e.ctrlKey && e.shiftKey && (e.code === 'KeyC')) { e.preventDefault(); nextCamera(); }
+  const tag = (document.activeElement && document.activeElement.tagName || '').toLowerCase();
+  if (tag === 'input' || tag === 'textarea') return;
+
+  if (e.ctrlKey && e.shiftKey && e.code === 'KeyC') {
+    e.preventDefault();
+    nextCamera();
+  } else if (!e.ctrlKey && !e.altKey && !e.metaKey && e.code === 'KeyR') {
+    pendingCmd |= 1;
+    toast('قفل بازیکن ریست شد · آماده نفر بعدی');
+  } else if (e.altKey && !e.ctrlKey && !e.metaKey && (e.code === 'BracketLeft' || e.code === 'BracketRight')) {
+    e.preventDefault();
+    const step = e.code === 'BracketRight' ? 0.04 : -0.04;
+    booth.zone = Math.max(0.28, Math.min(0.78, Math.round((booth.zone + step) * 100) / 100));
+    if (view) { view.stageZone = booth.zone; view.lastKey = ''; }
+    saveBoothConfig();
+    toast('پهنای کادر بازیکن: ' + Math.round(booth.zone * 100) + '٪');
+  } else if (e.altKey && !e.ctrlKey && !e.metaKey && (e.code === 'Minus' || e.code === 'Equal')) {
+    e.preventDefault();
+    const step = e.code === 'Equal' ? 0.015 : -0.015;
+    booth.minSize = Math.max(0.07, Math.min(0.28, Math.round((booth.minSize + step) * 1000) / 1000));
+    saveBoothConfig();
+    toast('حداقل اندازه بازیکن جلو: ' + Math.round(booth.minSize * 100) + '٪');
+  } else if (e.altKey && !e.ctrlKey && !e.metaKey && e.code === 'Digit0') {
+    e.preventDefault();
+    booth.zone = booth.defaultZone;
+    booth.minSize = booth.defaultMinSize;
+    if (view) { view.stageZone = booth.zone; view.lastKey = ''; }
+    try { localStorage.removeItem(BOOTH_ZONE_KEY); localStorage.removeItem(BOOTH_MINSIZE_KEY); } catch {}
+    pendingCmd |= 1;
+    toast('تنظیمات غرفه به حالت استاندارد برگشت');
+  }
 }, true);
 
 async function cameraFromUrl() {
@@ -214,11 +303,14 @@ const api = {
     let cfg = {};
     try { cfg = json ? JSON.parse(json) : {}; } catch (e) { console.warn('[dronevision] bad config json', e); }
     if (feed) { feed.start(); return; }
+    loadBoothConfig(cfg);
     view = createView(cfg);
+    const urlModel = new URLSearchParams(location.search).get('model');
+    const chosenModel = (urlModel === 'full' || urlModel === 'lite') ? urlModel : (cfg.model === 'full' ? 'full' : 'lite');
     feed = new VisionFeed({
-      model: cfg.model === 'full' ? 'full' : 'lite',   // lite: same strokes as the reference on the PC, half the CPU of full
+      model: chosenModel,                              // lite: fast 20 FPS on exhibition PCs; ?model=full for high-end rigs
       delegate: cfg.delegate || 'auto',                // auto = CPU on desktops (no GPU shared with the game), probe on phones
-      numPoses: cfg.numPoses || 1, maxFps: cfg.maxFps || 30, video: view.video,
+      numPoses: cfg.numPoses || 3, maxFps: cfg.maxFps || 30, video: view.video,
       width: cfg.width || 640, height: cfg.height || 360,   // 16:9; bigger frames measured the same model time and landmarks
     });
     window.DroneVisionFeed = feed; // for debugging from the console
@@ -233,13 +325,20 @@ const api = {
 
   /** Fills and returns the shared buffer (raw landmarks of up to 3 people). */
   read() {
-    if (!feed) return packFeed(buf, { status: 'idle', seq: 0, t: 0, aspect: 16 / 9, poses: [] });
+    if (!feed) return packFeed(buf, { status: 'idle', seq: 0, t: 0, aspect: 16 / 9, poses: [], boothZone: booth.zone, boothMinSize: booth.minSize });
     const st = feed.stats;
     return packFeed(buf, {
       status: feed.status, seq: feed.frameSeq, t: feed.frameT, aspect: feed.aspect, poses: feed.poses, sigs: feed.sigs,
       fps: st.fps, inferMs: st.inferMs, latencyMs: st.latencyMs, paused: feed.paused,
       gain: st.gain, lum: st.lum, focus: st.focus,
+      boothZone: booth.zone, boothMinSize: booth.minSize,
     });
+  },
+
+  pollCommand() {
+    const c = pendingCmd;
+    pendingCmd = 0;
+    return c;
   },
 
   /** From C#, once per processed frame: who the player is and what the core decided. */

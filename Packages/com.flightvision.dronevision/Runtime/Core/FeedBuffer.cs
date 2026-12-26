@@ -11,6 +11,7 @@ namespace DroneVision.Core
     {
         public const int Version = 0, Status = 1, Seq = 2, THi = 3, TLo = 4, Aspect = 5, Poses = 6,
             Fps = 7, InferMs = 8, LatencyMs = 9, Paused = 10, Gain = 11, Lum = 12, Focus = 13,
+            BoothZone = 14, BoothMinSize = 15,
             PoseData = 16, MaxPoses = 3, Stride = 33 * 4,
             SigData = PoseData + MaxPoses * Stride, SigStride = 4;
         public const int Length = SigData + MaxPoses * SigStride; // 424

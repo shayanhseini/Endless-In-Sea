@@ -48,8 +48,45 @@ const ERROR_TEXT = {
 const buf = new Float32Array(BUFFER_LENGTH);
 let feed = null;
 let view = null;
+let pendingCmd = 0; // bit 1 = Recalibrate / reset player lock from browser hotkey
+// Live exhibition booth calibration overrides (persisted in localStorage, editable via Alt+[ ] / Alt+- = / URL params)
+const BOOTH_ZONE_KEY = 'dronevision.boothZone';
+const BOOTH_MINSIZE_KEY = 'dronevision.boothMinSize';
+const booth = { zone: 0.46, minSize: 0.145, defaultZone: 0.46, defaultMinSize: 0.145 };
 // what C# decided on the last frame (drives the drawing only)
 const ui = { op: -1, phase: 'searching', progress: 0, hint: 0, side: 0, vert: 0, held: false, keys: 0, lockedAt: 0, rev: 0 };
+
+function loadBoothConfig(cfg) {
+  const defZone = typeof cfg.stageZone === 'number' && cfg.stageZone >= 0.25 ? cfg.stageZone : 0.46;
+  const defMin = typeof cfg.minPlayerSize === 'number' && cfg.minPlayerSize >= 0.05 ? cfg.minPlayerSize : 0.145;
+  booth.defaultZone = defZone;
+  booth.defaultMinSize = defMin;
+
+  let z = defZone;
+  let ms = defMin;
+  try {
+    const sz = parseFloat(localStorage.getItem(BOOTH_ZONE_KEY));
+    if (Number.isFinite(sz) && sz >= 0.28 && sz <= 0.85) z = sz;
+    const sm = parseFloat(localStorage.getItem(BOOTH_MINSIZE_KEY));
+    if (Number.isFinite(sm) && sm >= 0.06 && sm <= 0.30) ms = sm;
+  } catch { /* private mode */ }
+
+  const params = new URLSearchParams(location.search);
+  const uz = parseFloat(params.get('zone'));
+  if (Number.isFinite(uz) && uz >= 0.28 && uz <= 0.85) z = uz;
+  const um = parseFloat(params.get('minsize'));
+  if (Number.isFinite(um) && um >= 0.06 && um <= 0.30) ms = um;
+
+  booth.zone = z;
+  booth.minSize = ms;
+}
+
+function saveBoothConfig() {
+  try {
+    localStorage.setItem(BOOTH_ZONE_KEY, booth.zone.toFixed(3));
+    localStorage.setItem(BOOTH_MINSIZE_KEY, booth.minSize.toFixed(3));
+  } catch { /* private mode */ }
+}
 
 function createView(cfg) {
   const style = document.createElement('style');
@@ -105,7 +142,7 @@ function createView(cfg) {
     canvas: root.querySelector('canvas'), msg: root.querySelector('#dv-msg'), box: null,
     statusBox: root.querySelector('#dv-box'), state: root.querySelector('#dv-state'), keysEl: root.querySelector('#dv-keys'),
     toast: root.querySelector('#dv-toast'), toastTimer: 0, wheelMode,
-    stageZone: typeof cfg.stageZone === 'number' && cfg.stageZone > 0.2 ? cfg.stageZone : 0.54,
+    stageZone: booth.zone,
     mode: 'lobby', corner: cfg.previewCorner || 'top-left', labels: cfg.previewLabels !== false,
     showBox: cfg.statusBox !== false, lastText: '', lastBox: '' };
   // Steering wheel mode shows ONLY Left / Right indicators (bits 2, 1)
@@ -142,11 +179,11 @@ function paintBox(v) {
   const state = ui.phase === 'locked' ? 'on' : ui.phase === 'detected' ? 'wait' : 'off';
   const crowd = feed && feed.poses && feed.poses.length > 1;
   const text = ui.phase === 'locked'
-    ? (ui.held ? (crowd ? 'فرمون متصل ✓ · قفل بازیکن' : 'فرمون متصل ✓') : 'دست‌ها را مثل فرمون بالا بیاورید')
-    : ui.phase === 'detected' ? (ui.held ? 'در حال قفل روی فرمون…' : 'دست‌ها را مثل فرمون بالا بیاورید')
+    ? (ui.held ? (crowd ? 'قفل روی بازیکن اصلی ✓' : 'فرمون متصل ✓') : 'دست‌ها را مثل فرمون بالا بیاورید')
+    : ui.phase === 'detected' ? (ui.held ? 'در حال قفل روی بازیکن اصلی…' : 'دست‌ها را مثل فرمون بالا بیاورید')
     : (ERROR_TEXT[feed && feed.status] ? 'دوربین قطع'
-      : ui.hint === 3 ? 'کمی نزدیک‌تر به دوربین بیایید'
-      : ui.hint === 4 ? 'در وسط کادر بایستید'
+      : ui.hint === 3 ? 'کمی نزدیک‌تر بیایید'
+      : ui.hint === 4 ? 'در کادر وسط بایستید'
       : 'روبه‌روی دوربین بایستید');
   const key = state + text + ui.keys + (crowd ? 'c' : '');
   if (key === v.lastBox) return;
@@ -181,16 +218,14 @@ function draw(v, now) {
   }
   const ctx = v.ctx;
   ctx.clearRect(0, 0, v.canvas.width, v.canvas.height);
+  const hasBystanders = feed.poses && feed.poses.length > 1;
   if (ui.phase === 'searching') {
-    drawStageZone(ctx, v.stageZone);
+    drawStageZone(ctx, booth.zone, false);
+  } else if (hasBystanders) {
+    // Gently dim outer bystander flanks while keeping ONLY the locked foreground player highlighted
+    drawStageZone(ctx, booth.zone, true);
   }
-  // Render faint dashed gray ghost silhouettes on ignored bystanders so visitors & booth staff see crowd rejection live
-  if (feed.poses && feed.poses.length > 1) {
-    for (let i = 0; i < feed.poses.length; i++) {
-      if (i === ui.op) continue;
-      drawOverlay(ctx, feed.poses[i], { side: 0, vert: 0, held: false }, { clear: false, ghost: true });
-    }
-  }
+  // Draw ONLY the single locked foreground player (never draw ghost skeletons on bystanders!)
   const player = ui.op >= 0 ? feed.poses[ui.op] : null;
   v.box = bodyBox(player, v.box);
   if (!player) v.box = null;
@@ -222,10 +257,36 @@ async function nextCamera() {
 }
 
 window.addEventListener('keydown', e => {
-  if (e.ctrlKey && e.shiftKey && (e.code === 'KeyC')) { e.preventDefault(); nextCamera(); }
-  else if (!e.ctrlKey && !e.altKey && !e.metaKey && e.code === 'KeyR') {
-    const tag = (document.activeElement && document.activeElement.tagName || '').toLowerCase();
-    if (tag !== 'input' && tag !== 'textarea') toast('قفل بازیکن ریست شد · آماده نفر بعدی');
+  const tag = (document.activeElement && document.activeElement.tagName || '').toLowerCase();
+  if (tag === 'input' || tag === 'textarea') return;
+
+  if (e.ctrlKey && e.shiftKey && e.code === 'KeyC') {
+    e.preventDefault();
+    nextCamera();
+  } else if (!e.ctrlKey && !e.altKey && !e.metaKey && e.code === 'KeyR') {
+    pendingCmd |= 1;
+    toast('قفل بازیکن ریست شد · آماده نفر بعدی');
+  } else if (e.altKey && !e.ctrlKey && !e.metaKey && (e.code === 'BracketLeft' || e.code === 'BracketRight')) {
+    e.preventDefault();
+    const step = e.code === 'BracketRight' ? 0.04 : -0.04;
+    booth.zone = Math.max(0.28, Math.min(0.78, Math.round((booth.zone + step) * 100) / 100));
+    if (view) { view.stageZone = booth.zone; view.lastKey = ''; }
+    saveBoothConfig();
+    toast('پهنای کادر بازیکن: ' + Math.round(booth.zone * 100) + '٪');
+  } else if (e.altKey && !e.ctrlKey && !e.metaKey && (e.code === 'Minus' || e.code === 'Equal')) {
+    e.preventDefault();
+    const step = e.code === 'Equal' ? 0.015 : -0.015;
+    booth.minSize = Math.max(0.07, Math.min(0.28, Math.round((booth.minSize + step) * 1000) / 1000));
+    saveBoothConfig();
+    toast('حداقل اندازه بازیکن جلو: ' + Math.round(booth.minSize * 100) + '٪');
+  } else if (e.altKey && !e.ctrlKey && !e.metaKey && e.code === 'Digit0') {
+    e.preventDefault();
+    booth.zone = booth.defaultZone;
+    booth.minSize = booth.defaultMinSize;
+    if (view) { view.stageZone = booth.zone; view.lastKey = ''; }
+    try { localStorage.removeItem(BOOTH_ZONE_KEY); localStorage.removeItem(BOOTH_MINSIZE_KEY); } catch {}
+    pendingCmd |= 1;
+    toast('تنظیمات غرفه به حالت استاندارد برگشت');
   }
 }, true);
 
@@ -242,9 +303,12 @@ const api = {
     let cfg = {};
     try { cfg = json ? JSON.parse(json) : {}; } catch (e) { console.warn('[dronevision] bad config json', e); }
     if (feed) { feed.start(); return; }
+    loadBoothConfig(cfg);
     view = createView(cfg);
+    const urlModel = new URLSearchParams(location.search).get('model');
+    const chosenModel = (urlModel === 'full' || urlModel === 'lite') ? urlModel : (cfg.model === 'full' ? 'full' : 'lite');
     feed = new VisionFeed({
-      model: cfg.model === 'full' ? 'full' : 'lite',   // lite: same strokes as the reference on the PC, half the CPU of full
+      model: chosenModel,                              // lite: fast 20 FPS on exhibition PCs; ?model=full for high-end rigs
       delegate: cfg.delegate || 'auto',                // auto = CPU on desktops (no GPU shared with the game), probe on phones
       numPoses: cfg.numPoses || 3, maxFps: cfg.maxFps || 30, video: view.video,
       width: cfg.width || 640, height: cfg.height || 360,   // 16:9; bigger frames measured the same model time and landmarks
@@ -261,13 +325,20 @@ const api = {
 
   /** Fills and returns the shared buffer (raw landmarks of up to 3 people). */
   read() {
-    if (!feed) return packFeed(buf, { status: 'idle', seq: 0, t: 0, aspect: 16 / 9, poses: [] });
+    if (!feed) return packFeed(buf, { status: 'idle', seq: 0, t: 0, aspect: 16 / 9, poses: [], boothZone: booth.zone, boothMinSize: booth.minSize });
     const st = feed.stats;
     return packFeed(buf, {
       status: feed.status, seq: feed.frameSeq, t: feed.frameT, aspect: feed.aspect, poses: feed.poses, sigs: feed.sigs,
       fps: st.fps, inferMs: st.inferMs, latencyMs: st.latencyMs, paused: feed.paused,
       gain: st.gain, lum: st.lum, focus: st.focus,
+      boothZone: booth.zone, boothMinSize: booth.minSize,
     });
+  },
+
+  pollCommand() {
+    const c = pendingCmd;
+    pendingCmd = 0;
+    return c;
   },
 
   /** From C#, once per processed frame: who the player is and what the core decided. */

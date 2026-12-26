@@ -277,7 +277,21 @@ namespace DroneVision.Core
             double torso = m.HasTorso ? m.TorsoLen : m.ShoulderWidth / 0.68;
             Wrist L = MeasureWrist(frame.Landmarks[PoseFrame.LWrist], m, torso);
             Wrist R = MeasureWrist(frame.Landmarks[PoseFrame.RWrist], m, torso);
-            bool grip = facing && L.Held && R.Held;
+            bool wheelGeomOk = true;
+            if (cfg.steeringWheelMode && L.Held && R.Held)
+            {
+                Landmark lw = frame.Landmarks[PoseFrame.LWrist];
+                Landmark rw = frame.Landmarks[PoseFrame.RWrist];
+                double asp = frame.Aspect > 0.1 ? frame.Aspect : (16.0 / 9.0);
+                double wdx = (lw.X - rw.X) * asp;
+                double wdy = lw.Y - rw.Y;
+                double wDist = MathUtil.Hypot(wdx, wdy);
+                double midX = ((lw.X + rw.X) * 0.5 - m.CenterX) * asp;
+                wheelGeomOk = wDist >= cfg.minWheelSpanRatio * m.ShoulderWidth
+                           && wDist <= cfg.maxWheelSpanRatio * m.ShoulderWidth
+                           && Math.Abs(midX) <= 1.30 * m.ShoulderWidth;
+            }
+            bool grip = facing && L.Held && R.Held && wheelGeomOk;
 
             DroneHint hint = m.Scale < cfg.minScale ? DroneHint.ComeCloser : DroneHint.None;
             if (!facing) hint = DroneHint.FaceCamera;

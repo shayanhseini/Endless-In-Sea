@@ -6,6 +6,7 @@
 export const SLOT = Object.freeze({
   VERSION: 0, STATUS: 1, SEQ: 2, T_HI: 3, T_LO: 4, ASPECT: 5, POSES: 6,
   FPS: 7, INFER_MS: 8, LATENCY: 9, PAUSED: 10, GAIN: 11, LUM: 12, FOCUS: 13,
+  BOOTH_ZONE: 14, BOOTH_MIN_SIZE: 15,
   POSE_DATA: 16, MAX_POSES: 3, STRIDE: 33 * 4,
   SIG_DATA: 16 + 3 * 33 * 4, SIG_STRIDE: 4,   // r, g, b, valid per pose
 });
@@ -41,6 +42,8 @@ export function packFeed(buf, f) {
   buf[SLOT.GAIN] = f.gain || 1;
   buf[SLOT.LUM] = f.lum || 0;
   buf[SLOT.FOCUS] = f.focus ? 1 : 0;
+  buf[SLOT.BOOTH_ZONE] = f.boothZone || 0;
+  buf[SLOT.BOOTH_MIN_SIZE] = f.boothMinSize || 0;
   for (let p = 0; p < n; p++) {
     const lm = f.poses[p];
     const base = SLOT.POSE_DATA + p * SLOT.STRIDE;

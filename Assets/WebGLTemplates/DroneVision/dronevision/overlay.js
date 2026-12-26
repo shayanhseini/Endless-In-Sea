@@ -4,16 +4,70 @@
 
 import { SKELETON, L_SHOULDER, R_SHOULDER, L_WRIST, R_WRIST, COUNT } from './core/landmarks.js';
 
-const HAND_COLORS = { held: '#34d399', free: '#f2c14e' };
-const SIDE_COLORS = { '-1': '#3aa8ff', '0': '#34d399', '1': '#ff6b6b' };
+const HAND_COLORS = { held: '#34d399', free: '#f7c930' };
+const SIDE_COLORS = { '-1': '#38bdf8', '0': '#34d399', '1': '#f7c930' };
 const VERT_COLORS = { '1': '#a78bfa', '-1': '#fb923c' };
-export const FRAME_COLORS = { searching: 'rgba(255,255,255,0.85)', detected: '#f2c14e', locked: '#34d399' };
+export const FRAME_COLORS = { searching: 'rgba(255,255,255,0.85)', detected: '#f7c930', locked: '#34d399' };
 
 /**
- * @param state { held, side, vert } — from the C# drone core: wings up (green) or
- *              not (gold), roll zone -1/0/+1 and pitch zone -1/0/+1
+ * Draws a sleek steering wheel (فرمون) centered between both tracked wrists.
  */
-export function drawOverlay(ctx, landmarks, state, { minVisibility = 0.5, handVisibility = 0.35, clear = true, ghost = false, light = false } = {}) {
+function drawSteeringWheel(ctx, lw, rw, w, h, wheelColor, scale) {
+  const lx = lw.x * w, ly = lw.y * h;
+  const rx = rw.x * w, ry = rw.y * h;
+  const cx = (lx + rx) * 0.5;
+  const cy = (ly + ry) * 0.5;
+  const vx = lx - rx;
+  const vy = ly - ry;
+  const dist = Math.hypot(vx, vy);
+  const radius = Math.max(scale * 0.11, Math.min(scale * 0.34, dist * 0.52));
+  const ang = Math.atan2(vy, vx);
+
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(ang);
+
+  // Outer steering wheel rim
+  ctx.lineWidth = Math.max(4, scale * 0.018);
+  ctx.strokeStyle = wheelColor;
+  ctx.shadowColor = wheelColor;
+  ctx.shadowBlur = scale * 0.025;
+  ctx.beginPath();
+  ctx.arc(0, 0, radius, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Three ergonomic spokes (left, right, bottom) + center hub
+  ctx.shadowBlur = 0;
+  ctx.lineWidth = Math.max(3, scale * 0.012);
+  ctx.strokeStyle = 'rgba(255,255,255,0.78)';
+  ctx.beginPath();
+  ctx.moveTo(-radius * 0.92, 0);
+  ctx.lineTo(radius * 0.92, 0);
+  ctx.moveTo(0, 0);
+  ctx.lineTo(0, radius * 0.92);
+  ctx.stroke();
+
+  // Top 12-o'clock centering stripe (local -Y = top of wheel)
+  ctx.lineWidth = Math.max(5, scale * 0.020);
+  ctx.strokeStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.moveTo(0, -radius * 1.07);
+  ctx.lineTo(0, -radius * 0.78);
+  ctx.stroke();
+
+  // Center hub cap
+  ctx.fillStyle = wheelColor;
+  ctx.beginPath();
+  ctx.arc(0, 0, Math.max(5, radius * 0.18), 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+/**
+ * @param state { held, side, vert } — from the C# core: hands held on wheel (green) or
+ *              not (gold), steering zone -1/0/+1
+ */
+export function drawOverlay(ctx, landmarks, state, { minVisibility = 0.5, handVisibility = 0.35, clear = true, ghost = false, light = false, wheelMode = true } = {}) {
   const { width: w, height: h } = ctx.canvas;
   if (clear) ctx.clearRect(0, 0, w, h);
   if (!landmarks) return;
@@ -36,7 +90,7 @@ export function drawOverlay(ctx, landmarks, state, { minVisibility = 0.5, handVi
 
   ctx.lineCap = 'round';
   ctx.lineWidth = Math.max(2, scale * 0.008);
-  ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+  ctx.strokeStyle = 'rgba(255,255,255,0.45)';
   for (const [a, b] of light ? [] : SKELETON) {
     const pa = P(a, a === L_WRIST || a === R_WRIST ? handVisibility : minVisibility);
     const pb = P(b, b === L_WRIST || b === R_WRIST ? handVisibility : minVisibility);
@@ -47,30 +101,37 @@ export function drawOverlay(ctx, landmarks, state, { minVisibility = 0.5, handVi
     ctx.stroke();
   }
 
-  // what the game reads: the two wrists (the wings) against the shoulder line
-  const color = state.held ? HAND_COLORS.held : HAND_COLORS.free;
+  const color = state.held ? (SIDE_COLORS[String(state.side)] || HAND_COLORS.held) : HAND_COLORS.free;
   const lw = P(L_WRIST, handVisibility), rw = P(R_WRIST, handVisibility);
   const ls = P(L_SHOULDER), rs = P(R_SHOULDER);
-  if (ls && rs && state.held) {
-    // the shoulder line, extended: up / down is measured from it
-    const dx = ls.x - rs.x, dy = ls.y - rs.y;
-    ctx.lineWidth = Math.max(2, scale * 0.005);
-    ctx.setLineDash([8, 8]);
-    ctx.strokeStyle = state.vert ? VERT_COLORS[String(state.vert)] : 'rgba(255,255,255,0.45)';
-    ctx.beginPath();
-    ctx.moveTo((rs.x - dx * 1.6) * w, (rs.y - dy * 1.6) * h);
-    ctx.lineTo((ls.x + dx * 1.6) * w, (ls.y + dy * 1.6) * h);
-    ctx.stroke();
-    ctx.setLineDash([]);
+
+  if (wheelMode) {
+    if (lw && rw && state.held) {
+      drawSteeringWheel(ctx, lw, rw, w, h, color, scale);
+    }
+  } else {
+    if (ls && rs && state.held) {
+      const dx = ls.x - rs.x, dy = ls.y - rs.y;
+      ctx.lineWidth = Math.max(2, scale * 0.005);
+      ctx.setLineDash([8, 8]);
+      ctx.strokeStyle = state.vert ? VERT_COLORS[String(state.vert)] : 'rgba(255,255,255,0.45)';
+      ctx.beginPath();
+      ctx.moveTo((rs.x - dx * 1.6) * w, (rs.y - dy * 1.6) * h);
+      ctx.lineTo((ls.x + dx * 1.6) * w, (ls.y + dy * 1.6) * h);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    if (lw && rw && state.held) {
+      ctx.lineWidth = Math.max(4, scale * 0.014);
+      ctx.strokeStyle = state.side ? SIDE_COLORS[String(state.side)] : state.vert ? VERT_COLORS[String(state.vert)] : color;
+      ctx.beginPath();
+      ctx.moveTo(lw.x * w, lw.y * h);
+      ctx.lineTo(rw.x * w, rw.y * h);
+      ctx.stroke();
+    }
   }
-  if (lw && rw && state.held) {
-    ctx.lineWidth = Math.max(4, scale * 0.014);
-    ctx.strokeStyle = state.side ? SIDE_COLORS[String(state.side)] : state.vert ? VERT_COLORS[String(state.vert)] : color;
-    ctx.beginPath();
-    ctx.moveTo(lw.x * w, lw.y * h);
-    ctx.lineTo(rw.x * w, rw.y * h);
-    ctx.stroke();
-  }
+
+  // Hand grip dots
   ctx.fillStyle = color;
   for (const p of [lw, rw]) {
     if (!p) continue;
@@ -79,7 +140,7 @@ export function drawOverlay(ctx, landmarks, state, { minVisibility = 0.5, handVi
     ctx.fill();
   }
   ctx.fillStyle = 'rgba(255,255,255,0.8)';
-  for (const p of [P(L_SHOULDER), P(R_SHOULDER)]) {
+  for (const p of [ls, rs]) {
     if (!p) continue;
     ctx.beginPath();
     ctx.arc(p.x * w, p.y * h, Math.max(3, scale * 0.01), 0, Math.PI * 2);
@@ -108,6 +169,35 @@ export function bodyBox(landmarks, prev, { minVisibility = 0.5, pad = 0.14, smoo
   if (!prev) return box;
   for (const k of ['x0', 'x1', 'y0', 'y1']) box[k] = prev[k] + (box[k] - prev[k]) * smooth;
   return box;
+}
+
+/**
+ * Central exhibition podium guide: dims bystander margins on the left/right flanks so only
+ * the foreground player's center spot stands out cleanly.
+ * @param subtleOnly  when true (player locked), dims flanks gently without dashed search brackets
+ */
+export function drawStageZone(ctx, stageZone = 0.46, subtleOnly = false) {
+  const { width: w, height: h } = ctx.canvas;
+  const z = Math.max(0.28, Math.min(0.90, stageZone));
+  const x0 = (0.5 - z * 0.5) * w;
+  const x1 = (0.5 + z * 0.5) * w;
+  const y0 = h * 0.08;
+  const y1 = h * 0.92;
+  const s = Math.min(w, h);
+
+  ctx.save();
+  // Dim the outer bystander margins outside the central player podium
+  ctx.fillStyle = subtleOnly ? 'rgba(4, 10, 20, 0.24)' : 'rgba(4, 10, 20, 0.36)';
+  ctx.fillRect(0, 0, x0, h);
+  ctx.fillRect(x1, 0, w - x1, h);
+
+  if (!subtleOnly) {
+    ctx.strokeStyle = 'rgba(247, 201, 48, 0.64)';
+    ctx.lineWidth = Math.max(2, s * 0.007);
+    ctx.setLineDash([Math.max(6, s * 0.02), Math.max(5, s * 0.016)]);
+    ctx.strokeRect(x0, y0, x1 - x0, y1 - y0);
+  }
+  ctx.restore();
 }
 
 /**

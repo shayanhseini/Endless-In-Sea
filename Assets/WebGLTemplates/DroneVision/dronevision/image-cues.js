@@ -33,7 +33,8 @@ const RELAX_FRAMES = 45;         // well-lit player this long -> drop the lift a
 // player from taking over (crowd scenario 'crossing' failed in both games with colour
 // on every 6th frame only, and passes again with this rule). A lone player keeps the speed.
 const ANALYSE_EVERY = 6;
-const CROWD_HOLD = 30;
+const CROWD_HOLD = 60;
+const WARMUP_SIG_FRAMES = 14;
 
 export class FrameCues {
   /** @param makeCanvas (w, h) => OffscreenCanvas | HTMLCanvasElement */
@@ -47,6 +48,8 @@ export class FrameCues {
     this.px = null;
     this.frame = 0;
     this.crowdUntil = -1;  // read the thumbnail every frame up to this frame (crowd)
+    this.warmupUntil = -1; // fast per-frame clothing signature lock-in when a visitor first steps up
+    this.hadPeople = false;
     this.fresh = false;    // thumbnail read on THIS frame (signatures are valid)
     this.subjLum = -1;
     this.lum = 0;          // brightness of the central band, 0..1
@@ -68,20 +71,10 @@ export class FrameCues {
    * @param adaptive  true = adaptive shadow lift on
    */
   prepare(src, sx, sy, sw, sh, adaptive) {
-    this.fresh = this.frame % ANALYSE_EVERY === 0 || this.frame <= this.crowdUntil || !this.px;
+    this.fresh = this.frame % ANALYSE_EVERY === 0 || this.frame <= this.crowdUntil || this.frame <= this.warmupUntil || !this.px;
     this.frame++;
     if (this.fresh) {
-      this.tctx.drawImage(src, sx, sy, sw, sh, 0, 0, TW, TH);
-      this.px = this.tctx.getImageData(0, 0, TW, TH).data;
-      let sum = 0, n = 0;
-      for (let y = 4; y < TH - 4; y++) {
-        for (let x = Math.floor(TW * 0.2); x < Math.ceil(TW * 0.8); x++) {
-          const o = (y * TW + x) * 4;
-          sum += 0.299 * this.px[o] + 0.587 * this.px[o + 1] + 0.114 * this.px[o + 2];
-          n++;
-        }
-      }
-      this.lum = sum / n / 255;
+      this._captureTiny(src, sx, sy, sw, sh);
     }
 
     // nobody found for a while: alternate the curve until someone shows up
@@ -107,6 +100,30 @@ export class FrameCues {
     return this.work;
   }
 
+  _captureTiny(src, sx, sy, sw, sh) {
+    this.tctx.drawImage(src, sx, sy, sw, sh, 0, 0, TW, TH);
+    this.px = this.tctx.getImageData(0, 0, TW, TH).data;
+    let sum = 0, n = 0;
+    for (let y = 4; y < TH - 4; y++) {
+      for (let x = Math.floor(TW * 0.2); x < Math.ceil(TW * 0.8); x++) {
+        const o = (y * TW + x) * 4;
+        sum += 0.299 * this.px[o] + 0.587 * this.px[o + 1] + 0.114 * this.px[o + 2];
+        n++;
+      }
+    }
+    this.lum = sum / n / 255;
+    this.fresh = true;
+  }
+
+  /**
+   * Forces an immediate thumbnail capture on the very first frame a second person enters
+   * (eliminating the 1-frame crowd colour blind spot).
+   */
+  ensureFresh(src, sx, sy, sw, sh) {
+    if (this.fresh) return;
+    this._captureTiny(src, sx, sy, sw, sh);
+  }
+
   /**
    * Report what the model found on the prepared frame, so the curve that works is kept.
    * @param found  number of poses detected
@@ -114,6 +131,8 @@ export class FrameCues {
    */
   feedback(found, subjectLum) {
     if (found >= 2) this.crowdUntil = this.frame + CROWD_HOLD;
+    if (found > 0 && !this.hadPeople) this.warmupUntil = this.frame + WARMUP_SIG_FRAMES;
+    this.hadPeople = found > 0;
     if (found > 0) {
       this.miss = 0;
       // evidence only: keep the curve that just found the person. (Dark CLOTHES are not
@@ -128,7 +147,11 @@ export class FrameCues {
     }
   }
 
-  /** Mean torso colour [r,g,b] 0..1 of one pose (landmarks relative to the prepared region), or null. */
+  /**
+   * Mean upper-chest clothing colour [r,g,b] 0..1 of one pose, or null.
+   * Samples the upper sternum band (v = 0.10..0.38) so hands raised in steering-wheel pose
+   * never occlude or contaminate the player's shirt colour signature.
+   */
   signature(lm) {
     if (!this.fresh) return null; // thumbnail is from an earlier frame: the person may have moved
     const px = this.px;
@@ -142,10 +165,10 @@ export class FrameCues {
       lh = { x: ls.x, y: ls.y + w }; rh = { x: rs.x, y: rs.y + w };
     }
     let r = 0, g = 0, b = 0, n = 0;
-    for (const u of [0.3, 0.5, 0.7]) {
+    for (const u of [0.28, 0.5, 0.72]) {
       const tx = ls.x + (rs.x - ls.x) * u, ty = ls.y + (rs.y - ls.y) * u;
       const bx = lh.x + (rh.x - lh.x) * u, by = lh.y + (rh.y - lh.y) * u;
-      for (const v of [0.25, 0.5, 0.75]) {
+      for (const v of [0.10, 0.24, 0.38]) {
         const x = Math.round((tx + (bx - tx) * v) * (TW - 1)), y = Math.round((ty + (by - ty) * v) * (TH - 1));
         if (x < 0 || y < 0 || x >= TW || y >= TH) continue;
         const o = (y * TW + x) * 4;

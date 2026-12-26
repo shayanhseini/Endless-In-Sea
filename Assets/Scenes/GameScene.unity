@@ -10809,7 +10809,7 @@ MonoBehaviour:
   m_fontMaterials: []
   m_fontColor32:
     serializedVersion: 2
-    rgba: 4294967295
+    rgba: 3959091430
   m_fontColor: {r: 0.9, g: 0.94, b: 0.98, a: 0.92}
   m_enableVertexGradient: 0
   m_colorMode: 3
@@ -10822,7 +10822,7 @@ MonoBehaviour:
   m_spriteAsset: {fileID: 0}
   m_tintAllSprites: 0
   m_StyleSheet: {fileID: 0}
-  m_TextStyleHashCode: 0
+  m_TextStyleHashCode: -1183493901
   m_overrideHtmlColors: 0
   m_faceColor:
     serializedVersion: 2
@@ -13843,7 +13843,7 @@ MonoBehaviour:
   m_fontMaterials: []
   m_fontColor32:
     serializedVersion: 2
-    rgba: 4294967295
+    rgba: 4281344274
   m_fontColor: {r: 0.07, g: 0.13, b: 0.19, a: 1}
   m_enableVertexGradient: 0
   m_colorMode: 3
@@ -13856,7 +13856,7 @@ MonoBehaviour:
   m_spriteAsset: {fileID: 0}
   m_tintAllSprites: 0
   m_StyleSheet: {fileID: 0}
-  m_TextStyleHashCode: 0
+  m_TextStyleHashCode: -1183493901
   m_overrideHtmlColors: 0
   m_faceColor:
     serializedVersion: 2
@@ -34926,11 +34926,13 @@ MonoBehaviour:
   downMargin: 0.3
   lockMs: 420
   lockGraceMs: 1200
-  holdLine: 0.98
+  holdLine: 0.88
   invert: 0
-  stageZone: 0.54
-  minPlayerSize: 0.105
+  stageZone: 0.46
+  minPlayerSize: 0.145
   strictForegroundGate: 1
+  foregroundDominanceRatio: 0.78
+  acquireConfirmMs: 280
   keyRight: 100
   keyLeft: 97
   keyUp: 119
@@ -44208,7 +44210,7 @@ MonoBehaviour:
   m_fontMaterials: []
   m_fontColor32:
     serializedVersion: 2
-    rgba: 4294967295
+    rgba: 3959091430
   m_fontColor: {r: 0.9, g: 0.94, b: 0.98, a: 0.92}
   m_enableVertexGradient: 0
   m_colorMode: 3
@@ -44221,7 +44223,7 @@ MonoBehaviour:
   m_spriteAsset: {fileID: 0}
   m_tintAllSprites: 0
   m_StyleSheet: {fileID: 0}
-  m_TextStyleHashCode: 0
+  m_TextStyleHashCode: -1183493901
   m_overrideHtmlColors: 0
   m_faceColor:
     serializedVersion: 2

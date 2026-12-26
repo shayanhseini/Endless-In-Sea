@@ -119,9 +119,9 @@ export class PoseDetector {
             baseOptions: { modelAssetPath: m.url, delegate: del },
             runningMode: 'VIDEO',
             numPoses: this.numPoses,
-            minPoseDetectionConfidence: 0.5,
-            minPosePresenceConfidence: 0.5,
-            minTrackingConfidence: 0.5,
+            minPoseDetectionConfidence: 0.60,
+            minPosePresenceConfidence: 0.58,
+            minTrackingConfidence: 0.55,
             outputSegmentationMasks: false,
           });
           if (this.landmarker) this.landmarker.close();
@@ -178,7 +178,11 @@ export class PoseDetector {
       const input = this.cues.prepare(source, r.x * vw, r.y * vh, r.w * vw, r.h * vh, exposure);
       const result = this.landmarker.detectForVideo(input, ts);
       this.errors = 0;
-      const found = result.landmarks || [];
+      const rawFound = result.landmarks || [];
+      if (rawFound.length >= 2 && !this.cues.fresh) {
+        this.cues.ensureFresh(source, r.x * vw, r.y * vh, r.w * vw, r.h * vh);
+      }
+      const found = dedupeMainPoses(rawFound, vh > 0 ? vw / vh : (16 / 9));
       this.cues.feedback(found.length, found.length ? sigLum(this.cues.signature(found[0])) : -1);
       const poses = found.map(lm => {
         const sig = this.cues.signature(lm);
@@ -200,6 +204,34 @@ export class PoseDetector {
     if (this.landmarker) this.landmarker.close();
     this.landmarker = null;
   }
+}
+
+function dedupeMainPoses(rawPoses, aspect) {
+  if (!rawPoses || rawPoses.length <= 1) return rawPoses || [];
+  const asp = aspect > 0.1 ? aspect : (16 / 9);
+  const items = [];
+  for (let i = 0; i < rawPoses.length; i++) {
+    const lm = rawPoses[i];
+    const ls = lm && lm[11], rs = lm && lm[12];
+    if (!ls || !rs) continue;
+    const lv = ls.visibility ?? 1, rv = rs.visibility ?? 1;
+    if (lv < 0.40 || rv < 0.40) continue;
+    const cx = (ls.x + rs.x) * 0.5, cy = (ls.y + rs.y) * 0.5;
+    const sw = Math.hypot((ls.x - rs.x) * asp, ls.y - rs.y);
+    if (sw < 0.04) continue;
+    items.push({ lm, cx, cy, sw, score: sw * (lv + rv) });
+  }
+  if (items.length <= 1) return items.map(it => it.lm);
+  items.sort((a, b) => b.score - a.score);
+  const kept = [];
+  for (const cand of items) {
+    let dup = false;
+    for (const prev of kept) {
+      if (Math.hypot((cand.cx - prev.cx) * asp, cand.cy - prev.cy) < 0.48 * Math.max(cand.sw, prev.sw)) { dup = true; break; }
+    }
+    if (!dup) kept.push(cand);
+  }
+  return kept.map(it => it.lm);
 }
 
 // ---- worker runner -------------------------------------------------------------

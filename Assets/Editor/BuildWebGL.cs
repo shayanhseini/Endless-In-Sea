@@ -625,17 +625,19 @@ public static class BuildWebGL
             vision.startupDelaySeconds = 0.5f;
             vision.numPoses = 3; // Exhibition Crowd Mode: track up to 3 people so OperatorTracker locks ONLY onto foreground player!
 
-            // Exhibition podium & foreground depth gate (ignores background passersby and side spectators)
-            vision.stageZone = 0.54f;
-            vision.minPlayerSize = 0.105f;
+            // Exhibition single-player foreground podium & depth dominance gate (ignores bystanders & hallway walkers)
+            vision.stageZone = 0.46f;
+            vision.minPlayerSize = 0.145f;
             vision.strictForegroundGate = true;
+            vision.foregroundDominanceRatio = 0.78f;
+            vision.acquireConfirmMs = 280f;
 
             // Steering wheel mode settings (left/right rotation angle, gentle ergonomic range)
             vision.steeringWheelMode = true;
             vision.wheelDeadzoneDeg = 7f;
             vision.wheelEnterDeg = 11f;
             vision.wheelFullDeg = 26f;
-            vision.holdLine = 0.98f;
+            vision.holdLine = 0.88f;
             vision.lockMs = 420f;
             vision.lockGraceMs = 1200f;
             vision.invert = false;

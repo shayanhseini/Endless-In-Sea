@@ -1,4 +1,4 @@
-# Graph Report - Scripts  (2026-12-25)
+# Graph Report - Scripts  (2026-12-26)
 
 ## Corpus Check
 - 77 files · ~61,746 words
@@ -12,7 +12,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `0631f311`
+- Built from commit: `ab070197`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 

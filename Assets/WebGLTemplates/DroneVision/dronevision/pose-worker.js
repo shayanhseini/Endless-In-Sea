@@ -92,14 +92,48 @@ function options(url, del) {
     baseOptions: { modelAssetPath: url, delegate: del },
     runningMode: 'VIDEO',
     numPoses,
-    minPoseDetectionConfidence: 0.5,
-    minPosePresenceConfidence: 0.5,
-    minTrackingConfidence: 0.5,
+    minPoseDetectionConfidence: 0.60,
+    minPosePresenceConfidence: 0.58,
+    minTrackingConfidence: 0.55,
     outputSegmentationMasks: false,
   };
   // GPU inside a worker needs an OffscreenCanvas for its WebGL2 context
   if (del === 'GPU') o.canvas = new OffscreenCanvas(1, 1);
   return o;
+}
+
+/**
+ * Pose NMS: collapses overlapping duplicate MediaPipe detections on the same person
+ * and orders surviving distinct people from closest/strongest foreground first.
+ */
+function dedupePoses(rawPoses, aspect) {
+  if (!rawPoses || rawPoses.length <= 1) return rawPoses || [];
+  const asp = aspect > 0.1 ? aspect : (16 / 9);
+  const items = [];
+  for (let i = 0; i < rawPoses.length; i++) {
+    const lm = rawPoses[i];
+    const ls = lm && lm[11], rs = lm && lm[12];
+    if (!ls || !rs) continue;
+    const lv = ls.visibility ?? 1, rv = rs.visibility ?? 1;
+    if (lv < 0.40 || rv < 0.40) continue;
+    const cx = (ls.x + rs.x) * 0.5;
+    const cy = (ls.y + rs.y) * 0.5;
+    const sw = Math.hypot((ls.x - rs.x) * asp, ls.y - rs.y);
+    if (sw < 0.04) continue;
+    items.push({ lm, cx, cy, sw, score: sw * (lv + rv) });
+  }
+  if (items.length <= 1) return items.map(it => it.lm);
+  items.sort((a, b) => b.score - a.score);
+  const kept = [];
+  for (const cand of items) {
+    let dup = false;
+    for (const prev of kept) {
+      const dist = Math.hypot((cand.cx - prev.cx) * asp, cand.cy - prev.cy);
+      if (dist < 0.48 * Math.max(cand.sw, prev.sw)) { dup = true; break; }
+    }
+    if (!dup) kept.push(cand);
+  }
+  return kept.map(it => it.lm);
 }
 
 /** models: [{url, source, model}] in preference order (local first). */
@@ -153,8 +187,10 @@ self.onmessage = async e => {
       lastTs = ts;
       if (!cues) cues = new FrameCues((w, h) => new OffscreenCanvas(w, h));
       let result;
+      let bmAspect = 16 / 9;
       try {
         const bm = msg.bitmap;
+        bmAspect = bm.height > 0 ? bm.width / bm.height : (16 / 9);
         // the bitmap goes to the model as it is unless the shadow lift is on (no extra copy)
         const input = cues.prepare(bm, 0, 0, bm.width, bm.height, msg.exposure !== false);
         const d0 = performance.now();
@@ -163,10 +199,15 @@ self.onmessage = async e => {
         msg.detMs = performance.now() - d0;
         if (probe) msg.probeMs = msg.detMs;
         gpuErrors = 0;
+        // Guarantee fresh clothing colour signatures on the VERY FIRST frame a second person enters!
+        const rawDetected = result.landmarks || [];
+        if (rawDetected.length >= 2 && !cues.fresh) {
+          cues.ensureFresh(bm, 0, 0, bm.width, bm.height);
+        }
       } finally {
         try { msg.bitmap.close(); } catch { /* already closed */ }
       }
-      const poses = result.landmarks || [];
+      const poses = dedupePoses(result.landmarks || [], bmAspect);
       const roi = msg.roi;
       const firstSig = poses.length ? cues.signature(poses[0]) : null;
       cues.feedback(poses.length, sigLum(firstSig));

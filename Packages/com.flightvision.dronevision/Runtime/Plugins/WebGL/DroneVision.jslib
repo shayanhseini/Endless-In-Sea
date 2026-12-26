@@ -60,4 +60,11 @@ mergeInto(LibraryManager.library, {
   DroneVision_Retry: function () {
     if (window.DroneVisionUnity) window.DroneVisionUnity.retry();
   },
+
+  // Returns bitmask of booth-staff browser commands (1 = Recalibrate / next player) and clears it.
+  DroneVision_PollCommand: function () {
+    return window.DroneVisionUnity && window.DroneVisionUnity.pollCommand
+      ? (window.DroneVisionUnity.pollCommand() | 0)
+      : 0;
+  },
 });

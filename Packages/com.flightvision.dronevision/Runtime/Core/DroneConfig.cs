@@ -34,11 +34,15 @@ namespace DroneVision.Core
         public double releaseRatio = 0.7;
         /// <summary>A zone change must hold this many frames (exhibition light jitter).</summary>
         public int zoneFrames = 2;
-        // wings: both wrists above this fraction of the shoulder → hip distance (hanging arms ≈ 1.12-1.19)
-        public double holdLine = 0.9;
+        // wings / steering wheel: both wrists above this fraction of the shoulder → hip distance (hanging arms ≈ 1.12-1.19)
+        public double holdLine = 0.88;
         public double handVisibility = 0.35;
         public double handGraceMs = 250;
         public double edgeMargin = 0.01;
+        /// <summary>Min 2D wrist separation in shoulder widths for steering-wheel grip (rejects clasped hands / phone).</summary>
+        public double minWheelSpanRatio = 0.22;
+        /// <summary>Max 2D wrist separation in shoulder widths (rejects cross-person ghost skeletons).</summary>
+        public double maxWheelSpanRatio = 3.2;
         // smoothing + latency
         public double minCutoff = 1.5;
         public double beta = 1.5;
@@ -49,7 +53,7 @@ namespace DroneVision.Core
         // body quality gates
         public double minVisibility = 0.5;
         public double hipVisibility = 0.5;
-        public double minFacing = 0.35;
+        public double minFacing = 0.40;
         public double minScale = 0.06;
         // resting tilt (people and cameras are not level), learned after the lock
         public double restAdaptTauS = 3.0;
@@ -61,27 +65,31 @@ namespace DroneVision.Core
         /// <summary>A LOCKED player may be hidden this long without losing the lock.</summary>
         public double lockGraceMs = 1000;
         /// <summary>Gone this long = a new visitor; until then a returning player is recognised.</summary>
-        public double resetMs = 2500;
+        public double resetMs = 2200;
         public double filterResetGapMs = 200;
         public bool invert = false;
         // crowd / exhibition kiosk: who becomes the player, and keeping that same person locked (OperatorTracker)
-        public double stageZone = 0.54;
-        public double minOperatorScale = 0.105;
+        public double stageZone = 0.46;
+        public double minOperatorScale = 0.145;
         /// <summary>Always enforce minOperatorScale (even for a lone distant passerby in an exhibition hall).</summary>
         public bool strictForegroundGate = true;
-        /// <summary>Score multiplier for a candidate who already has both hands raised in steering-wheel pose.</summary>
-        public double intentHandsBoost = 1.55;
+        /// <summary>Hard-reject any podium candidate smaller than this fraction of the closest foreground visitor.</summary>
+        public double foregroundDominanceRatio = 0.78;
+        /// <summary>How long (ms) a new visitor must stay stably inside the central podium before acquiring lock.</summary>
+        public double acquireConfirmMs = 280;
+        /// <summary>Modest tiebreaker for hands raised ONLY among peers of equal foreground depth.</summary>
+        public double intentHandsBoost = 1.18;
         /// <summary>Reject a candidate whose shoulder scale drops below this ratio of the locked player's foreground anchor.</summary>
-        public double antiBackgroundScaleRatio = 0.78;
+        public double antiBackgroundScaleRatio = 0.80;
         /// <summary>Cost reduction for keeping track of the candidate whose hands remain raised during a crowd crossing.</summary>
-        public double handsContinuityBonus = 0.28;
-        public double jumpBase = 0.65;
-        public double jumpPerSec = 2.4;
-        public double scaleMin = 0.72;
-        public double scaleMax = 1.42;
-        public double colorWeight = 3.5;
-        public double colorVeto = 0.17;
-        public double reacquireMs = 1100;
+        public double handsContinuityBonus = 0.24;
+        public double jumpBase = 0.58;
+        public double jumpPerSec = 2.0;
+        public double scaleMin = 0.74;
+        public double scaleMax = 1.38;
+        public double colorWeight = 3.8;
+        public double colorVeto = 0.16;
+        public double reacquireMs = 950;
 
         public DroneConfig Clone()
         {
