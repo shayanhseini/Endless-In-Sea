@@ -11,12 +11,12 @@ public class AmericanAAMissile : MonoBehaviour
 {
     private Transform target;
     private ShahedStageManager stageManager;
-    private float speed = 42f;
-    private float maxTurnDegPerSec = 105f;
-    private float verticalBoostTime = 0.42f;
-    private float lifetime = 6.2f;
-    private float hitRadius = 1.45f;
-    private float leadStrength = 0.35f;
+    private float speed = 45f;
+    private float maxTurnDegPerSec = 175f;
+    private float verticalBoostTime = 0.24f;
+    private float lifetime = 11.0f;
+    private float hitRadius = 1.65f;
+    private float leadStrength = 0.62f;
 
     private float age;
     private bool lockedStraight;
@@ -45,7 +45,17 @@ public class AmericanAAMissile : MonoBehaviour
         leadStrength = predictionFactor;
 
         transform.position = spawnPos;
-        transform.rotation = Quaternion.LookRotation(Vector3.up + Vector3.back * 0.15f, Vector3.forward);
+
+        // Launch steeply upward out of the VLS deck while canted subtly toward the target so pitch-over is crisp & accurate
+        Vector3 launchDir = Vector3.up + Vector3.back * 0.25f;
+        if (target != null)
+        {
+            Vector3 toTargetHoriz = target.position - spawnPos;
+            toTargetHoriz.y = 0f;
+            if (toTargetHoriz.sqrMagnitude > 0.01f)
+                launchDir = Vector3.up * 1.35f + toTargetHoriz.normalized * 0.52f;
+        }
+        transform.rotation = Quaternion.LookRotation(launchDir.normalized, Vector3.up);
 
         age = 0f;
         lockedStraight = false;
@@ -78,6 +88,8 @@ public class AmericanAAMissile : MonoBehaviour
             flameConeTf.localScale = new Vector3(0.28f, 0.28f, 1.35f * f);
         }
 
+        Vector3 prevPos = transform.position;
+
         if (target != null)
         {
             Vector3 curTargetPos = target.position;
@@ -85,44 +97,72 @@ public class AmericanAAMissile : MonoBehaviour
             targetVel = Vector3.Lerp(targetVel, rawVel, 1f - Mathf.Exp(-10f * dt));
             lastTargetPos = curTargetPos;
 
-            Vector3 toTarget = curTargetPos - transform.position;
+            Vector3 toTarget = curTargetPos - prevPos;
             float dist = toTarget.magnitude;
 
-            // Impact check against Shahed-136
-            if (dist <= hitRadius)
+            // Lock ballistic heading ONLY after vertical pitch-over completes and either:
+            //  - missile has passed the drone's Z plane (no backwards U-turns), OR
+            //  - missile is already aimed cleanly onto the Shahed inside final dodge window (13m) so stationary targets get hit while agile pilots can dodge!
+            if (!lockedStraight && age >= verticalBoostTime + 0.55f)
             {
-                active = false;
-                if (stageManager != null)
-                    stageManager.HandleShahedHitByAA(transform.position, isMissile: true);
-                Deactivate();
-                return;
-            }
-
-            // Lock ballistic heading generously ahead so players can smoothly dodge incoming SAMs with wings or keyboard!
-            if (!lockedStraight && (dist < 18.0f || Vector3.Dot(transform.forward, toTarget) < 0.15f))
-            {
-                lockedStraight = true;
+                bool passedPlane = prevPos.z <= curTargetPos.z + 1.5f;
+                bool alignedInFinalWindow = dist < 13.0f && Vector3.Angle(transform.forward, toTarget) < 9.5f;
+                bool pointBlank = dist < 8.0f;
+                if (passedPlane || alignedInFinalWindow || pointBlank)
+                {
+                    lockedStraight = true;
+                }
             }
 
             if (!lockedStraight && age >= verticalBoostTime)
             {
-                float tPred = Mathf.Clamp((dist / Mathf.Max(10f, speed)) * leadStrength, 0f, 0.42f);
+                float tPred = Mathf.Clamp((dist / Mathf.Max(15f, speed)) * leadStrength, 0f, 0.45f);
                 Vector3 aimPoint = curTargetPos + targetVel * tPred;
-                Vector3 desiredDir = (aimPoint - transform.position);
+                // Keep aim inside realistic flight corridor so velocity spikes never pull missile off-target
+                aimPoint.x = Mathf.Clamp(aimPoint.x, -10.5f, 10.5f);
+                aimPoint.y = Mathf.Clamp(aimPoint.y, 9.5f, 25.5f);
+                Vector3 desiredDir = aimPoint - prevPos;
                 if (desiredDir.sqrMagnitude > 0.001f)
                 {
                     Quaternion desiredRot = Quaternion.LookRotation(desiredDir.normalized, Vector3.up);
-                    transform.rotation = Quaternion.RotateTowards(transform.rotation, desiredRot, maxTurnDegPerSec * dt);
+                    // Extra turn authority during initial pitch-over from VLS climb so missile never overshoots overhead
+                    float turnMult = age < (verticalBoostTime + 0.65f) ? 1.45f : 1.0f;
+                    transform.rotation = Quaternion.RotateTowards(transform.rotation, desiredRot, maxTurnDegPerSec * turnMult * dt);
                 }
             }
         }
 
-        transform.position += transform.forward * (speed * dt);
+        Vector3 nextPos = prevPos + transform.forward * (speed * dt);
+        transform.position = nextPos;
 
-        if (target != null && transform.position.z < target.position.z - 22f)
+        // Swept segment-to-point impact check so fast SAM missiles never tunnel past the Shahed-136 between frames!
+        if (target != null)
         {
-            Deactivate();
+            float sqrDist = SqrDistancePointToSegment(prevPos, nextPos, target.position);
+            if (sqrDist <= hitRadius * hitRadius)
+            {
+                active = false;
+                if (stageManager != null)
+                    stageManager.HandleShahedHitByAA(target.position, isMissile: true);
+                Deactivate();
+                return;
+            }
+
+            if (nextPos.z < target.position.z - 22f)
+            {
+                Deactivate();
+            }
         }
+    }
+
+    private static float SqrDistancePointToSegment(Vector3 a, Vector3 b, Vector3 p)
+    {
+        Vector3 ab = b - a;
+        float lenSq = ab.sqrMagnitude;
+        if (lenSq <= 1e-6f) return (p - a).sqrMagnitude;
+        float t = Mathf.Clamp01(Vector3.Dot(p - a, ab) / lenSq);
+        Vector3 closest = a + ab * t;
+        return (p - closest).sqrMagnitude;
     }
 
     public void Deactivate()

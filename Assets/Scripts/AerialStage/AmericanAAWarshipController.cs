@@ -24,11 +24,18 @@ public class AmericanAAWarshipController : MonoBehaviour
 
     private Transform shahedTarget;
     private ShahedStageManager stageManager;
-    private float missileInterval = 3.8f;
-    private float flakInterval = 1.9f;
-    private float missileSpeed = 40f;
-    private float missileTurnRate = 95f;
-    private float missileLead = 0.32f;
+    private float missileInterval = 4.2f;
+    private float flakInterval = 2.4f;
+    private float missileSpeed = 45f;
+    private float missileTurnRate = 175f;
+    private float missileLead = 0.62f;
+    private float flakLeadFactor = 0.60f;
+    private float flakSpreadX = 0.95f;
+    private float flakSpreadY = 0.65f;
+
+    private Vector3 lastTargetPos;
+    private Vector3 trackedTargetVel;
+    private bool hasTrackedTargetPos;
 
     private float nextMissileTime;
     private float nextFlakTime;
@@ -61,6 +68,9 @@ public class AmericanAAWarshipController : MonoBehaviour
         stageManager = manager;
         baseYawDeg = yawDeg;
         swellPhase = Random.Range(0f, Mathf.PI * 2f);
+        hasTrackedTargetPos = target != null;
+        lastTargetPos = target != null ? target.position : Vector3.zero;
+        trackedTargetVel = Vector3.zero;
 
         sharedFlameMat = flameMat;
         sharedTrailMat = trailMat;
@@ -71,37 +81,47 @@ public class AmericanAAWarshipController : MonoBehaviour
         transform.position = worldPos;
         transform.rotation = Quaternion.Euler(0f, baseYawDeg, 0f);
 
-        // Balanced, fun anti-air fire cadence & dodgeable missiles scaled cleanly by DifficultyManager
+        // Accurate, well-aimed naval anti-air fire control scaled cleanly by DifficultyManager
+        // (hits stationary/unmaneuvering drones reliably while rewarding active dodging!)
         switch (difficulty)
         {
             case GameDifficulty.Easy:
-                missileInterval = isFlagship ? 5.6f : 6.8f;
-                flakInterval = isFlagship ? 3.0f : 3.7f;
-                missileSpeed = 26f;
-                missileTurnRate = 48f;
-                missileLead = 0.10f;
+                missileInterval = isFlagship ? 4.8f : 5.4f;
+                flakInterval = isFlagship ? 2.6f : 3.1f;
+                missileSpeed = 38f;
+                missileTurnRate = 135f;
+                missileLead = 0.42f;
+                flakLeadFactor = 0.40f;
+                flakSpreadX = 1.55f;
+                flakSpreadY = 1.05f;
                 break;
 
             case GameDifficulty.Hard:
-                missileInterval = isFlagship ? 3.3f : 4.1f;
-                flakInterval = isFlagship ? 1.75f : 2.15f;
-                missileSpeed = 35f;
-                missileTurnRate = 84f;
-                missileLead = 0.28f;
+                missileInterval = isFlagship ? 2.8f : 3.3f;
+                flakInterval = isFlagship ? 1.55f : 1.85f;
+                missileSpeed = 53f;
+                missileTurnRate = 225f;
+                missileLead = 0.80f;
+                flakLeadFactor = 0.82f;
+                flakSpreadX = 0.50f;
+                flakSpreadY = 0.36f;
                 break;
 
             case GameDifficulty.Normal:
             default:
-                missileInterval = isFlagship ? 4.4f : 5.3f;
-                flakInterval = isFlagship ? 2.35f : 2.85f;
-                missileSpeed = 30f;
-                missileTurnRate = 64f;
-                missileLead = 0.18f;
+                missileInterval = isFlagship ? 3.6f : 4.2f;
+                flakInterval = isFlagship ? 2.0f : 2.4f;
+                missileSpeed = 45f;
+                missileTurnRate = 175f;
+                missileLead = 0.62f;
+                flakLeadFactor = 0.62f;
+                flakSpreadX = 0.95f;
+                flakSpreadY = 0.65f;
                 break;
         }
 
-        nextMissileTime = Time.time + Random.Range(1.4f, 2.4f);
-        nextFlakTime = Time.time + Random.Range(0.9f, 1.8f);
+        nextMissileTime = Time.time + Random.Range(1.0f, 1.8f);
+        nextFlakTime = Time.time + Random.Range(0.7f, 1.4f);
         gameObject.SetActive(true);
     }
 
@@ -125,25 +145,37 @@ public class AmericanAAWarshipController : MonoBehaviour
         }
         transform.rotation = Quaternion.Euler(pitch, baseYawDeg, roll);
 
+        if (shahedTarget != null && dt > 0.0001f)
+        {
+            Vector3 curT = shahedTarget.position;
+            if (hasTrackedTargetPos)
+            {
+                Vector3 rawVel = (curT - lastTargetPos) / dt;
+                trackedTargetVel = Vector3.Lerp(trackedTargetVel, rawVel, 1f - Mathf.Exp(-9f * dt));
+            }
+            lastTargetPos = curT;
+            hasTrackedTargetPos = true;
+        }
+
         if (IsDestroyed || shahedTarget == null || stageManager == null || !stageManager.CanWarshipsFire)
             return;
 
         float dz = p.z - shahedTarget.position.z;
         // Engage Shahed-136 while warship is ahead in radar fire-control envelope
-        if (dz < 24f || dz > 235f)
+        if (dz < 22f || dz > 235f)
             return;
 
         // 1. Fire Mk 41 VLS Guided Surface-to-Air Missile
-        if (Time.time >= nextMissileTime && dz > 42f && dz < 220f)
+        if (Time.time >= nextMissileTime && dz > 38f && dz < 225f)
         {
             nextMissileTime = Time.time + missileInterval * Random.Range(0.90f, 1.15f);
             FireVlsMissile();
         }
 
-        // 2. Fire Phalanx CIWS / Anti-Air Tracer + Flak Burst
-        if (Time.time >= nextFlakTime && dz > 28f && dz < 195f)
+        // 2. Fire Phalanx CIWS / Anti-Air Tracer + Flak Burst aimed directly onto the Shahed's flight plane!
+        if (Time.time >= nextFlakTime && dz > 26f && dz < 200f)
         {
-            nextFlakTime = Time.time + flakInterval * Random.Range(0.85f, 1.18f);
+            nextFlakTime = Time.time + flakInterval * Random.Range(0.85f, 1.15f);
             StartCoroutine(FireCiwsFlakBurstRoutine());
         }
     }
@@ -180,33 +212,43 @@ public class AmericanAAWarshipController : MonoBehaviour
 
     private IEnumerator FireCiwsFlakBurstRoutine()
     {
-        int rounds = IsFlagship ? 3 : 2;
+        int rounds = IsFlagship ? 4 : 3;
+        const float tracerSpeed = 128f;
+
         for (int i = 0; i < rounds; i++)
         {
             if (IsDestroyed || shahedTarget == null || stageManager == null || !stageManager.CanWarshipsFire)
                 yield break;
 
             Vector3 muzzle = transform.TransformPoint(ciwsMountLocalPos);
-            SpawnMuzzleFlash(muzzle, 1.0f);
+            SpawnMuzzleFlash(muzzle, 1.15f);
 
-            // Dramatic atmospheric flak clouds around the Shahed's flight path (exciting yet fair!)
+            // Compute radar lead directly onto the Shahed-136's REAL flight plane (z = shahedTarget.position.z)!
+            // (Fixed: never offset Z +6..+18m short of the treadmill drone plane!)
             Vector3 targetNow = shahedTarget.position;
+            float estDist = Vector3.Distance(muzzle, targetNow);
+            float tFlight = Mathf.Clamp(estDist / tracerSpeed, 0.15f, 1.25f);
+            Vector3 predictedPos = targetNow + trackedTargetVel * (tFlight * flakLeadFactor);
+            predictedPos.x = Mathf.Clamp(predictedPos.x, -9.8f, 9.8f);
+            predictedPos.y = Mathf.Clamp(predictedPos.y, 10.2f, 24.8f);
+            predictedPos.z = targetNow.z;
+
+            // Round 0 brackets slightly around the drone as a readable warning; subsequent rounds zero directly onto it!
+            float spreadMult = (i == 0) ? 1.85f : (i == rounds - 1 ? 0.55f : 1.0f);
             Vector3 scatter = new Vector3(
-                Random.Range(-5.8f, 5.8f),
-                Random.Range(-3.4f, 3.4f),
-                Random.Range(6.0f, 18.0f)
+                Random.Range(-flakSpreadX, flakSpreadX) * spreadMult,
+                Random.Range(-flakSpreadY, flakSpreadY) * spreadMult,
+                Random.Range(-0.45f, 0.45f)
             );
-            if (IsFlagship && i == rounds - 1)
-                scatter *= 0.62f;
 
-            Vector3 aimPoint = targetNow + scatter;
-            StartCoroutine(FlyTracerAndFlakRoutine(muzzle, aimPoint));
+            Vector3 aimPoint = predictedPos + scatter;
+            StartCoroutine(FlyTracerAndFlakRoutine(muzzle, aimPoint, tracerSpeed));
 
-            yield return new WaitForSeconds(0.18f);
+            yield return new WaitForSeconds(0.14f);
         }
     }
 
-    private IEnumerator FlyTracerAndFlakRoutine(Vector3 start, Vector3 airburstPos)
+    private IEnumerator FlyTracerAndFlakRoutine(Vector3 start, Vector3 airburstPos, float tracerSpeed)
     {
         // Sleek tapered glowing tracer round + soft fading streak (no hard cubes!)
         GameObject bolt = new GameObject("US_CIWS_Tracer");
@@ -226,65 +268,77 @@ public class AmericanAAWarshipController : MonoBehaviour
         Destroy(core.GetComponent<Collider>());
         core.transform.SetParent(bolt.transform, false);
         core.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-        core.transform.localScale = new Vector3(0.18f, 1.35f, 0.18f);
+        core.transform.localScale = new Vector3(0.22f, 1.55f, 0.22f);
         MeshRenderer mr = core.GetComponent<MeshRenderer>();
         mr.sharedMaterial = sharedTracerMat;
         mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         mr.receiveShadows = false;
 
         TrailRenderer tr = bolt.AddComponent<TrailRenderer>();
-        tr.time = 0.14f;
+        tr.time = 0.16f;
         tr.minVertexDistance = 0.25f;
-        tr.startWidth = 0.34f;
-        tr.endWidth = 0.02f;
+        tr.startWidth = 0.38f;
+        tr.endWidth = 0.03f;
         tr.sharedMaterial = sharedTrailMat;
         tr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         tr.receiveShadows = false;
         Gradient tg = new Gradient();
         tg.SetKeys(
             new[] { new GradientColorKey(new Color(1.0f, 0.94f, 0.62f), 0f), new GradientColorKey(new Color(1.0f, 0.48f, 0.10f), 1f) },
-            new[] { new GradientAlphaKey(0.90f, 0f), new GradientAlphaKey(0f, 1f) });
+            new[] { new GradientAlphaKey(0.92f, 0f), new GradientAlphaKey(0f, 1f) });
         tr.colorGradient = tg;
 
         activeEffects.Add(bolt);
 
-        const float tracerSpeed = 135f;
-        float duration = Mathf.Clamp(dist / tracerSpeed, 0.18f, 1.35f);
+        float duration = Mathf.Clamp(dist / Mathf.Max(20f, tracerSpeed), 0.16f, 1.65f);
         float elapsed = 0f;
+        Vector3 prevPos = start;
 
         while (elapsed < duration && bolt != null)
         {
             elapsed += Time.deltaTime;
             float u = Mathf.Clamp01(elapsed / duration);
-            bolt.transform.position = Vector3.Lerp(start, airburstPos, u);
+            Vector3 nextPos = Vector3.Lerp(start, airburstPos, u);
+            bolt.transform.position = nextPos;
 
-            // Direct mid-flight tracer graze check
+            // Swept segment graze check so high-speed CIWS tracers crossing z = droneZ NEVER tunnel past the drone!
             if (shahedTarget != null && stageManager != null && stageManager.CanWarshipsFire)
             {
-                if ((bolt.transform.position - shahedTarget.position).sqrMagnitude <= 1.25f * 1.25f)
+                if (SqrDistancePointToSegment(prevPos, nextPos, shahedTarget.position) <= 1.48f * 1.48f)
                 {
-                    stageManager.HandleShahedHitByAA(bolt.transform.position, isMissile: false);
+                    stageManager.HandleShahedHitByAA(shahedTarget.position, isMissile: false);
                     Destroy(bolt);
                     yield break;
                 }
             }
+            prevPos = nextPos;
             yield return null;
         }
 
         if (bolt != null)
             Destroy(bolt);
 
-        // Detonate smooth feathered anti-air flak airburst cloud at target altitude!
+        // Detonate smooth feathered anti-air flak airburst cloud directly on the Shahed's flight plane!
         SpawnFlakAirburst(airburstPos);
 
         if (shahedTarget != null && stageManager != null && stageManager.CanWarshipsFire)
         {
-            float blastRadius = 1.48f;
+            float blastRadius = 1.90f;
             if ((airburstPos - shahedTarget.position).sqrMagnitude <= blastRadius * blastRadius)
             {
                 stageManager.HandleShahedHitByAA(airburstPos, isMissile: false);
             }
         }
+    }
+
+    private static float SqrDistancePointToSegment(Vector3 a, Vector3 b, Vector3 p)
+    {
+        Vector3 ab = b - a;
+        float lenSq = ab.sqrMagnitude;
+        if (lenSq <= 1e-6f) return (p - a).sqrMagnitude;
+        float t = Mathf.Clamp01(Vector3.Dot(p - a, ab) / lenSq);
+        Vector3 closest = a + ab * t;
+        return (p - closest).sqrMagnitude;
     }
 
     private void SpawnMuzzleFlash(Vector3 pos, float size)

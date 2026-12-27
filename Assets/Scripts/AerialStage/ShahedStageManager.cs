@@ -311,20 +311,19 @@ public class ShahedStageManager : MonoBehaviour
 
     private void PrepopulateInitialAerialWorld()
     {
-        // Opening organic aerial scatter (varied distances & depths — never a flat uniform wall!)
-        SpawnOrganicAerialEncounter(droneZ + 88f, allowPickupBonus: false);
-        SpawnOrganicAerialEncounter(droneZ + 148f, allowPickupBonus: false);
-        SpawnOrganicAerialEncounter(droneZ + 206f, allowPickupBonus: false);
-        nextBalloonWaveZ = 258f;
+        // Opening sparse, spacious aerial scatter (much cleaner sky — never cluttered!)
+        SpawnOrganicAerialEncounter(droneZ + 112f, allowPickupBonus: false);
+        SpawnOrganicAerialEncounter(droneZ + 208f, allowPickupBonus: false);
+        nextBalloonWaveZ = 305f;
 
-        // Opening Blue Shield Balloon right ahead in an accessible lane so player immediately tests Shield!
-        SpawnPickup(AerialStagePickup.Kind.Shield, new Vector3(Random.Range(-2.8f, 2.8f), cruiseAltitudeY + Random.Range(-0.8f, 1.2f), droneZ + 112f));
-        nextPickupSpawnZ = 215f;
+        // Opening Blue Shield Balloon ahead in an accessible lane
+        SpawnPickup(AerialStagePickup.Kind.Shield, new Vector3(Random.Range(-2.8f, 2.8f), cruiseAltitudeY + Random.Range(-0.8f, 1.2f), droneZ + 148f));
+        nextPickupSpawnZ = 295f;
 
         // First patrolling Hunyuan 3D American Anti-Air Destroyer cruising off to one side below
         float side = Random.value < 0.5f ? -1f : 1f;
-        SpawnAmericanWarship(zPos: droneZ + 215f, xOffset: side * Random.Range(18f, 26f), yawDeg: side < 0f ? 158f : 202f, isFlagship: false);
-        nextWarshipSpawnZ = 370f;
+        SpawnAmericanWarship(zPos: droneZ + 210f, xOffset: side * Random.Range(14f, 22f), yawDeg: side < 0f ? 158f : 202f, isFlagship: false);
+        nextWarshipSpawnZ = 360f;
     }
 
     private void UpdateAerialGameplay(float dt)
@@ -357,12 +356,12 @@ public class ShahedStageManager : MonoBehaviour
             SeaWorldCurvatureController.Instance.AddAerialTravelDistance(stepDist * 0.55f);
         }
 
-        // Spawn organic, non-uniform Bomb Balloon encounters until final Oil Tanker approach
+        // Spawn sparse, organic Bomb Balloon encounters until final Oil Tanker approach
         if (!finalTargetSpawned && distanceTravelled + 240f >= nextBalloonWaveZ && progress < 0.78f)
         {
             SpawnOrganicAerialEncounter(droneZ + Random.Range(235f, 260f), allowPickupBonus: true);
-            float minGap = diff == GameDifficulty.Easy ? 48f : (diff == GameDifficulty.Hard ? 32f : 40f);
-            float maxGap = diff == GameDifficulty.Easy ? 74f : (diff == GameDifficulty.Hard ? 52f : 64f);
+            float minGap = diff == GameDifficulty.Easy ? 92f : (diff == GameDifficulty.Hard ? 62f : 76f);
+            float maxGap = diff == GameDifficulty.Easy ? 126f : (diff == GameDifficulty.Hard ? 92f : 110f);
             nextBalloonWaveZ += Random.Range(minGap, maxGap);
         }
 
@@ -371,20 +370,19 @@ public class ShahedStageManager : MonoBehaviour
         if (!finalTargetSpawned && distanceTravelled + 240f >= nextWarshipSpawnZ && progress < 0.56f)
         {
             float side = Random.value < 0.5f ? -1f : 1f;
-            float xShip = side * Random.Range(18f, 32f);
-            float yaw = side < 0f ? Random.Range(148f, 174f) : Random.Range(186f, 212f);
-            SpawnAmericanWarship(zPos: droneZ + Random.Range(242f, 268f), xOffset: xShip, yawDeg: yaw, isFlagship: false);
-            float shipGap = diff == GameDifficulty.Easy ? 275f : (diff == GameDifficulty.Hard ? 205f : 240f);
-            nextWarshipSpawnZ += shipGap + Random.Range(-25f, 35f);
+            float xShip = side * Random.Range(14f, 24f);
+            float yaw = side < 0f ? Random.Range(150f, 174f) : Random.Range(186f, 210f);
+            SpawnAmericanWarship(zPos: droneZ + Random.Range(235f, 260f), xOffset: xShip, yawDeg: yaw, isFlagship: false);
+            float shipGap = diff == GameDifficulty.Easy ? 265f : (diff == GameDifficulty.Hard ? 200f : 235f);
+            nextWarshipSpawnZ += shipGap + Random.Range(-22f, 30f);
         }
 
-        // Spawn Blue Shield Balloons & Boost Carriers regularly in reachable airspace
-        if (!finalTargetSpawned && distanceTravelled + 220f >= nextPickupSpawnZ && progress < 0.78f)
+        // Spawn Blue Shield Balloons cleanly in reachable airspace (Boost removed completely from Stage 2!)
+        if (!finalTargetSpawned && distanceTravelled + 220f >= nextPickupSpawnZ && progress < 0.76f)
         {
-            var kind = Random.value < 0.58f ? AerialStagePickup.Kind.Shield : AerialStagePickup.Kind.SpeedBoost;
             Vector3 pPos = new Vector3(Random.Range(-5.6f, 5.6f), Random.Range(13.2f, 20.8f), droneZ + Random.Range(215f, 238f));
-            SpawnPickup(kind, pPos);
-            nextPickupSpawnZ += Random.Range(108f, 148f);
+            SpawnPickup(AerialStagePickup.Kind.Shield, pPos);
+            nextPickupSpawnZ += Random.Range(165f, 220f);
         }
 
         // Spawn Climactic Final OIL TANKER Target ALONE on the horizon (no escort warship beside it!)
@@ -424,7 +422,7 @@ public class ShahedStageManager : MonoBehaviour
             }
         }
 
-        // Step & collect Blue Shield Balloons and Boost Carriers (generous 3D ellipsoid covering balloon + box!)
+        // Step & collect Blue Shield Balloons (generous 3D ellipsoid covering balloon + box!)
         for (int i = activePickups.Count - 1; i >= 0; i--)
         {
             AerialStagePickup pk = activePickups[i];
@@ -435,17 +433,9 @@ public class ShahedStageManager : MonoBehaviour
             {
                 Vector3 hitPos = pk.transform.position;
                 pk.MarkConsumed();
-                if (pk.PickupKind == AerialStagePickup.Kind.Shield)
-                {
-                    shahedDrone.ActivateAerialShield(8.5f);
-                    SpawnMidAirExplosion(hitPos, shieldAbsorbed: true);
-                    SeaCombatHUDFeedback.TriggerAbilityExtendFlash(isBoost: false);
-                }
-                else
-                {
-                    shahedDrone.ActivateAerialBoost(5.5f);
-                    SeaCombatHUDFeedback.TriggerAbilityExtendFlash(isBoost: true);
-                }
+                shahedDrone.ActivateAerialShield(8.5f);
+                SpawnMidAirExplosion(hitPos, shieldAbsorbed: true);
+                SeaCombatHUDFeedback.TriggerAbilityExtendFlash(isBoost: false);
             }
 
             if (pk.transform.position.z < droneZ - 24f)
@@ -781,10 +771,14 @@ public class ShahedStageManager : MonoBehaviour
         float safeX = Random.Range(-5.2f, 5.2f);
         float safeY = Random.Range(13.2f, 20.6f);
 
-        int maxBombs = diff == GameDifficulty.Easy ? 2 : (diff == GameDifficulty.Hard ? 4 : 3);
-        int bombCount = pattern == 0
-            ? Random.Range(1, Mathf.Max(2, maxBombs))
-            : Random.Range(Mathf.Min(2, maxBombs), maxBombs + 1);
+        // Keep total balloon count clean & uncrowded across the sky corridor
+        int bombCount;
+        if (diff == GameDifficulty.Easy)
+            bombCount = Random.value < 0.70f ? 1 : 2;
+        else if (diff == GameDifficulty.Hard)
+            bombCount = Random.value < 0.70f ? 2 : 3;
+        else
+            bombCount = Random.value < 0.45f ? 1 : 2;
 
         List<Vector3> placed = new List<Vector3>();
 
@@ -808,9 +802,12 @@ public class ShahedStageManager : MonoBehaviour
         {
             // High / Low staggered split leaving a sweeping middle altitude lane
             float xHigh = Random.Range(-7.2f, 7.2f);
-            float xLow = Mathf.Clamp(-xHigh * 0.7f + Random.Range(-3.0f, 3.0f), -8.2f, 8.2f);
             placed.Add(new Vector3(xHigh, Random.Range(19.6f, 22.8f), zCenter + Random.Range(-11f, 6f)));
-            placed.Add(new Vector3(xLow, Random.Range(11.6f, 14.2f), zCenter + Random.Range(4f, 18f)));
+            if (bombCount >= 2)
+            {
+                float xLow = Mathf.Clamp(-xHigh * 0.7f + Random.Range(-3.0f, 3.0f), -8.2f, 8.2f);
+                placed.Add(new Vector3(xLow, Random.Range(11.6f, 14.2f), zCenter + Random.Range(4f, 18f)));
+            }
             if (bombCount >= 3)
             {
                 float xSide = (Random.value < 0.5f ? -1f : 1f) * Random.Range(6.2f, 8.6f);
@@ -832,7 +829,7 @@ public class ShahedStageManager : MonoBehaviour
                 bool tooClose = false;
                 for (int k = 0; k < placed.Count; k++)
                 {
-                    if (Vector3.Distance(new Vector3(x, y, z), placed[k]) < 6.2f)
+                    if (Vector3.Distance(new Vector3(x, y, z), placed[k]) < 6.8f)
                     {
                         tooClose = true;
                         break;
@@ -849,11 +846,10 @@ public class ShahedStageManager : MonoBehaviour
             SpawnRedBombBalloon(placed[i], allowDrift: (pattern == 0 || Random.value < 0.35f));
         }
 
-        // Pattern 2 risk-reward bonus: tuck a Blue Shield Balloon or Boost Carrier cleanly in the safe corridor!
-        if (allowPickupBonus && pattern == 2 && Random.value < 0.55f)
+        // Pattern 2 risk-reward bonus: occasional Blue Shield Balloon cleanly in the safe corridor (no Boost!)
+        if (allowPickupBonus && pattern == 2 && Random.value < 0.28f)
         {
-            var bonusKind = Random.value < 0.62f ? AerialStagePickup.Kind.Shield : AerialStagePickup.Kind.SpeedBoost;
-            SpawnPickup(bonusKind, new Vector3(safeX, safeY, zCenter + Random.Range(-6f, 8f)));
+            SpawnPickup(AerialStagePickup.Kind.Shield, new Vector3(safeX, safeY, zCenter + Random.Range(-6f, 8f)));
         }
     }
 
@@ -953,14 +949,16 @@ public class ShahedStageManager : MonoBehaviour
 
     private void SpawnPickup(AerialStagePickup.Kind kind, Vector3 pos)
     {
-        GameObject prefab = kind == AerialStagePickup.Kind.Shield
-            ? (shieldPickupPrefab != null ? shieldPickupPrefab : balloonBluePrefab)
-            : speedPickupPrefab;
+        // Speed Boost removed from Stage 2 — only Blue Shield Balloons spawn as aerial power-ups!
+        if (kind != AerialStagePickup.Kind.Shield)
+            return;
+
+        GameObject prefab = shieldPickupPrefab != null ? shieldPickupPrefab : balloonBluePrefab;
         GameObject pObj = prefab != null
             ? Instantiate(prefab, stageRoot)
             : GameObject.CreatePrimitive(PrimitiveType.Sphere);
 
-        pObj.name = kind == AerialStagePickup.Kind.Shield ? "AerialBalloon_Shield" : "AerialCarrier_Boost";
+        pObj.name = "AerialBalloon_Shield";
         if (prefab == null) pObj.transform.SetParent(stageRoot, false);
 
         // Disable any non-Stage2 helper scripts/colliders so only AerialStagePickup drives movement & collection
@@ -975,7 +973,7 @@ public class ShahedStageManager : MonoBehaviour
         pObj.transform.localScale = Vector3.one * 1.10f;
         AerialStagePickup pk = pObj.GetComponent<AerialStagePickup>();
         if (pk == null) pk = pObj.AddComponent<AerialStagePickup>();
-        pk.Configure(kind, pos, radiusXZ: 3.65f, halfHeightY: 4.35f);
+        pk.Configure(AerialStagePickup.Kind.Shield, pos, radiusXZ: 3.65f, halfHeightY: 4.35f);
         activePickups.Add(pk);
     }
 

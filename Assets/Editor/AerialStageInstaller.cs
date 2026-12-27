@@ -59,18 +59,6 @@ public static class AerialStageInstaller
     private const string BombBoxMS = PickupsDir + "/Bomb_Box/Bomb_Box_MetallicSmoothness.png";
     private const string BombBoxMatPath = PickupsDir + "/Bomb_Box/BombBox_Mat.mat";
 
-    private const string BoostBoxFbx = PickupsDir + "/Boost_Box/Boost_Box_low.fbx";
-    private const string BoostBoxAlb = PickupsDir + "/Boost_Box/Boost_Box_Albedo.png";
-    private const string BoostBoxNrm = PickupsDir + "/Boost_Box/Boost_Box_Normal.png";
-    private const string BoostBoxMS = PickupsDir + "/Boost_Box/Boost_Box_MetallicSmoothness.png";
-    private const string BoostBoxMatPath = PickupsDir + "/Boost_Box/BoostBox_Mat.mat";
-
-    private const string CarrierFbx = PickupsDir + "/Drone_Carier/Drone_Carier_low.fbx";
-    private const string CarrierAlb = PickupsDir + "/Drone_Carier/Drone_Carier_Albedo.png";
-    private const string CarrierNrm = PickupsDir + "/Drone_Carier/Drone_Carier_Normal.png";
-    private const string CarrierMatPath = PickupsDir + "/Drone_Carier/DroneCarrier_Mat.mat";
-    private const string BoostCarrierPrefabPath = PickupsDir + "/AerialCarrier_Boost.prefab";
-
     // Hunyuan 3D V3.6 American Anti-Air Destroyer
     private const string WarshipDir = "Assets/AerialStage/US_AA_Warship";
     private const string WarshipFbx = WarshipDir + "/US_AA_Destroyer.fbx";
@@ -130,19 +118,8 @@ public static class AerialStageInstaller
                 urpLit: urpLit,
                 sb: sb);
 
-            // 4. Authentic Speed Boost Carrier (Drone_Carier + hanging Boost_Box) — flush under drone belly!
-            GameObject boostCarrierPrefab = InstallCompositeAerialAssembly(
-                prefabName: "AerialCarrier_Boost",
-                prefabPath: BoostCarrierPrefabPath,
-                topFbxPath: CarrierFbx, topAlbPath: CarrierAlb, topNrmPath: CarrierNrm, topMsPath: null, topMatPath: CarrierMatPath,
-                topTargetWidth: 3.20f,
-                boxFbxPath: BoostBoxFbx, boxAlbPath: BoostBoxAlb, boxNrmPath: BoostBoxNrm, boxMsPath: BoostBoxMS, boxMatPath: BoostBoxMatPath,
-                boxTargetWidth: 1.65f,
-                verticalGap: 0.44f,
-                isHazardBalloon: false,
-                ensureTopTallAlongY: false,
-                urpLit: urpLit,
-                sb: sb);
+            // 4. Stage 2 Boost removed cleanly (only Blue Shield Balloon + Red Bomb Balloon in aerial combat!)
+            GameObject boostCarrierPrefab = null;
 
             // 5. Hunyuan 3D American Anti-Air Warship
             GameObject warshipPrefab = InstallAmericanAAWarship(urpLit, sb);

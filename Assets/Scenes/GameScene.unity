@@ -25298,7 +25298,7 @@ MonoBehaviour:
   americanWarshipPrefab: {fileID: 4807714530530885901, guid: e550bf8165303a846a0b6bb7d33368f8, type: 3}
   finalOilTankerPrefab: {fileID: 8049622166052321063, guid: 6dee23f12b13ad646919a952463574c0, type: 3}
   shieldPickupPrefab: {fileID: 1936549149318359343, guid: 15dc7603c95a67442a2944107b8d8510, type: 3}
-  speedPickupPrefab: {fileID: 5468427918725053519, guid: c6e8b4c63c8d49844a0212498ad42ae0, type: 3}
+  speedPickupPrefab: {fileID: 0}
   shahedEngineClip: {fileID: 8300000, guid: 107357853f406014f92e714d9bfe52da, type: 3}
   aaMissileLaunchClip: {fileID: 8300000, guid: 5dc4833b0769c6d4dbc469b190a2079c, type: 3}
   stageDurationSeconds: 75
