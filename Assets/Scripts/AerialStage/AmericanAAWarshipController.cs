@@ -71,37 +71,37 @@ public class AmericanAAWarshipController : MonoBehaviour
         transform.position = worldPos;
         transform.rotation = Quaternion.Euler(0f, baseYawDeg, 0f);
 
-        // Scale anti-air lethality cleanly by selected DifficultyManager difficulty
+        // Balanced, fun anti-air fire cadence & dodgeable missiles scaled cleanly by DifficultyManager
         switch (difficulty)
         {
             case GameDifficulty.Easy:
-                missileInterval = isFlagship ? 3.2f : 4.6f;
-                flakInterval = isFlagship ? 1.8f : 2.5f;
-                missileSpeed = 35f;
-                missileTurnRate = 74f;
-                missileLead = 0.18f;
+                missileInterval = isFlagship ? 5.6f : 6.8f;
+                flakInterval = isFlagship ? 3.0f : 3.7f;
+                missileSpeed = 26f;
+                missileTurnRate = 48f;
+                missileLead = 0.10f;
                 break;
 
             case GameDifficulty.Hard:
-                missileInterval = isFlagship ? 1.95f : 2.85f;
-                flakInterval = isFlagship ? 1.05f : 1.45f;
-                missileSpeed = 47f;
-                missileTurnRate = 128f;
-                missileLead = 0.45f;
+                missileInterval = isFlagship ? 3.3f : 4.1f;
+                flakInterval = isFlagship ? 1.75f : 2.15f;
+                missileSpeed = 35f;
+                missileTurnRate = 84f;
+                missileLead = 0.28f;
                 break;
 
             case GameDifficulty.Normal:
             default:
-                missileInterval = isFlagship ? 2.45f : 3.55f;
-                flakInterval = isFlagship ? 1.35f : 1.90f;
-                missileSpeed = 41f;
-                missileTurnRate = 98f;
-                missileLead = 0.30f;
+                missileInterval = isFlagship ? 4.4f : 5.3f;
+                flakInterval = isFlagship ? 2.35f : 2.85f;
+                missileSpeed = 30f;
+                missileTurnRate = 64f;
+                missileLead = 0.18f;
                 break;
         }
 
-        nextMissileTime = Time.time + Random.Range(0.75f, 1.55f);
-        nextFlakTime = Time.time + Random.Range(0.35f, 0.95f);
+        nextMissileTime = Time.time + Random.Range(1.4f, 2.4f);
+        nextFlakTime = Time.time + Random.Range(0.9f, 1.8f);
         gameObject.SetActive(true);
     }
 
@@ -180,7 +180,7 @@ public class AmericanAAWarshipController : MonoBehaviour
 
     private IEnumerator FireCiwsFlakBurstRoutine()
     {
-        int rounds = IsFlagship ? 4 : 3;
+        int rounds = IsFlagship ? 3 : 2;
         for (int i = 0; i < rounds; i++)
         {
             if (IsDestroyed || shahedTarget == null || stageManager == null || !stageManager.CanWarshipsFire)
@@ -189,21 +189,20 @@ public class AmericanAAWarshipController : MonoBehaviour
             Vector3 muzzle = transform.TransformPoint(ciwsMountLocalPos);
             SpawnMuzzleFlash(muzzle, 1.0f);
 
-            // Aim near Shahed-136's flight corridor with slight tactical scatter (dramatic & fair to dodge!)
+            // Dramatic atmospheric flak clouds around the Shahed's flight path (exciting yet fair!)
             Vector3 targetNow = shahedTarget.position;
             Vector3 scatter = new Vector3(
-                Random.Range(-4.2f, 4.2f),
-                Random.Range(-2.6f, 2.6f),
-                Random.Range(4.0f, 14.0f)
+                Random.Range(-5.8f, 5.8f),
+                Random.Range(-3.4f, 3.4f),
+                Random.Range(6.0f, 18.0f)
             );
-            // Every 3rd flagship shot aims tighter to keep pressure exciting
             if (IsFlagship && i == rounds - 1)
-                scatter *= 0.48f;
+                scatter *= 0.62f;
 
             Vector3 aimPoint = targetNow + scatter;
             StartCoroutine(FlyTracerAndFlakRoutine(muzzle, aimPoint));
 
-            yield return new WaitForSeconds(0.14f);
+            yield return new WaitForSeconds(0.18f);
         }
     }
 
@@ -280,7 +279,7 @@ public class AmericanAAWarshipController : MonoBehaviour
 
         if (shahedTarget != null && stageManager != null && stageManager.CanWarshipsFire)
         {
-            float blastRadius = 2.15f;
+            float blastRadius = 1.48f;
             if ((airburstPos - shahedTarget.position).sqrMagnitude <= blastRadius * blastRadius)
             {
                 stageManager.HandleShahedHitByAA(airburstPos, isMissile: false);

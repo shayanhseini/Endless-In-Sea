@@ -32,9 +32,9 @@ public class ShahedDroneController : MonoBehaviour
 
     [Header("Health & Auto-Regeneration")]
     [SerializeField] private float maxHealth = 100f;
-    [SerializeField] private float regenDelaySeconds = 3.0f;
-    [SerializeField] private float regenRatePerSecond = 14f;
-    [SerializeField] private float hitInvulnerabilitySeconds = 0.65f;
+    [SerializeField] private float regenDelaySeconds = 2.4f;
+    [SerializeField] private float regenRatePerSecond = 18f;
+    [SerializeField] private float hitInvulnerabilitySeconds = 0.72f;
 
     [Header("Terminal Dive AutoPilot")]
     [SerializeField] private float diveSpeed = 48f;

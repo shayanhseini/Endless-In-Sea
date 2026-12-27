@@ -98,8 +98,8 @@ public class AmericanAAMissile : MonoBehaviour
                 return;
             }
 
-            // Lock ballistic heading once very close or once missile passes behind the Shahed (fair dodging!)
-            if (!lockedStraight && (dist < 13.5f || Vector3.Dot(transform.forward, toTarget) < 0.1f))
+            // Lock ballistic heading generously ahead so players can smoothly dodge incoming SAMs with wings or keyboard!
+            if (!lockedStraight && (dist < 18.0f || Vector3.Dot(transform.forward, toTarget) < 0.15f))
             {
                 lockedStraight = true;
             }

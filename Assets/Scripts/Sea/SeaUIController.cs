@@ -1367,9 +1367,14 @@ public class SeaUIController : MonoBehaviour
             if (urgent != lastTargetUrgent && mapTargetPopupLabel != null)
             {
                 lastTargetUrgent = urgent;
-                SetText(mapTargetPopupLabel, urgent ? "شیرجه!" : "ناو");
+                SetText(mapTargetPopupLabel, urgent ? "شیرجه!" : "نفت‌کش");
             }
         }
+
+        if (shieldBadge != null && shieldBadge.activeSelf != shieldActive)
+            UpdateShieldVisual(shieldActive);
+        if (boostBadge != null && boostBadge.activeSelf != boostActive)
+            UpdateBoostVisual(boostActive);
 
         if (shieldActive)
         {

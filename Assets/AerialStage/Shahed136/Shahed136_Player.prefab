@@ -58,6 +58,10 @@ MonoBehaviour:
   propellerTransform: {fileID: 2585601826062028559}
   propellerRpmDegPerSec: 2400
   engineLoopClip: {fileID: 8300000, guid: 107357853f406014f92e714d9bfe52da, type: 3}
+  maxHealth: 100
+  regenDelaySeconds: 2.4
+  regenRatePerSecond: 18
+  hitInvulnerabilitySeconds: 0.72
   diveSpeed: 48
   diveTurnSpeed: 8
 --- !u!1001 &1882471216230504478

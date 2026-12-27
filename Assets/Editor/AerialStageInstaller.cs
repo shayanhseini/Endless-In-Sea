@@ -9,10 +9,12 @@ using UnityEngine.SceneManagement;
 
 /// <summary>
 /// Configures all Stage 2 (Shahed-136 Aerial Combat) assets under Assets/AerialStage/:
-///   - Shahed-136 3D flight model + PBR URP/Lit material + Shahed136_Player.prefab
-///   - Optimized Blue & Red Sky Barrage Balloons (from 3D Shahed project) + prefabs
-///   - Hunyuan 3D V3.6 + Blender optimized US Navy Anti-Air Destroyer + calibrated weapon mounts + US_AA_Warship.prefab
-///   - Creates/updates ShahedStageManager inside Assets/Scenes/GameScene.unity and wires all 8 asset references.
+///   - Shahed-136 3D flight model + PBR URP/Lit material + Shahed136_Player.prefab (with health & auto-regen)
+///   - Authentic Blue Shield Balloon (Balloon_Blue + shield_Box) -> AerialBalloon_Shield.prefab
+///   - Authentic Red Bomb Balloon (Balloon_Red + Bomb_Box) -> AerialBalloon_Bomb.prefab
+///   - Authentic Boost Carrier (Drone_Carier + Boost_Box) -> AerialCarrier_Boost.prefab
+///   - Hunyuan 3D V3.6 + Blender optimized US Navy Anti-Air Destroyer + calibrated weapon mounts -> US_AA_Warship.prefab
+///   - Final Oil Tanker Target (OilTanker_HorizonProp.prefab) wired into ShahedStageManager in GameScene.unity
 /// </summary>
 public static class AerialStageInstaller
 {
@@ -29,19 +31,45 @@ public static class AerialStageInstaller
     private const string ShahedMatPath = ShahedDir + "/Shahed136_Mat.mat";
     private const string ShahedPrefabPath = ShahedDir + "/Shahed136_Player.prefab";
 
-    // Sky Balloons (from 3D Shahed project)
+    // Sky Balloons + Hanging Boxes (from 3D Shahed project)
     private const string BalloonsDir = "Assets/AerialStage/Balloons";
     private const string BalloonBlueFbx = BalloonsDir + "/Balloon_Blue_low.fbx";
     private const string BalloonBlueAlb = BalloonsDir + "/Balloon_Blue_Albedo.png";
     private const string BalloonBlueNrm = BalloonsDir + "/Balloon_Blue_Normal.png";
     private const string BalloonBlueMatPath = BalloonsDir + "/Balloon_Blue_Mat.mat";
-    private const string BalloonBluePrefabPath = BalloonsDir + "/AerialBalloon_Blue.prefab";
+    private const string ShieldBalloonPrefabPath = BalloonsDir + "/AerialBalloon_Shield.prefab";
 
     private const string BalloonRedFbx = BalloonsDir + "/Balloon_Red_low.fbx";
     private const string BalloonRedAlb = BalloonsDir + "/Balloon_Red_Albedo.png";
     private const string BalloonRedNrm = BalloonsDir + "/Balloon_Red_Normal.png";
     private const string BalloonRedMatPath = BalloonsDir + "/Balloon_Red_Mat.mat";
-    private const string BalloonRedPrefabPath = BalloonsDir + "/AerialBalloon_Red.prefab";
+    private const string BombBalloonPrefabPath = BalloonsDir + "/AerialBalloon_Bomb.prefab";
+
+    // Pickups & Hanging Boxes
+    private const string PickupsDir = "Assets/AerialStage/Pickups";
+    private const string ShieldBoxFbx = PickupsDir + "/shield_Box/shield_Box_low.fbx";
+    private const string ShieldBoxAlb = PickupsDir + "/shield_Box/shield_Box_Albedo.png";
+    private const string ShieldBoxNrm = PickupsDir + "/shield_Box/shield_Box_Normal.png";
+    private const string ShieldBoxMS = PickupsDir + "/shield_Box/shield_Box_MetallicSmoothness.png";
+    private const string ShieldBoxMatPath = PickupsDir + "/shield_Box/ShieldBox_Mat.mat";
+
+    private const string BombBoxFbx = PickupsDir + "/Bomb_Box/Bomb_Box_low.fbx";
+    private const string BombBoxAlb = PickupsDir + "/Bomb_Box/Bomb_Box_Albedo.png";
+    private const string BombBoxNrm = PickupsDir + "/Bomb_Box/Bomb_Box_Normal.png";
+    private const string BombBoxMS = PickupsDir + "/Bomb_Box/Bomb_Box_MetallicSmoothness.png";
+    private const string BombBoxMatPath = PickupsDir + "/Bomb_Box/BombBox_Mat.mat";
+
+    private const string BoostBoxFbx = PickupsDir + "/Boost_Box/Boost_Box_low.fbx";
+    private const string BoostBoxAlb = PickupsDir + "/Boost_Box/Boost_Box_Albedo.png";
+    private const string BoostBoxNrm = PickupsDir + "/Boost_Box/Boost_Box_Normal.png";
+    private const string BoostBoxMS = PickupsDir + "/Boost_Box/Boost_Box_MetallicSmoothness.png";
+    private const string BoostBoxMatPath = PickupsDir + "/Boost_Box/BoostBox_Mat.mat";
+
+    private const string CarrierFbx = PickupsDir + "/Drone_Carier/Drone_Carier_low.fbx";
+    private const string CarrierAlb = PickupsDir + "/Drone_Carier/Drone_Carier_Albedo.png";
+    private const string CarrierNrm = PickupsDir + "/Drone_Carier/Drone_Carier_Normal.png";
+    private const string CarrierMatPath = PickupsDir + "/Drone_Carier/DroneCarrier_Mat.mat";
+    private const string BoostCarrierPrefabPath = PickupsDir + "/AerialCarrier_Boost.prefab";
 
     // Hunyuan 3D V3.6 American Anti-Air Destroyer
     private const string WarshipDir = "Assets/AerialStage/US_AA_Warship";
@@ -52,13 +80,12 @@ public static class AerialStageInstaller
     private const string WarshipMatPath = WarshipDir + "/US_AA_Destroyer_Mat.mat";
     private const string WarshipPrefabPath = WarshipDir + "/US_AA_Warship.prefab";
 
-    // Pickups & Audio
-    private const string ShieldPickupPrefabPath = "Assets/Prefabs/Game/Shield.prefab";
-    private const string SpeedPickupPrefabPath = "Assets/Prefabs/Game/Speed.prefab";
+    // Final Oil Tanker Target & Audio
+    private const string FinalOilTankerPrefabPath = "Assets/PersianGulf/Props3D/OilTanker/OilTanker_HorizonProp.prefab";
     private const string ShahedEngineClipPath = "Assets/AerialStage/Audio/ShahedEngineLoop.wav";
     private const string AaMissileClipPath = "Assets/Sounds/SFX/Explosion/Missile Launch.mp3";
 
-    [MenuItem("Tools/Endless In Sea/Install Stage 2 Aerial Combat (Shahed + Balloons + US AA Warship)")]
+    [MenuItem("Tools/Endless In Sea/Install Stage 2 Aerial Combat (Shahed + Balloons + US AA Warship + Oil Tanker)")]
     public static void InstallAll()
     {
         StringBuilder sb = new StringBuilder();
@@ -72,26 +99,57 @@ public static class AerialStageInstaller
             if (urpLit == null)
                 throw new Exception("Universal Render Pipeline/Lit shader not found!");
 
-            // 1. Shahed-136 3D Player Drone
+            // 1. Shahed-136 3D Player Drone (with health & auto-regen defaults)
             GameObject shahedPrefab = InstallShahed136(urpLit, sb);
 
-            // 2. Sky Barrage Balloons (Blue & Red)
-            GameObject balloonBluePrefab = InstallBalloon(
-                "AerialBalloon_Blue", BalloonBlueFbx, BalloonBlueAlb, BalloonBlueNrm,
-                BalloonBlueMatPath, BalloonBluePrefabPath, urpLit, sb);
-            GameObject balloonRedPrefab = InstallBalloon(
-                "AerialBalloon_Red", BalloonRedFbx, BalloonRedAlb, BalloonRedNrm,
-                BalloonRedMatPath, BalloonRedPrefabPath, urpLit, sb);
+            // 2. Authentic Blue Shield Balloon (Balloon_Blue + hanging shield_Box)
+            GameObject shieldBalloonPrefab = InstallCompositeAerialAssembly(
+                prefabName: "AerialBalloon_Shield",
+                prefabPath: ShieldBalloonPrefabPath,
+                topFbxPath: BalloonBlueFbx, topAlbPath: BalloonBlueAlb, topNrmPath: BalloonBlueNrm, topMsPath: null, topMatPath: BalloonBlueMatPath,
+                topTargetWidth: 2.35f,
+                boxFbxPath: ShieldBoxFbx, boxAlbPath: ShieldBoxAlb, boxNrmPath: ShieldBoxNrm, boxMsPath: ShieldBoxMS, boxMatPath: ShieldBoxMatPath,
+                boxTargetWidth: 1.32f,
+                verticalGap: -0.18f,
+                isHazardBalloon: false,
+                urpLit: urpLit,
+                sb: sb);
 
-            // 3. Hunyuan 3D American Anti-Air Warship
+            // 3. Authentic Red Bomb Balloon (Balloon_Red + hanging Bomb_Box)
+            GameObject bombBalloonPrefab = InstallCompositeAerialAssembly(
+                prefabName: "AerialBalloon_Bomb",
+                prefabPath: BombBalloonPrefabPath,
+                topFbxPath: BalloonRedFbx, topAlbPath: BalloonRedAlb, topNrmPath: BalloonRedNrm, topMsPath: null, topMatPath: BalloonRedMatPath,
+                topTargetWidth: 2.35f,
+                boxFbxPath: BombBoxFbx, boxAlbPath: BombBoxAlb, boxNrmPath: BombBoxNrm, boxMsPath: BombBoxMS, boxMatPath: BombBoxMatPath,
+                boxTargetWidth: 1.32f,
+                verticalGap: -0.18f,
+                isHazardBalloon: true,
+                urpLit: urpLit,
+                sb: sb);
+
+            // 4. Authentic Speed Boost Carrier (Drone_Carier + hanging Boost_Box)
+            GameObject boostCarrierPrefab = InstallCompositeAerialAssembly(
+                prefabName: "AerialCarrier_Boost",
+                prefabPath: BoostCarrierPrefabPath,
+                topFbxPath: CarrierFbx, topAlbPath: CarrierAlb, topNrmPath: CarrierNrm, topMsPath: null, topMatPath: CarrierMatPath,
+                topTargetWidth: 2.25f,
+                boxFbxPath: BoostBoxFbx, boxAlbPath: BoostBoxAlb, boxNrmPath: BoostBoxNrm, boxMsPath: BoostBoxMS, boxMatPath: BoostBoxMatPath,
+                boxTargetWidth: 1.35f,
+                verticalGap: -0.10f,
+                isHazardBalloon: false,
+                urpLit: urpLit,
+                sb: sb);
+
+            // 5. Hunyuan 3D American Anti-Air Warship
             GameObject warshipPrefab = InstallAmericanAAWarship(urpLit, sb);
 
-            // 4. Wire everything cleanly into GameScene.unity
-            WireIntoGameScene(shahedPrefab, balloonBluePrefab, balloonRedPrefab, warshipPrefab, sb);
+            // 6. Wire everything cleanly into GameScene.unity (including Final Oil Tanker Target & balanced tuning!)
+            WireIntoGameScene(shahedPrefab, shieldBalloonPrefab, bombBalloonPrefab, boostCarrierPrefab, warshipPrefab, sb);
 
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
-            sb.AppendLine("SUCCESS: Stage 2 (Shahed-136 + Sky Balloons + Hunyuan 3D US AA Warship) installed and wired cleanly!");
+            sb.AppendLine("SUCCESS: Stage 2 (Shahed-136 + Shield/Bomb Balloons + Boost Carrier + US AA Warship + Final Oil Tanker) installed!");
             Debug.Log("[AerialStageInstaller] SUCCESS!");
         }
         catch (Exception ex)
@@ -139,17 +197,18 @@ public static class AerialStageInstaller
 
         ApplyMaterialAndMeasure(modelInst, mat, out int verts, out int tris, out Bounds bounds);
 
-        // Attach ShahedDroneController and pre-wire propeller + engine audio clip
         ShahedDroneController ctrl = root.AddComponent<ShahedDroneController>();
         Transform prop = FindChildRecursive(modelInst.transform, "Shahed136_Propeller")
                       ?? FindChildRecursive(modelInst.transform, "prop");
         AudioClip engineClip = AssetDatabase.LoadAssetAtPath<AudioClip>(ShahedEngineClipPath);
 
         SerializedObject so = new SerializedObject(ctrl);
-        SerializedProperty propField = so.FindProperty("propellerTransform");
-        if (propField != null) propField.objectReferenceValue = prop;
-        SerializedProperty clipField = so.FindProperty("engineLoopClip");
-        if (clipField != null) clipField.objectReferenceValue = engineClip;
+        SetObj(so, "propellerTransform", prop);
+        SetObj(so, "engineLoopClip", engineClip);
+        SetFloat(so, "maxHealth", 100f);
+        SetFloat(so, "regenDelaySeconds", 2.4f);
+        SetFloat(so, "regenRatePerSecond", 18f);
+        SetFloat(so, "hitInvulnerabilitySeconds", 0.72f);
         so.ApplyModifiedPropertiesWithoutUndo();
 
         GameObject saved = PrefabUtility.SaveAsPrefabAsset(root, ShahedPrefabPath);
@@ -160,54 +219,106 @@ public static class AerialStageInstaller
         return saved;
     }
 
-    private static GameObject InstallBalloon(
+    private static GameObject InstallCompositeAerialAssembly(
         string prefabName,
-        string fbxPath,
-        string albedoPath,
-        string normalPath,
-        string matPath,
         string prefabPath,
+        string topFbxPath, string topAlbPath, string topNrmPath, string topMsPath, string topMatPath,
+        float topTargetWidth,
+        string boxFbxPath, string boxAlbPath, string boxNrmPath, string boxMsPath, string boxMatPath,
+        float boxTargetWidth,
+        float verticalGap,
+        bool isHazardBalloon,
         Shader urpLit,
         StringBuilder sb)
     {
-        ConfigureModelImporter(fbxPath, readable: true, weldVertices: false);
-        ConfigureTextureImporter(albedoPath, isNormal: false, isSrgb: true, webglMaxSize: 512);
-        ConfigureTextureImporter(normalPath, isNormal: true, isSrgb: false, webglMaxSize: 512);
+        ConfigureModelImporter(topFbxPath, readable: true, weldVertices: false);
+        ConfigureTextureImporter(topAlbPath, isNormal: false, isSrgb: true, webglMaxSize: 512);
+        if (!string.IsNullOrEmpty(topNrmPath) && File.Exists(topNrmPath))
+            ConfigureTextureImporter(topNrmPath, isNormal: true, isSrgb: false, webglMaxSize: 512);
+        if (!string.IsNullOrEmpty(topMsPath) && File.Exists(topMsPath))
+            ConfigureTextureImporter(topMsPath, isNormal: false, isSrgb: false, webglMaxSize: 512);
 
-        Texture2D alb = AssetDatabase.LoadAssetAtPath<Texture2D>(albedoPath);
-        Texture2D nrm = AssetDatabase.LoadAssetAtPath<Texture2D>(normalPath);
+        ConfigureModelImporter(boxFbxPath, readable: true, weldVertices: false);
+        ConfigureTextureImporter(boxAlbPath, isNormal: false, isSrgb: true, webglMaxSize: 512);
+        if (!string.IsNullOrEmpty(boxNrmPath) && File.Exists(boxNrmPath))
+            ConfigureTextureImporter(boxNrmPath, isNormal: true, isSrgb: false, webglMaxSize: 512);
+        if (!string.IsNullOrEmpty(boxMsPath) && File.Exists(boxMsPath))
+            ConfigureTextureImporter(boxMsPath, isNormal: false, isSrgb: false, webglMaxSize: 512);
 
-        Material mat = CreateOrUpdateUrpMaterial(
-            matPath, urpLit, alb, nrm, null, null,
-            smoothnessScale: 0.55f, metallicFallback: 0.02f, smoothnessFallback: 0.55f);
+        Material topMat = CreateOrUpdateUrpMaterial(
+            topMatPath, urpLit,
+            AssetDatabase.LoadAssetAtPath<Texture2D>(topAlbPath),
+            !string.IsNullOrEmpty(topNrmPath) ? AssetDatabase.LoadAssetAtPath<Texture2D>(topNrmPath) : null,
+            !string.IsNullOrEmpty(topMsPath) ? AssetDatabase.LoadAssetAtPath<Texture2D>(topMsPath) : null,
+            null, smoothnessScale: 0.62f, metallicFallback: 0.08f, smoothnessFallback: 0.52f);
 
-        GameObject fbx = AssetDatabase.LoadAssetAtPath<GameObject>(fbxPath);
-        if (fbx == null)
-            throw new Exception($"Balloon FBX not found at {fbxPath}");
+        Material boxMat = CreateOrUpdateUrpMaterial(
+            boxMatPath, urpLit,
+            AssetDatabase.LoadAssetAtPath<Texture2D>(boxAlbPath),
+            !string.IsNullOrEmpty(boxNrmPath) ? AssetDatabase.LoadAssetAtPath<Texture2D>(boxNrmPath) : null,
+            !string.IsNullOrEmpty(boxMsPath) ? AssetDatabase.LoadAssetAtPath<Texture2D>(boxMsPath) : null,
+            null, smoothnessScale: 0.78f, metallicFallback: 0.25f, smoothnessFallback: 0.55f);
+
+        GameObject topFbx = AssetDatabase.LoadAssetAtPath<GameObject>(topFbxPath);
+        GameObject boxFbx = AssetDatabase.LoadAssetAtPath<GameObject>(boxFbxPath);
+        if (topFbx == null) throw new Exception($"Top FBX not found at {topFbxPath}");
+        if (boxFbx == null) throw new Exception($"Box FBX not found at {boxFbxPath}");
 
         GameObject root = new GameObject(prefabName);
-        GameObject modelInst = (GameObject)PrefabUtility.InstantiatePrefab(fbx);
-        modelInst.name = "MeshModel";
-        modelInst.transform.SetParent(root.transform, false);
-        modelInst.transform.localPosition = Vector3.zero;
-        modelInst.transform.localRotation = Quaternion.identity;
-        modelInst.transform.localScale = Vector3.one;
+        GameObject assembly = new GameObject("VisualAssembly");
+        assembly.transform.SetParent(root.transform, false);
 
-        ApplyMaterialAndMeasure(modelInst, mat, out int verts, out int tris, out Bounds bounds);
+        // Instantiate & normalize top Balloon / Carrier
+        GameObject topInst = (GameObject)PrefabUtility.InstantiatePrefab(topFbx);
+        topInst.name = "CarrierTop";
+        topInst.transform.SetParent(assembly.transform, false);
+        topInst.transform.localPosition = Vector3.zero;
+        topInst.transform.localRotation = Quaternion.identity;
+        topInst.transform.localScale = Vector3.one;
+        ApplyMaterialAndMeasure(topInst, topMat, out int tv, out int tt, out Bounds topB);
 
-        // Center mesh visually around prefab origin so hit sphere matches balloon envelope cleanly
-        if (bounds.size.sqrMagnitude > 0.0001f)
-        {
-            modelInst.transform.localPosition = -bounds.center;
-        }
+        float topMaxXZ = Mathf.Max(0.001f, Mathf.Max(topB.size.x, topB.size.z));
+        float topScale = topTargetWidth / topMaxXZ;
+        topInst.transform.localScale = Vector3.one * topScale;
+        topInst.transform.localPosition = new Vector3(-topB.center.x * topScale, -topB.min.y * topScale, -topB.center.z * topScale);
+        float topHeight = topB.size.y * topScale;
 
-        root.AddComponent<AerialBalloonObstacle>();
+        // Instantiate & normalize hanging Shield / Bomb / Boost Box directly beneath top rig
+        GameObject boxInst = (GameObject)PrefabUtility.InstantiatePrefab(boxFbx);
+        boxInst.name = "PayloadBox";
+        boxInst.transform.SetParent(assembly.transform, false);
+        boxInst.transform.localPosition = Vector3.zero;
+        boxInst.transform.localRotation = Quaternion.identity;
+        boxInst.transform.localScale = Vector3.one;
+        ApplyMaterialAndMeasure(boxInst, boxMat, out int bv, out int bt, out Bounds boxB);
+
+        float boxMaxXZ = Mathf.Max(0.001f, Mathf.Max(boxB.size.x, boxB.size.z));
+        float boxScale = boxTargetWidth / boxMaxXZ;
+        boxInst.transform.localScale = Vector3.one * boxScale;
+        float boxHeight = boxB.size.y * boxScale;
+        // Place payload box top right at y = verticalGap (tucked neatly under balloon harness/carrier bottom at y = 0!)
+        boxInst.transform.localPosition = new Vector3(
+            -boxB.center.x * boxScale,
+            verticalGap - boxB.max.y * boxScale,
+            -boxB.center.z * boxScale);
+
+        // Center the full Balloon + Box assembly cleanly around root local origin (0, 0, 0)
+        float totalMinY = verticalGap - boxHeight;
+        float totalMaxY = topHeight;
+        float midY = (totalMinY + totalMaxY) * 0.5f;
+        assembly.transform.localPosition = new Vector3(0f, -midY, 0f);
+
+        if (isHazardBalloon)
+            root.AddComponent<AerialBalloonObstacle>();
+        else
+            root.AddComponent<AerialStagePickup>();
 
         GameObject saved = PrefabUtility.SaveAsPrefabAsset(root, prefabPath);
         UnityEngine.Object.DestroyImmediate(root);
-        ConfigureModelImporter(fbxPath, readable: false, weldVertices: false);
+        ConfigureModelImporter(topFbxPath, readable: false, weldVertices: false);
+        ConfigureModelImporter(boxFbxPath, readable: false, weldVertices: false);
 
-        sb.AppendLine($"{prefabName}: GPUVerts={verts}, Tris={tris}, BoundsSize={bounds.size}");
+        sb.AppendLine($"{prefabName}: Tris={tt + bt}, TopH={topHeight:F2}m, BoxH={boxHeight:F2}m, TotalH={totalMaxY - totalMinY:F2}m");
         return saved;
     }
 
@@ -243,7 +354,6 @@ public static class AerialStageInstaller
 
         ApplyMaterialAndMeasure(modelInst, mat, out int verts, out int tris, out Bounds bounds);
 
-        // Attach AmericanAAWarshipController and calibrate VLS / CIWS / Bridge offsets directly from actual mesh bounds!
         AmericanAAWarshipController ctrl = root.AddComponent<AmericanAAWarshipController>();
 
         float minZ = bounds.min.z;
@@ -251,7 +361,6 @@ public static class AerialStageInstaller
         float lenZ = Mathf.Max(1f, maxZ - minZ);
         float maxY = Mathf.Max(2f, bounds.max.y);
 
-        // Bow is at +Z, stern at -Z, waterline around Y=0
         Vector3 fwdVls = new Vector3(0f, maxY * 0.34f, minZ + lenZ * 0.78f);
         Vector3 aftVls = new Vector3(0f, maxY * 0.36f, minZ + lenZ * 0.26f);
         Vector3 ciwsPos = new Vector3(0f, maxY * 0.62f, minZ + lenZ * 0.62f);
@@ -268,16 +377,15 @@ public static class AerialStageInstaller
         UnityEngine.Object.DestroyImmediate(root);
         ConfigureModelImporter(WarshipFbx, readable: false, weldVertices: false);
 
-        sb.AppendLine(
-            $"US_AA_Warship: GPUVerts={verts}, Tris={tris}, BoundsMin={bounds.min}, BoundsMax={bounds.max}, Size={bounds.size} | " +
-            $"FwdVLS={fwdVls}, AftVLS={aftVls}, CIWS={ciwsPos}, Bridge={bridgePos}");
+        sb.AppendLine($"US_AA_Warship: GPUVerts={verts}, Tris={tris}, Size={bounds.size}");
         return saved;
     }
 
     private static void WireIntoGameScene(
         GameObject shahedPrefab,
-        GameObject balloonBluePrefab,
-        GameObject balloonRedPrefab,
+        GameObject shieldBalloonPrefab,
+        GameObject bombBalloonPrefab,
+        GameObject boostCarrierPrefab,
         GameObject warshipPrefab,
         StringBuilder sb)
     {
@@ -290,20 +398,30 @@ public static class AerialStageInstaller
             mgr = go.AddComponent<ShahedStageManager>();
         }
 
-        GameObject shieldPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(ShieldPickupPrefabPath);
-        GameObject speedPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(SpeedPickupPrefabPath);
+        GameObject oilTankerPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(FinalOilTankerPrefabPath);
         AudioClip engineClip = AssetDatabase.LoadAssetAtPath<AudioClip>(ShahedEngineClipPath);
         AudioClip missileClip = AssetDatabase.LoadAssetAtPath<AudioClip>(AaMissileClipPath);
 
         SerializedObject so = new SerializedObject(mgr);
         SetObj(so, "shahedPrefab", shahedPrefab);
-        SetObj(so, "balloonBluePrefab", balloonBluePrefab);
-        SetObj(so, "balloonRedPrefab", balloonRedPrefab);
+        SetObj(so, "balloonBluePrefab", shieldBalloonPrefab);
+        SetObj(so, "balloonRedPrefab", bombBalloonPrefab);
         SetObj(so, "americanWarshipPrefab", warshipPrefab);
-        SetObj(so, "shieldPickupPrefab", shieldPrefab);
-        SetObj(so, "speedPickupPrefab", speedPrefab);
+        SetObj(so, "finalOilTankerPrefab", oilTankerPrefab);
+        SetObj(so, "shieldPickupPrefab", shieldBalloonPrefab);
+        SetObj(so, "speedPickupPrefab", boostCarrierPrefab);
         SetObj(so, "shahedEngineClip", engineClip);
         SetObj(so, "aaMissileLaunchClip", missileClip);
+
+        // Push rebalanced Stage 2 pacing & damage tuning into GameScene.unity cleanly!
+        SetFloat(so, "stageDurationSeconds", 75f);
+        SetFloat(so, "courseLengthMeters", 900f);
+        SetFloat(so, "baseAirSpeed", 19.5f);
+        SetFloat(so, "boostAirSpeedMultiplier", 1.55f);
+        SetFloat(so, "chaseBoostFov", 73f);
+        SetFloat(so, "ciwsFlakDamage", 18f);
+        SetFloat(so, "aaMissileDamage", 32f);
+        SetFloat(so, "balloonCollisionDamage", 28f);
         so.ApplyModifiedPropertiesWithoutUndo();
 
         EditorSceneManager.MarkSceneDirty(scene);
@@ -311,9 +429,9 @@ public static class AerialStageInstaller
 
         sb.AppendLine(
             $"GameScene.unity wired ShahedStageManager: shahed={(shahedPrefab != null)}, " +
-            $"balloonBlue={(balloonBluePrefab != null)}, balloonRed={(balloonRedPrefab != null)}, " +
-            $"warship={(warshipPrefab != null)}, shield={(shieldPrefab != null)}, speed={(speedPrefab != null)}, " +
-            $"engineClip={(engineClip != null)}, aaClip={(missileClip != null)}");
+            $"shieldBalloon={(shieldBalloonPrefab != null)}, bombBalloon={(bombBalloonPrefab != null)}, " +
+            $"boostCarrier={(boostCarrierPrefab != null)}, warship={(warshipPrefab != null)}, " +
+            $"oilTanker={(oilTankerPrefab != null)}, engineClip={(engineClip != null)}, aaClip={(missileClip != null)}");
     }
 
     private static void ConfigureModelImporter(string fbxPath, bool readable, bool weldVertices)
@@ -393,8 +511,8 @@ public static class AerialStageInstaller
             mat.shader = shader;
         }
 
-        mat.SetFloat("_WorkflowMode", 1f); // Metallic workflow
-        mat.SetFloat("_Surface", 0f);      // Opaque
+        mat.SetFloat("_WorkflowMode", 1f);
+        mat.SetFloat("_Surface", 0f);
         mat.SetColor("_BaseColor", Color.white);
         mat.SetTexture("_BaseMap", albedo);
 
@@ -414,7 +532,7 @@ public static class AerialStageInstaller
             mat.SetTexture("_MetallicGlossMap", metallicSmoothness);
             mat.SetFloat("_Metallic", 1.0f);
             mat.SetFloat("_Smoothness", smoothnessScale);
-            mat.SetFloat("_SmoothnessTextureChannel", 0f); // Metallic Alpha
+            mat.SetFloat("_SmoothnessTextureChannel", 0f);
             mat.EnableKeyword("_METALLICSPECGLOSSMAP");
         }
         else
@@ -489,6 +607,14 @@ public static class AerialStageInstaller
         if (p == null)
             throw new Exception($"Serialized field '{fieldName}' not found on {so.targetObject.GetType().Name}!");
         p.objectReferenceValue = value;
+    }
+
+    private static void SetFloat(SerializedObject so, string fieldName, float value)
+    {
+        SerializedProperty p = so.FindProperty(fieldName);
+        if (p == null)
+            throw new Exception($"Serialized field '{fieldName}' not found on {so.targetObject.GetType().Name}!");
+        p.floatValue = value;
     }
 
     private static void SetVec3(SerializedObject so, string fieldName, Vector3 value)
