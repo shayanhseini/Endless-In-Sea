@@ -65,6 +65,18 @@ public class SeaCombatHUDFeedback : MonoBehaviour
     private bool lastDroneRegenState;
     private bool droneHealthVisible;
 
+    // Stage 2 Animated Wings-Pose Visual Guide Card (teaches player to spread arms wide like Shahed-136 wings!)
+    private GameObject wingsGuideObj;
+    private RectTransform wingsGuideRt;
+    private CanvasGroup wingsGuideCg;
+    private RectTransform wingsGuideArmsRt;
+    private Image wingsGuideProgressFill;
+    private Image wingsGuideLeftGlow;
+    private Image wingsGuideRightGlow;
+    private bool wingsGuideActive;
+    private float wingsGuideElapsed;
+    private float wingsGuideDuration = 5.2f;
+
     private Color flashColor;
     private float flashPeakAlpha;
     private float flashElapsed;
@@ -286,6 +298,39 @@ public class SeaCombatHUDFeedback : MonoBehaviour
         if (string.IsNullOrEmpty(persianMessage)) return;
         SeaCombatHUDFeedback ctrl = EnsureInstance();
         if (ctrl != null) ctrl.ShowToastInternal(persianMessage, accentColor, duration);
+    }
+
+    /// <summary>
+    /// Displays a crisp, animated center-screen visual guide card showing the player how to spread
+    /// both arms wide like Shahed-136 wings (tilt for Left/Right, raise/lower for Up/Down altitude).
+    /// </summary>
+    public static void ShowDroneWingsGuide(float durationSeconds = 5.2f)
+    {
+        SeaCombatHUDFeedback ctrl = EnsureInstance();
+        if (ctrl != null) ctrl.ShowDroneWingsGuideInternal(durationSeconds);
+    }
+
+    public static void HideDroneWingsGuide()
+    {
+        if (Instance == null) return;
+        Instance.wingsGuideActive = false;
+        if (Instance.wingsGuideObj != null) Instance.wingsGuideObj.SetActive(false);
+        if (Instance.wingsGuideCg != null) Instance.wingsGuideCg.alpha = 0f;
+    }
+
+    public static bool IsDroneWingsGuideVisible => Instance != null && Instance.wingsGuideActive;
+
+    private void ShowDroneWingsGuideInternal(float durationSeconds)
+    {
+        InitializeIfNeeded();
+        if (wingsGuideObj == null) return;
+
+        wingsGuideDuration = Mathf.Max(2.2f, durationSeconds);
+        wingsGuideElapsed = 0f;
+        wingsGuideActive = true;
+        wingsGuideObj.SetActive(true);
+        if (wingsGuideCg != null) wingsGuideCg.alpha = 0f;
+        if (wingsGuideRt != null) wingsGuideRt.localScale = Vector3.one * 0.90f;
     }
 
     private void ShowToastInternal(string persianMessage, Color accentColor, float duration)
@@ -531,6 +576,154 @@ public class SeaCombatHUDFeedback : MonoBehaviour
         droneHealthFillImg.raycastTarget = false;
 
         droneHealthObj.SetActive(false);
+
+        // 6. Stage 2 Animated Wings-Pose Guide Overlay Card (clear pilot silhouette + animated wing-arms demo!)
+        BuildDroneWingsGuideOverlay();
+    }
+
+    private void BuildDroneWingsGuideOverlay()
+    {
+        Sprite cardSprite = CreateGlassPillSprite(680, 326, new Color(0.24f, 0.88f, 1.0f, 0.82f));
+        wingsGuideObj = new GameObject("ShahedWingsPoseGuide", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(CanvasGroup));
+        wingsGuideObj.transform.SetParent(transform, false);
+        wingsGuideRt = wingsGuideObj.GetComponent<RectTransform>();
+        wingsGuideRt.anchorMin = wingsGuideRt.anchorMax = wingsGuideRt.pivot = new Vector2(0.5f, 0.5f);
+        wingsGuideRt.anchoredPosition = new Vector2(0f, 48f);
+        wingsGuideRt.sizeDelta = new Vector2(680f, 326f);
+
+        Image cardBg = wingsGuideObj.GetComponent<Image>();
+        cardBg.sprite = cardSprite;
+        cardBg.color = new Color(1f, 1f, 1f, 0.96f);
+        cardBg.raycastTarget = false;
+
+        wingsGuideCg = wingsGuideObj.GetComponent<CanvasGroup>();
+        wingsGuideCg.alpha = 0f;
+        wingsGuideCg.interactable = false;
+        wingsGuideCg.blocksRaycasts = false;
+
+        // Top glowing gold accent stripe
+        GameObject topStripe = new GameObject("TopAccent", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        topStripe.transform.SetParent(wingsGuideObj.transform, false);
+        RectTransform tsRt = topStripe.GetComponent<RectTransform>();
+        tsRt.anchorMin = new Vector2(0.14f, 1f);
+        tsRt.anchorMax = new Vector2(0.86f, 1f);
+        tsRt.pivot = new Vector2(0.5f, 1f);
+        tsRt.anchoredPosition = new Vector2(0f, -4f);
+        tsRt.sizeDelta = new Vector2(0f, 4f);
+        Image tsImg = topStripe.GetComponent<Image>();
+        tsImg.color = GoldBoost;
+        tsImg.raycastTarget = false;
+
+        // Header title
+        CreateRtlText(wingsGuideObj.transform, "GuideHeader", "مرحله دوم — هدایت پهپاد شاهد ۱۳۶", 21f, GoldBoost,
+            new Vector2(0f, 126f), new Vector2(620f, 34f), TextAlignmentOptions.Center);
+
+        // Center Diagram Container (Pilot torso + animated outstretched wing-arms + glowing motion cues)
+        GameObject diagRoot = new GameObject("PoseDiagram", typeof(RectTransform));
+        diagRoot.transform.SetParent(wingsGuideObj.transform, false);
+        RectTransform dRt = diagRoot.GetComponent<RectTransform>();
+        dRt.anchorMin = dRt.anchorMax = dRt.pivot = new Vector2(0.5f, 0.5f);
+        dRt.anchoredPosition = new Vector2(0f, 24f);
+        dRt.sizeDelta = new Vector2(440f, 146f);
+
+        // Subtle Shahed-136 delta wing backdrop silhouette behind pilot
+        GameObject wingBgObj = new GameObject("DeltaWingBackdrop", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        wingBgObj.transform.SetParent(diagRoot.transform, false);
+        RectTransform wbRt = wingBgObj.GetComponent<RectTransform>();
+        wbRt.anchorMin = wbRt.anchorMax = wbRt.pivot = new Vector2(0.5f, 0.5f);
+        wbRt.anchoredPosition = new Vector2(0f, 2f);
+        wbRt.sizeDelta = new Vector2(340f, 132f);
+        Image wbImg = wingBgObj.GetComponent<Image>();
+        wbImg.sprite = CreateShahedSilhouetteSprite(340, 132);
+        wbImg.color = new Color(0.22f, 0.86f, 1.0f, 0.24f);
+        wbImg.raycastTarget = false;
+
+        // Static Pilot Torso & Head silhouette
+        GameObject bodyObj = new GameObject("PilotBody", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        bodyObj.transform.SetParent(diagRoot.transform, false);
+        RectTransform bRt = bodyObj.GetComponent<RectTransform>();
+        bRt.anchorMin = bRt.anchorMax = bRt.pivot = new Vector2(0.5f, 0.5f);
+        bRt.anchoredPosition = new Vector2(0f, -2f);
+        bRt.sizeDelta = new Vector2(140f, 138f);
+        Image bImg = bodyObj.GetComponent<Image>();
+        bImg.sprite = CreatePilotTorsoSprite(140, 138);
+        bImg.color = Color.white;
+        bImg.raycastTarget = false;
+
+        // Animated Outstretched Arms (pivoted at shoulder center so they tilt left/right and lift up/down!)
+        GameObject armsObj = new GameObject("AnimatedWingArms", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        armsObj.transform.SetParent(diagRoot.transform, false);
+        wingsGuideArmsRt = armsObj.GetComponent<RectTransform>();
+        wingsGuideArmsRt.anchorMin = wingsGuideArmsRt.anchorMax = wingsGuideArmsRt.pivot = new Vector2(0.5f, 0.5f);
+        wingsGuideArmsRt.anchoredPosition = new Vector2(0f, 10f);
+        wingsGuideArmsRt.sizeDelta = new Vector2(320f, 76f);
+        Image armsImg = armsObj.GetComponent<Image>();
+        armsImg.sprite = CreatePilotWingArmsSprite(320, 76);
+        armsImg.color = Color.white;
+        armsImg.raycastTarget = false;
+
+        // Left / Right wing-tip glow indicators
+        Sprite tipDot = CreateCircleSprite(40);
+        GameObject lgObj = new GameObject("LeftWingCue", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        lgObj.transform.SetParent(diagRoot.transform, false);
+        RectTransform lgRt = lgObj.GetComponent<RectTransform>();
+        lgRt.anchorMin = lgRt.anchorMax = lgRt.pivot = new Vector2(0.5f, 0.5f);
+        lgRt.anchoredPosition = new Vector2(-188f, 10f);
+        lgRt.sizeDelta = new Vector2(30f, 30f);
+        wingsGuideLeftGlow = lgObj.GetComponent<Image>();
+        wingsGuideLeftGlow.sprite = tipDot;
+        wingsGuideLeftGlow.color = CyanShield;
+        wingsGuideLeftGlow.raycastTarget = false;
+
+        GameObject rgObj = new GameObject("RightWingCue", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        rgObj.transform.SetParent(diagRoot.transform, false);
+        RectTransform rgRt = rgObj.GetComponent<RectTransform>();
+        rgRt.anchorMin = rgRt.anchorMax = rgRt.pivot = new Vector2(0.5f, 0.5f);
+        rgRt.anchoredPosition = new Vector2(188f, 10f);
+        rgRt.sizeDelta = new Vector2(30f, 30f);
+        wingsGuideRightGlow = rgObj.GetComponent<Image>();
+        wingsGuideRightGlow.sprite = tipDot;
+        wingsGuideRightGlow.color = GoldBoost;
+        wingsGuideRightGlow.raycastTarget = false;
+
+        CreateRtlText(diagRoot.transform, "LeftCueLbl", "چپ", 16f, CyanShield,
+            new Vector2(-188f, -20f), new Vector2(72f, 24f), TextAlignmentOptions.Center);
+        CreateRtlText(diagRoot.transform, "RightCueLbl", "راست", 16f, GoldBoost,
+            new Vector2(188f, -20f), new Vector2(72f, 24f), TextAlignmentOptions.Center);
+
+        // Bold Main Instruction
+        CreateRtlText(wingsGuideObj.transform, "GuideMainText", "دست‌های خود را مانند بال‌های پهپاد از دو طرف باز کنید!", 23f, Color.white,
+            new Vector2(0f, -74f), new Vector2(640f, 38f), TextAlignmentOptions.Center);
+
+        // Secondary Control Breakdown
+        CreateRtlText(wingsGuideObj.transform, "GuideSubText", "کج کردن دست‌ها = چپ و راست   ·   بالا و پایین بردن = ارتفاع", 17f,
+            new Color(0.68f, 0.93f, 1.0f, 0.95f), new Vector2(0f, -112f), new Vector2(630f, 30f), TextAlignmentOptions.Center);
+
+        // Bottom smooth countdown progress bar
+        GameObject barTrack = new GameObject("GuideTimerTrack", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        barTrack.transform.SetParent(wingsGuideObj.transform, false);
+        RectTransform btRt = barTrack.GetComponent<RectTransform>();
+        btRt.anchorMin = new Vector2(0f, 0f);
+        btRt.anchorMax = new Vector2(1f, 0f);
+        btRt.pivot = new Vector2(0.5f, 0f);
+        btRt.offsetMin = new Vector2(34f, 14f);
+        btRt.offsetMax = new Vector2(-34f, 20f);
+        Image btImg = barTrack.GetComponent<Image>();
+        btImg.color = new Color(0.03f, 0.08f, 0.14f, 0.85f);
+        btImg.raycastTarget = false;
+
+        GameObject barFill = new GameObject("GuideTimerFill", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        barFill.transform.SetParent(barTrack.transform, false);
+        RectTransform bfRt = barFill.GetComponent<RectTransform>();
+        bfRt.anchorMin = Vector2.zero;
+        bfRt.anchorMax = Vector2.one;
+        bfRt.offsetMin = Vector2.zero;
+        bfRt.offsetMax = Vector2.zero;
+        wingsGuideProgressFill = barFill.GetComponent<Image>();
+        wingsGuideProgressFill.color = CyanShield;
+        wingsGuideProgressFill.raycastTarget = false;
+
+        wingsGuideObj.SetActive(false);
     }
 
     private void LateUpdate()
@@ -539,6 +732,7 @@ public class SeaCombatHUDFeedback : MonoBehaviour
 
         UpdateEdgeFlashes();
         UpdateFloatingToast();
+        UpdateDroneWingsGuide();
 
         if (gameManager == null) gameManager = FindFirstObjectByType<GameManager>();
         bool playing = gameManager != null && gameManager.State == GameState.Playing && Time.timeScale > 0.01f;
@@ -632,6 +826,63 @@ public class SeaCombatHUDFeedback : MonoBehaviour
         toastCg.alpha = alpha;
         toastRt.anchoredPosition = new Vector2(0f, yPos);
         toastRt.localScale = new Vector3(scale, scale, 1f);
+    }
+
+    private void UpdateDroneWingsGuide()
+    {
+        if (!wingsGuideActive || wingsGuideObj == null || wingsGuideCg == null)
+            return;
+
+        wingsGuideElapsed += Time.unscaledDeltaTime;
+        if (wingsGuideElapsed >= wingsGuideDuration)
+        {
+            wingsGuideActive = false;
+            wingsGuideCg.alpha = 0f;
+            wingsGuideObj.SetActive(false);
+            return;
+        }
+
+        float fadeIn = Mathf.Clamp01(wingsGuideElapsed / 0.30f);
+        float fadeOut = Mathf.Clamp01((wingsGuideDuration - wingsGuideElapsed) / 0.55f);
+        wingsGuideCg.alpha = Mathf.Min(fadeIn, fadeOut);
+
+        if (wingsGuideRt != null)
+        {
+            float scaleT = Mathf.SmoothStep(0.90f, 1.0f, fadeIn);
+            wingsGuideRt.localScale = Vector3.one * scaleT;
+        }
+
+        // Smooth live animation demonstrating arms spread wide like Shahed-136 wings:
+        // Rolls left/right and lifts up/down cleanly so the player immediately copies the gesture!
+        if (wingsGuideArmsRt != null)
+        {
+            float t = wingsGuideElapsed;
+            float rollDeg = Mathf.Sin(t * 2.5f) * 16.5f;
+            float liftY = Mathf.Sin(t * 1.45f) * 9.0f;
+            wingsGuideArmsRt.localRotation = Quaternion.Euler(0f, 0f, rollDeg);
+            wingsGuideArmsRt.anchoredPosition = new Vector2(0f, 10f + liftY);
+
+            if (wingsGuideLeftGlow != null)
+            {
+                float la = 0.35f + 0.65f * Mathf.Clamp01(rollDeg / 16.5f);
+                wingsGuideLeftGlow.color = new Color(CyanShield.r, CyanShield.g, CyanShield.b, la);
+            }
+            if (wingsGuideRightGlow != null)
+            {
+                float ra = 0.35f + 0.65f * Mathf.Clamp01(-rollDeg / 16.5f);
+                wingsGuideRightGlow.color = new Color(GoldBoost.r, GoldBoost.g, GoldBoost.b, ra);
+            }
+        }
+
+        if (wingsGuideProgressFill != null)
+        {
+            float remNorm = Mathf.Clamp01(1f - (wingsGuideElapsed / wingsGuideDuration));
+            RectTransform rt = wingsGuideProgressFill.rectTransform;
+            rt.anchorMin = Vector2.zero;
+            rt.anchorMax = new Vector2(remNorm, 1f);
+            rt.offsetMin = Vector2.zero;
+            rt.offsetMax = Vector2.zero;
+        }
     }
 
     private void UpdateBoostRim()
@@ -1140,6 +1391,117 @@ public class SeaCombatHUDFeedback : MonoBehaviour
                     col = Color.Lerp(col, borderCol, rim * borderCol.a);
                 col.a *= mask;
                 px[y * w + x] = col;
+            }
+        }
+        tex.SetPixels(px);
+        tex.Apply();
+        return Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f);
+    }
+
+    private static float DistToSegment(Vector2 p, Vector2 a, Vector2 b)
+    {
+        Vector2 ab = b - a;
+        float lenSq = ab.sqrMagnitude;
+        if (lenSq < 1e-5f) return Vector2.Distance(p, a);
+        float t = Mathf.Clamp01(Vector2.Dot(p - a, ab) / lenSq);
+        return Vector2.Distance(p, a + ab * t);
+    }
+
+    /// <summary>Draws a clean stylized Shahed-136 delta-wing drone silhouette for the pose guide backdrop.</summary>
+    private static Sprite CreateShahedSilhouetteSprite(int w, int h)
+    {
+        Texture2D tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+        Color[] px = new Color[w * h];
+        float cx = w * 0.5f;
+        for (int y = 0; y < h; y++)
+        {
+            float ny = y / (float)(h - 1); // 0 bottom, 1 top
+            for (int x = 0; x < w; x++)
+            {
+                float dx = Mathf.Abs(x - cx) / (w * 0.5f); // 0 center, 1 edge
+                // Delta wing triangle tapering from wide rear (ny=0.18) to sharp nose (ny=0.92)
+                float maxWingX = ny >= 0.16f && ny <= 0.92f ? Mathf.Lerp(0.90f, 0.05f, (ny - 0.16f) / 0.76f) : 0f;
+                // Center fuselage spine
+                bool inWing = dx <= maxWingX && ny >= 0.16f && ny <= 0.92f;
+                // Wingtip vertical fins
+                bool inFin = dx >= 0.84f && dx <= 0.92f && ny >= 0.12f && ny <= 0.36f;
+                px[y * w + x] = (inWing || inFin) ? Color.white : Color.clear;
+            }
+        }
+        tex.SetPixels(px);
+        tex.Apply();
+        return Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f);
+    }
+
+    /// <summary>Draws a clean anti-aliased human pilot head & torso silhouette (arms animated separately!).</summary>
+    private static Sprite CreatePilotTorsoSprite(int w, int h)
+    {
+        Texture2D tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+        Color[] px = new Color[w * h];
+        Vector2 headC = new Vector2(w * 0.5f, h * 0.78f);
+        float headR = h * 0.135f;
+        Vector2 torsoTop = new Vector2(w * 0.5f, h * 0.56f);
+        Vector2 torsoBot = new Vector2(w * 0.5f, h * 0.22f);
+
+        for (int y = 0; y < h; y++)
+        {
+            for (int x = 0; x < w; x++)
+            {
+                Vector2 p = new Vector2(x + 0.5f, y + 0.5f);
+                float dHead = Vector2.Distance(p, headC) - headR;
+                // Tapered shoulders-to-waist capsule
+                float tTorso = Mathf.Clamp01((p.y - torsoBot.y) / Mathf.Max(1f, torsoTop.y - torsoBot.y));
+                float halfW = Mathf.Lerp(w * 0.15f, w * 0.21f, tTorso);
+                float dTorso = DistToSegment(p, torsoBot, torsoTop) - halfW;
+                // Short neck
+                float dNeck = DistToSegment(p, new Vector2(w * 0.5f, h * 0.58f), new Vector2(w * 0.5f, h * 0.67f)) - w * 0.06f;
+
+                float d = Mathf.Min(dHead, Mathf.Min(dTorso, dNeck));
+                float a = Mathf.Clamp01(0.8f - d * 0.7f);
+                px[y * w + x] = a > 0.005f ? new Color(0.92f, 0.97f, 1.0f, a) : Color.clear;
+            }
+        }
+        tex.SetPixels(px);
+        tex.Apply();
+        return Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f);
+    }
+
+    /// <summary>Draws wide outstretched pilot arms with glowing emerald/cyan hand grips for live wing-roll animation.</summary>
+    private static Sprite CreatePilotWingArmsSprite(int w, int h)
+    {
+        Texture2D tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+        Color[] px = new Color[w * h];
+        float cy = h * 0.50f;
+        Vector2 leftHand = new Vector2(w * 0.10f, cy);
+        Vector2 rightHand = new Vector2(w * 0.90f, cy);
+
+        for (int y = 0; y < h; y++)
+        {
+            for (int x = 0; x < w; x++)
+            {
+                Vector2 p = new Vector2(x + 0.5f, y + 0.5f);
+                float dArm = DistToSegment(p, leftHand, rightHand) - (h * 0.135f);
+                float dLeftOrb = Vector2.Distance(p, leftHand) - (h * 0.23f);
+                float dRightOrb = Vector2.Distance(p, rightHand) - (h * 0.23f);
+
+                float armA = Mathf.Clamp01(0.8f - dArm * 0.7f);
+                float orbA = Mathf.Clamp01(0.8f - Mathf.Min(dLeftOrb, dRightOrb) * 0.7f);
+
+                if (orbA > 0.01f)
+                {
+                    Color orbCol = p.x < w * 0.5f ? CyanShield : GoldBoost;
+                    Color baseCol = Color.Lerp(new Color(0.92f, 0.97f, 1.0f, 1f), orbCol, 0.85f);
+                    px[y * w + x] = new Color(baseCol.r, baseCol.g, baseCol.b, Mathf.Max(armA, orbA));
+                }
+                else if (armA > 0.005f)
+                {
+                    // Subtle emerald-white wing bar connecting hands
+                    px[y * w + x] = new Color(0.32f, 0.94f, 0.72f, armA * 0.96f);
+                }
+                else
+                {
+                    px[y * w + x] = Color.clear;
+                }
             }
         }
         tex.SetPixels(px);

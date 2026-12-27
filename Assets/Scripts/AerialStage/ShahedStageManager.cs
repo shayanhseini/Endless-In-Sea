@@ -69,6 +69,8 @@ public class ShahedStageManager : MonoBehaviour
     private float nextWarshipSpawnZ;
     private float nextPickupSpawnZ;
     private float nextMissileAlertSoundTime;
+    private float wingsDroppedTimer;
+    private float nextWingsReminderTime;
     private int lastEncounterPattern = -1;
 
     // Scene references
@@ -244,11 +246,8 @@ public class ShahedStageManager : MonoBehaviour
 
     private IEnumerator CinematicAerialTakeoffRoutine()
     {
-        SeaCombatHUDFeedback.ShowFloatingToast(
-            "مرحله دوم: پرواز پهپاد شاهد ۱۳۶ — کنترل با بال‌ها!",
-            new Color(1.0f, 0.84f, 0.22f, 1f),
-            2.8f
-        );
+        // Big animated visual guide teaching the player to spread both arms wide like Shahed-136 wings!
+        SeaCombatHUDFeedback.ShowDroneWingsGuide(5.4f);
 
         Vector3 startCamPos = mainCamera != null ? mainCamera.transform.position : new Vector3(0f, 4f, -10f);
         Quaternion startCamRot = mainCamera != null ? mainCamera.transform.rotation : Quaternion.identity;
@@ -261,7 +260,7 @@ public class ShahedStageManager : MonoBehaviour
         PrepopulateInitialAerialWorld();
 
         float elapsed = 0f;
-        const float climbDur = 1.45f;
+        const float climbDur = 1.85f;
         while (elapsed < climbDur)
         {
             elapsed += Time.deltaTime;
@@ -286,12 +285,6 @@ public class ShahedStageManager : MonoBehaviour
         stageRunning = true;
         shahedDrone.SetControlEnabled(true);
         SeaCombatHUDFeedback.UpdateDroneHealthHud(true, shahedDrone.CurrentHealth, shahedDrone.MaxHealth, false);
-
-        SeaCombatHUDFeedback.ShowFloatingToast(
-            "بالون قرمز = بمب · بالون آبی = سپر · به سوی نفت‌کش هدف!",
-            new Color(0.32f, 0.92f, 1.0f, 1f),
-            2.6f
-        );
     }
 
     private void ResetStage2RunCounters()
@@ -304,6 +297,8 @@ public class ShahedStageManager : MonoBehaviour
         terminalDiveStarted = false;
         finalOilTanker = null;
         lastEncounterPattern = -1;
+        wingsDroppedTimer = 0f;
+        nextWingsReminderTime = 0f;
         nextBalloonWaveZ = 78f;
         nextWarshipSpawnZ = 175f;
         nextPickupSpawnZ = 110f;
@@ -311,19 +306,19 @@ public class ShahedStageManager : MonoBehaviour
 
     private void PrepopulateInitialAerialWorld()
     {
-        // Opening sparse, spacious aerial scatter (much cleaner sky — never cluttered!)
-        SpawnOrganicAerialEncounter(droneZ + 112f, allowPickupBonus: false);
-        SpawnOrganicAerialEncounter(droneZ + 208f, allowPickupBonus: false);
-        nextBalloonWaveZ = 305f;
+        // Opening sparse, spacious aerial scatter with generous grace distance while player spreads arms into wings pose
+        SpawnOrganicAerialEncounter(droneZ + 128f, allowPickupBonus: false);
+        SpawnOrganicAerialEncounter(droneZ + 222f, allowPickupBonus: false);
+        nextBalloonWaveZ = 318f;
 
         // Opening Blue Shield Balloon ahead in an accessible lane
-        SpawnPickup(AerialStagePickup.Kind.Shield, new Vector3(Random.Range(-2.8f, 2.8f), cruiseAltitudeY + Random.Range(-0.8f, 1.2f), droneZ + 148f));
-        nextPickupSpawnZ = 295f;
+        SpawnPickup(AerialStagePickup.Kind.Shield, new Vector3(Random.Range(-2.8f, 2.8f), cruiseAltitudeY + Random.Range(-0.8f, 1.2f), droneZ + 162f));
+        nextPickupSpawnZ = 305f;
 
         // First patrolling Hunyuan 3D American Anti-Air Destroyer cruising off to one side below
         float side = Random.value < 0.5f ? -1f : 1f;
-        SpawnAmericanWarship(zPos: droneZ + 210f, xOffset: side * Random.Range(14f, 22f), yawDeg: side < 0f ? 158f : 202f, isFlagship: false);
-        nextWarshipSpawnZ = 360f;
+        SpawnAmericanWarship(zPos: droneZ + 215f, xOffset: side * Random.Range(14f, 22f), yawDeg: side < 0f ? 158f : 202f, isFlagship: false);
+        nextWarshipSpawnZ = 365f;
     }
 
     private void UpdateAerialGameplay(float dt)
@@ -347,6 +342,29 @@ public class ShahedStageManager : MonoBehaviour
                 remainingTime = 0f;
                 HandleStage2Defeat("زمان ماموریت هوایی به پایان رسید · شروع مجدد...");
                 return;
+            }
+        }
+
+        // Gentle CV wings-pose reminder if webcam player is locked on Stage 2 but dropped their arms for > 2s
+        if (!terminalDiveStarted && !SeaCombatHUDFeedback.IsDroneWingsGuideVisible)
+        {
+            DroneVisionInput vision = DroneVisionInput.Instance;
+            if (vision != null && vision.IsLocked && !vision.WingsOpen)
+            {
+                wingsDroppedTimer += dt;
+                if (wingsDroppedTimer >= 2.0f && Time.time >= nextWingsReminderTime)
+                {
+                    nextWingsReminderTime = Time.time + 6.5f;
+                    SeaCombatHUDFeedback.ShowFloatingToast(
+                        "دست‌ها را مانند بال‌های پهپاد از دو طرف باز کنید!",
+                        new Color(0.28f, 0.92f, 1.0f, 1f),
+                        2.3f
+                    );
+                }
+            }
+            else
+            {
+                wingsDroppedTimer = 0f;
             }
         }
 
@@ -549,6 +567,7 @@ public class ShahedStageManager : MonoBehaviour
         stageEnding = true;
         stageRunning = false;
         finalTargetDestroyed = true;
+        SeaCombatHUDFeedback.HideDroneWingsGuide();
         SeaCombatHUDFeedback.UpdateDroneHealthHud(false, 0f, 100f, false);
 
         Vector3 impactPos = finalOilTanker != null
@@ -586,10 +605,10 @@ public class ShahedStageManager : MonoBehaviour
 
     private IEnumerator Stage2VictoryHoldAndReturnRoutine()
     {
-        // Hold 4.0 full seconds watching the American destroyer burn & explode before resetting to Stage 1!
+        // Hold 4.0 full seconds watching the Oil Tanker burn & explode before looping seamlessly to Stage 1!
         yield return new WaitForSecondsRealtime(4.0f);
 
-        // Switch unified CV cleanly BACK to Boat Steering Wheel mode & return to Start Menu for next round!
+        // Switch unified CV cleanly BACK to Boat Steering Wheel mode & immediately start Stage 1 from the beginning!
         if (DroneVisionInput.Instance != null)
         {
             DroneVisionInput.Instance.SetSteeringWheelMode(true);
@@ -598,7 +617,7 @@ public class ShahedStageManager : MonoBehaviour
 
         IsAerialStageActive = false;
         Time.timeScale = 1f;
-        GameManager.AutoRestartNextRound = false;
+        GameManager.AutoRestartNextRound = true;
         SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
     }
 
@@ -687,6 +706,7 @@ public class ShahedStageManager : MonoBehaviour
         if (stageEnding) return;
         stageEnding = true;
         stageRunning = false;
+        SeaCombatHUDFeedback.HideDroneWingsGuide();
         SeaCombatHUDFeedback.UpdateDroneHealthHud(false, 0f, 100f, false);
 
         ClearActiveMissiles();

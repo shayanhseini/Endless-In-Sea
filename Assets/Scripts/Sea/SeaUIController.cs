@@ -1220,7 +1220,38 @@ public class SeaUIController : MonoBehaviour
     private void HandleGameOver()
     {
         SetPaused(false);
-        ShowEndScreen(victory: false);
+        if (isReturningToMenu) return;
+        isReturningToMenu = true;
+
+        bool timedOut = gameManager != null && gameManager.TimedOut;
+        bool missed = gameManager != null && gameManager.TargetMissed;
+        string lossToast = timedOut
+            ? "زمان به پایان رسید · شروع مجدد..."
+            : (missed ? "هدف را از دست دادید · شروع مجدد..." : "شناور منهدم شد · شروع مجدد...");
+        SeaCombatHUDFeedback.ShowFloatingToast(lossToast, AlertRed, 1.10f);
+
+        StartCoroutine(InstantRestartStage1AfterDefeatRoutine());
+    }
+
+    private IEnumerator InstantRestartStage1AfterDefeatRoutine()
+    {
+        // Short 1.15s pause so the player sees/hears the boat impact explosion, then IMMEDIATELY restart Stage 1 gameplay!
+        yield return new WaitForSecondsRealtime(1.15f);
+
+        if (pausePanel != null) pausePanel.SetActive(false);
+        if (endPanel != null) endPanel.SetActive(false);
+        if (recordsPanel != null) recordsPanel.SetActive(false);
+        SetHudVisible(false);
+
+        if (DroneVision.DroneVisionInput.Instance != null)
+        {
+            DroneVision.DroneVisionInput.Instance.SetSteeringWheelMode(true);
+            DroneVision.DroneVisionInput.Instance.SetPaused(false);
+        }
+
+        Time.timeScale = 1f;
+        if (gameManager != null)
+            gameManager.RestartImmediate();
     }
 
     private void HandleVictory()
