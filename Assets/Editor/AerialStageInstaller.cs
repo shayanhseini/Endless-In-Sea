@@ -102,29 +102,31 @@ public static class AerialStageInstaller
             // 1. Shahed-136 3D Player Drone (with health & auto-regen defaults)
             GameObject shahedPrefab = InstallShahed136(urpLit, sb);
 
-            // 2. Authentic Blue Shield Balloon (Balloon_Blue + hanging shield_Box)
+            // 2. Authentic Blue Shield Balloon (Balloon_Blue + hanging shield_Box) — upright & generously scaled!
             GameObject shieldBalloonPrefab = InstallCompositeAerialAssembly(
                 prefabName: "AerialBalloon_Shield",
                 prefabPath: ShieldBalloonPrefabPath,
                 topFbxPath: BalloonBlueFbx, topAlbPath: BalloonBlueAlb, topNrmPath: BalloonBlueNrm, topMsPath: null, topMatPath: BalloonBlueMatPath,
-                topTargetWidth: 2.35f,
+                topTargetWidth: 3.35f,
                 boxFbxPath: ShieldBoxFbx, boxAlbPath: ShieldBoxAlb, boxNrmPath: ShieldBoxNrm, boxMsPath: ShieldBoxMS, boxMatPath: ShieldBoxMatPath,
-                boxTargetWidth: 1.32f,
+                boxTargetWidth: 1.65f,
                 verticalGap: -0.18f,
                 isHazardBalloon: false,
+                ensureTopTallAlongY: true,
                 urpLit: urpLit,
                 sb: sb);
 
-            // 3. Authentic Red Bomb Balloon (Balloon_Red + hanging Bomb_Box)
+            // 3. Authentic Red Bomb Balloon (Balloon_Red + hanging Bomb_Box) — upright & generously scaled!
             GameObject bombBalloonPrefab = InstallCompositeAerialAssembly(
                 prefabName: "AerialBalloon_Bomb",
                 prefabPath: BombBalloonPrefabPath,
                 topFbxPath: BalloonRedFbx, topAlbPath: BalloonRedAlb, topNrmPath: BalloonRedNrm, topMsPath: null, topMatPath: BalloonRedMatPath,
-                topTargetWidth: 2.35f,
+                topTargetWidth: 3.35f,
                 boxFbxPath: BombBoxFbx, boxAlbPath: BombBoxAlb, boxNrmPath: BombBoxNrm, boxMsPath: BombBoxMS, boxMatPath: BombBoxMatPath,
-                boxTargetWidth: 1.32f,
+                boxTargetWidth: 1.65f,
                 verticalGap: -0.18f,
                 isHazardBalloon: true,
+                ensureTopTallAlongY: true,
                 urpLit: urpLit,
                 sb: sb);
 
@@ -133,11 +135,12 @@ public static class AerialStageInstaller
                 prefabName: "AerialCarrier_Boost",
                 prefabPath: BoostCarrierPrefabPath,
                 topFbxPath: CarrierFbx, topAlbPath: CarrierAlb, topNrmPath: CarrierNrm, topMsPath: null, topMatPath: CarrierMatPath,
-                topTargetWidth: 2.25f,
+                topTargetWidth: 3.20f,
                 boxFbxPath: BoostBoxFbx, boxAlbPath: BoostBoxAlb, boxNrmPath: BoostBoxNrm, boxMsPath: BoostBoxMS, boxMatPath: BoostBoxMatPath,
-                boxTargetWidth: 1.35f,
+                boxTargetWidth: 1.65f,
                 verticalGap: -0.10f,
                 isHazardBalloon: false,
+                ensureTopTallAlongY: false,
                 urpLit: urpLit,
                 sb: sb);
 
@@ -228,6 +231,7 @@ public static class AerialStageInstaller
         float boxTargetWidth,
         float verticalGap,
         bool isHazardBalloon,
+        bool ensureTopTallAlongY,
         Shader urpLit,
         StringBuilder sb)
     {
@@ -268,41 +272,57 @@ public static class AerialStageInstaller
         GameObject assembly = new GameObject("VisualAssembly");
         assembly.transform.SetParent(root.transform, false);
 
-        // Instantiate & normalize top Balloon / Carrier
+        // Preserve native FBX root rotation inside a clean pivot (NEVER stomp Blender -90 deg X upright conversion!)
+        GameObject topPivot = new GameObject("CarrierTopPivot");
+        topPivot.transform.SetParent(assembly.transform, false);
         GameObject topInst = (GameObject)PrefabUtility.InstantiatePrefab(topFbx);
         topInst.name = "CarrierTop";
-        topInst.transform.SetParent(assembly.transform, false);
+        topInst.transform.SetParent(topPivot.transform, false);
         topInst.transform.localPosition = Vector3.zero;
-        topInst.transform.localRotation = Quaternion.identity;
         topInst.transform.localScale = Vector3.one;
-        ApplyMaterialAndMeasure(topInst, topMat, out int tv, out int tt, out Bounds topB);
+        // NOTE: Keep topInst.transform.localRotation untouched so FBX Z-up -> Y-up stays upright!
+
+        ApplyMaterialAndMeasure(topPivot, topMat, out int tv, out int tt, out Bounds topB);
+
+        // Safety check: if a tall sky balloon ever came in lying horizontally along Z or X, stand it upright cleanly!
+        if (ensureTopTallAlongY && topB.size.z > topB.size.y * 1.25f)
+        {
+            topPivot.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
+            ApplyMaterialAndMeasure(topPivot, topMat, out tv, out tt, out topB);
+        }
+        else if (ensureTopTallAlongY && topB.size.x > topB.size.y * 1.25f)
+        {
+            topPivot.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
+            ApplyMaterialAndMeasure(topPivot, topMat, out tv, out tt, out topB);
+        }
 
         float topMaxXZ = Mathf.Max(0.001f, Mathf.Max(topB.size.x, topB.size.z));
         float topScale = topTargetWidth / topMaxXZ;
-        topInst.transform.localScale = Vector3.one * topScale;
-        topInst.transform.localPosition = new Vector3(-topB.center.x * topScale, -topB.min.y * topScale, -topB.center.z * topScale);
+        topPivot.transform.localScale = Vector3.one * topScale;
+        topPivot.transform.localPosition = new Vector3(-topB.center.x * topScale, -topB.min.y * topScale, -topB.center.z * topScale);
         float topHeight = topB.size.y * topScale;
 
-        // Instantiate & normalize hanging Shield / Bomb / Boost Box directly beneath top rig
+        // Instantiate & normalize hanging Shield / Bomb / Boost Box inside its own neutral pivot
+        GameObject boxPivot = new GameObject("PayloadBoxPivot");
+        boxPivot.transform.SetParent(assembly.transform, false);
         GameObject boxInst = (GameObject)PrefabUtility.InstantiatePrefab(boxFbx);
         boxInst.name = "PayloadBox";
-        boxInst.transform.SetParent(assembly.transform, false);
+        boxInst.transform.SetParent(boxPivot.transform, false);
         boxInst.transform.localPosition = Vector3.zero;
-        boxInst.transform.localRotation = Quaternion.identity;
         boxInst.transform.localScale = Vector3.one;
-        ApplyMaterialAndMeasure(boxInst, boxMat, out int bv, out int bt, out Bounds boxB);
+
+        ApplyMaterialAndMeasure(boxPivot, boxMat, out int bv, out int bt, out Bounds boxB);
 
         float boxMaxXZ = Mathf.Max(0.001f, Mathf.Max(boxB.size.x, boxB.size.z));
         float boxScale = boxTargetWidth / boxMaxXZ;
-        boxInst.transform.localScale = Vector3.one * boxScale;
+        boxPivot.transform.localScale = Vector3.one * boxScale;
         float boxHeight = boxB.size.y * boxScale;
-        // Place payload box top right at y = verticalGap (tucked neatly under balloon harness/carrier bottom at y = 0!)
-        boxInst.transform.localPosition = new Vector3(
+        boxPivot.transform.localPosition = new Vector3(
             -boxB.center.x * boxScale,
             verticalGap - boxB.max.y * boxScale,
             -boxB.center.z * boxScale);
 
-        // Center the full Balloon + Box assembly cleanly around root local origin (0, 0, 0)
+        // Center the full upright Balloon + Box assembly cleanly around root local origin (0, 0, 0)
         float totalMinY = verticalGap - boxHeight;
         float totalMaxY = topHeight;
         float midY = (totalMinY + totalMaxY) * 0.5f;
@@ -318,7 +338,8 @@ public static class AerialStageInstaller
         ConfigureModelImporter(topFbxPath, readable: false, weldVertices: false);
         ConfigureModelImporter(boxFbxPath, readable: false, weldVertices: false);
 
-        sb.AppendLine($"{prefabName}: Tris={tt + bt}, TopH={topHeight:F2}m, BoxH={boxHeight:F2}m, TotalH={totalMaxY - totalMinY:F2}m");
+        Debug.Log($"[AerialStageInstaller] {prefabName}: Tris={tt + bt}, TopRawSize={topB.size}, TopH={topHeight:F2}m, BoxH={boxHeight:F2}m, TotalH={totalMaxY - totalMinY:F2}m");
+        sb.AppendLine($"{prefabName}: Tris={tt + bt}, TopRawSize={topB.size}, TopH={topHeight:F2}m, BoxH={boxHeight:F2}m, TotalH={totalMaxY - totalMinY:F2}m");
         return saved;
     }
 

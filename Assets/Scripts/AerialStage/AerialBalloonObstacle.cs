@@ -35,8 +35,8 @@ public class AerialBalloonObstacle : MonoBehaviour
         baseY = worldPos.y;
         driftAmp = lateralDriftAmp;
         driftSpeed = lateralDriftSpeed;
-        horizontalHitRadius = 1.22f * uniformScale;
-        verticalHitHalfHeight = 1.78f * uniformScale;
+        horizontalHitRadius = 1.65f * uniformScale;
+        verticalHitHalfHeight = 3.15f * uniformScale;
         phase = Random.Range(0f, Mathf.PI * 2f);
         consumed = false;
         gameObject.SetActive(true);

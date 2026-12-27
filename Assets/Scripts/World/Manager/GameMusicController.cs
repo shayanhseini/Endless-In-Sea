@@ -79,23 +79,30 @@ public class GameMusicController : MonoBehaviour
     {
         GameEvents.GameStarted += SwitchToGameMusic;
         GameEvents.GameOver += SwitchToWaitingMusic;
-        GameEvents.Victory += SwitchToWaitingMusic;
+        GameEvents.Victory += OnStage1VictoryMusic;
     }
 
     private void OnDisable()
     {
         GameEvents.GameStarted -= SwitchToGameMusic;
         GameEvents.GameOver -= SwitchToWaitingMusic;
-        GameEvents.Victory -= SwitchToWaitingMusic;
+        GameEvents.Victory -= OnStage1VictoryMusic;
     }
 
-    private void SwitchToGameMusic()
+    private void OnStage1VictoryMusic()
+    {
+        // Keep epic gameplay music rolling seamlessly into Stage 2 (Shahed-136 mission)!
+        if (!inGameplayState)
+            SwitchToGameMusic();
+    }
+
+    public void SwitchToGameMusic()
     {
         inGameplayState = true;
         Crossfade(waitingSource, gameSource, waitingVolume, gameVolume);
     }
 
-    private void SwitchToWaitingMusic()
+    public void SwitchToWaitingMusic()
     {
         inGameplayState = false;
         Crossfade(gameSource, waitingSource, gameVolume, waitingVolume);

@@ -76,6 +76,7 @@ public class ShahedStageManager : MonoBehaviour
     private SeaUIController seaUI;
     private DifficultyManager difficultyManager;
     private GameAudioController gameAudio;
+    private GameMusicController gameMusic;
     private Camera mainCamera;
     private PlaneController boatController;
     private PlaneCameraController boatCameraController;
@@ -227,7 +228,10 @@ public class ShahedStageManager : MonoBehaviour
 
         SpawnShahedPlayer();
 
-        // 4. Keep HUD visible cleanly for Stage 2 progress & timer
+        // 4. Keep HUD visible cleanly & ensure epic Gameplay Music plays (NEVER menu music!)
+        if (gameMusic != null)
+            gameMusic.SwitchToGameMusic();
+
         if (seaUI != null)
         {
             seaUI.SetHudVisibleExternal(true);
@@ -363,7 +367,8 @@ public class ShahedStageManager : MonoBehaviour
         }
 
         // Spawn patrolling Hunyuan 3D American Anti-Air Warships on the Persian Gulf waves below
-        if (!finalTargetSpawned && distanceTravelled + 240f >= nextWarshipSpawnZ && progress < 0.72f)
+        // Stop spawning warships well before the final Oil Tanker so the finale target sits cleanly alone!
+        if (!finalTargetSpawned && distanceTravelled + 240f >= nextWarshipSpawnZ && progress < 0.56f)
         {
             float side = Random.value < 0.5f ? -1f : 1f;
             float xShip = side * Random.Range(18f, 32f);
@@ -382,20 +387,11 @@ public class ShahedStageManager : MonoBehaviour
             nextPickupSpawnZ += Random.Range(108f, 148f);
         }
 
-        // Spawn Climactic Final OIL TANKER Target (+ 1 flanking escort American AA Destroyer) near mission climax!
+        // Spawn Climactic Final OIL TANKER Target ALONE on the horizon (no escort warship beside it!)
         if (!finalTargetSpawned && progress >= 0.80f)
         {
             finalTargetSpawned = true;
             SpawnFinalOilTanker(droneZ + 230f);
-
-            // Escort Hunyuan 3D American AA Warship guarding the Oil Tanker off its flank
-            float guardSide = Random.value < 0.5f ? -1f : 1f;
-            SpawnAmericanWarship(
-                zPos: droneZ + 208f,
-                xOffset: guardSide * 26f,
-                yawDeg: guardSide < 0f ? 156f : 204f,
-                isFlagship: true
-            );
 
             SeaCombatHUDFeedback.ShowFloatingToast(
                 "نفت‌کش هدف در دیدرس — آماده شیرجه نهایی شاهد ۱۳۶!",
@@ -724,8 +720,10 @@ public class ShahedStageManager : MonoBehaviour
     {
         yield return new WaitForSecondsRealtime(1.65f);
 
-        // Clean instant in-place Stage 2 reset (keeps Shahed Wings CV locked & active!)
+        // Clean instant in-place Stage 2 reset (keeps Shahed Wings CV locked & gameplay music active!)
         ResetStage2RunCounters();
+        if (gameMusic != null)
+            gameMusic.SwitchToGameMusic();
         if (shahedDrone != null)
         {
             shahedDrone.gameObject.SetActive(true);
@@ -974,10 +972,10 @@ public class ShahedStageManager : MonoBehaviour
         foreach (Collider c in pObj.GetComponentsInChildren<Collider>(true))
             c.enabled = false;
 
-        pObj.transform.localScale = Vector3.one * 1.15f;
+        pObj.transform.localScale = Vector3.one * 1.10f;
         AerialStagePickup pk = pObj.GetComponent<AerialStagePickup>();
         if (pk == null) pk = pObj.AddComponent<AerialStagePickup>();
-        pk.Configure(kind, pos, radiusXZ: 3.15f, halfHeightY: 3.35f);
+        pk.Configure(kind, pos, radiusXZ: 3.65f, halfHeightY: 4.35f);
         activePickups.Add(pk);
     }
 
@@ -1281,6 +1279,7 @@ public class ShahedStageManager : MonoBehaviour
         if (seaUI == null) seaUI = FindFirstObjectByType<SeaUIController>();
         if (difficultyManager == null) difficultyManager = FindFirstObjectByType<DifficultyManager>();
         if (gameAudio == null) gameAudio = FindFirstObjectByType<GameAudioController>();
+        if (gameMusic == null) gameMusic = FindFirstObjectByType<GameMusicController>();
         if (mainCamera == null) mainCamera = Camera.main != null ? Camera.main : FindFirstObjectByType<Camera>();
         if (boatController == null) boatController = FindFirstObjectByType<PlaneController>();
         if (boatCameraController == null) boatCameraController = FindFirstObjectByType<PlaneCameraController>();

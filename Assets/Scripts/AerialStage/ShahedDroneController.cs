@@ -538,21 +538,36 @@ public class ShahedDroneController : MonoBehaviour
 
     private void EnsureEngineAudio()
     {
-        if (engineAudio != null) return;
-        engineAudio = gameObject.AddComponent<AudioSource>();
+        if (engineAudio == null)
+            engineAudio = gameObject.AddComponent<AudioSource>();
+
+        if (engineLoopClip != null && engineLoopClip.loadState != AudioDataLoadState.Loaded)
+            engineLoopClip.LoadAudioData();
+
         engineAudio.clip = engineLoopClip;
         engineAudio.loop = true;
         engineAudio.playOnAwake = false;
         engineAudio.spatialBlend = 0f;
-        engineAudio.volume = 0.26f;
-        engineAudio.pitch = 1.05f;
+        engineAudio.priority = 64;
+        engineAudio.volume = 0.58f;
+        engineAudio.pitch = 1.02f;
     }
 
     private void UpdateEngineAudio(float dt)
     {
-        if (engineAudio == null || !engineAudio.isPlaying) return;
-        float targetPitch = IsTerminalDive ? 1.52f : (HasActiveBoost ? 1.32f : 1.04f + FlightInput.magnitude * 0.12f);
-        float targetVol = Time.timeScale <= 0.01f ? 0f : (IsTerminalDive ? 0.42f : (HasActiveBoost ? 0.34f : 0.24f));
+        if (engineAudio == null || engineAudio.clip == null) return;
+
+        // Auto-recover playback if audio context unlocked after spawn (WebGL / Editor focus)
+        if (!engineAudio.isPlaying && Time.timeScale > 0.01f && gameObject.activeInHierarchy)
+        {
+            if (engineAudio.clip.loadState != AudioDataLoadState.Loaded)
+                engineAudio.clip.LoadAudioData();
+            engineAudio.Play();
+        }
+
+        if (!engineAudio.isPlaying) return;
+        float targetPitch = IsTerminalDive ? 1.42f : (HasActiveBoost ? 1.26f : 1.00f + FlightInput.magnitude * 0.14f);
+        float targetVol = Time.timeScale <= 0.01f ? 0f : (IsTerminalDive ? 0.86f : (HasActiveBoost ? 0.74f : 0.58f));
         engineAudio.pitch = Mathf.Lerp(engineAudio.pitch, targetPitch, 1f - Mathf.Exp(-6f * dt));
         engineAudio.volume = Mathf.Lerp(engineAudio.volume, targetVol, 1f - Mathf.Exp(-8f * dt));
     }
