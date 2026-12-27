@@ -355,7 +355,8 @@ public static class BuildWebGL
             File.WriteAllText(StatusPath, "BUILDING_LOCAL_TEST");
             Debug.Log("[BuildWebGL] Configuring Endless In Sea Local WebGL Test Build...");
 
-            // Ensure Steering Wheel CV (native + WebGL) is configured in GameScene
+            // Ensure high-res sea plane mesh (in-place GUID preserved) & Steering Wheel CV in GameScene
+            CurvedSeaWorldSetup.EnsureHighResSeaPlaneMeshInPlace();
             EnsureDroneVisionInScene();
 
             PlayerSettings.productName = "Endless In Sea";

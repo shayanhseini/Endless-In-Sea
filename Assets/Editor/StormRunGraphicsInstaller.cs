@@ -173,7 +173,7 @@ public static class StormRunGraphicsInstaller
             GameObject skirt = GameObject.CreatePrimitive(PrimitiveType.Plane);
             skirt.name = "InfiniteHorizonOceanSkirt";
             skirt.transform.SetParent(horiz.transform, false);
-            skirt.transform.localPosition = new Vector3(0f, -0.44f, 1100f);
+            skirt.transform.localPosition = new Vector3(0f, -1.25f, 1100f);
             skirt.transform.localRotation = Quaternion.identity;
             skirt.transform.localScale = new Vector3(480f, 1f, 320f);
             Collider col = skirt.GetComponent<Collider>();

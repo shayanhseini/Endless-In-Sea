@@ -253,7 +253,7 @@ Shader "EndlessInSea/URP Curved Persian Gulf Water"
                 float3 sw = EvalStormSwell(float2(origWS.x, sCoord), swellTime);
                 float displacedY = sw.x * distAtten * _WaveSwellScale;
                 float2 swellSlope = sw.yz * distAtten * _WaveSwellScale;
-                float crestNorm = saturate((sw.x / 0.58) * 0.5 + 0.5);
+                float crestNorm = lerp(0.5, saturate((sw.x / 0.58) * 0.5 + 0.5), _WaveSwellScale);
 
                 curvedWS.y += displacedY;
 

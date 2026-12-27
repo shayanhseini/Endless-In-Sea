@@ -127,18 +127,51 @@ public static class CurvedSeaWorldSetup
     // 2. Procedural Subdivided Sea Plane (10x10 drop-in replacement for Unity Plane)
     // =========================================================================
 
-    private static Mesh CreateOrLoadSubdividedSeaPlane(string path, int segX, int segZ)
+    /// <summary>
+    /// Upgrades SeaPlane_Curvable.asset IN-PLACE (preserving its exact asset GUID so GameScene & Chunk.prefab
+    /// immediately inherit it) to a smooth 64x48 center-concentrated mesh, eliminating coarse wave triangles.
+    /// </summary>
+    public static void EnsureHighResSeaPlaneMeshInPlace()
     {
-        Mesh mesh = new Mesh { name = "SeaPlane_Curvable" };
+        string path = $"{MeshFolder}/SeaPlane_Curvable.asset";
+        Mesh existing = AssetDatabase.LoadAssetAtPath<Mesh>(path);
+        const int segX = 64;
+        const int segZ = 48;
+        int expectedVerts = (segX + 1) * (segZ + 1);
+        if (existing != null && existing.vertexCount == expectedVerts)
+            return;
 
+        BuildSubdividedSeaPlaneData(segX, segZ, out Vector3[] verts, out Vector3[] normals, out Vector2[] uvs, out int[] tris);
+
+        if (existing != null)
+        {
+            existing.Clear();
+            existing.vertices = verts;
+            existing.normals = normals;
+            existing.uv = uvs;
+            existing.triangles = tris;
+            existing.bounds = new Bounds(Vector3.zero, new Vector3(40f, 10f, 20f));
+            EditorUtility.SetDirty(existing);
+            AssetDatabase.SaveAssets();
+            Debug.Log($"[CurvedSeaWorld] Upgraded SeaPlane_Curvable.asset in-place to {segX}x{segZ} ({expectedVerts} verts) preserving GUID.");
+        }
+        else
+        {
+            CreateOrLoadSubdividedSeaPlane(path, segX, segZ);
+        }
+    }
+
+    private static void BuildSubdividedSeaPlaneData(int segX, int segZ, out Vector3[] verts, out Vector3[] normals, out Vector2[] uvs, out int[] tris)
+    {
         int vertsX = segX + 1;
         int vertsZ = segZ + 1;
-        Vector3[] verts = new Vector3[vertsX * vertsZ];
-        Vector3[] normals = new Vector3[vertsX * vertsZ];
-        Vector2[] uvs = new Vector2[vertsX * vertsZ];
-        int[] tris = new int[segX * segZ * 6];
+        verts = new Vector3[vertsX * vertsZ];
+        normals = new Vector3[vertsX * vertsZ];
+        uvs = new Vector2[vertsX * vertsZ];
+        tris = new int[segX * segZ * 6];
 
-        // Match Unity built-in Plane footprint (-5..+5 on X and Z)
+        // Match Unity built-in Plane footprint (-5..+5 on X and Z), concentrating X density
+        // near the playable sea-lane center so waves around the boat stay silky-smooth.
         int vIdx = 0;
         for (int z = 0; z < vertsZ; z++)
         {
@@ -147,10 +180,12 @@ public static class CurvedSeaWorldSetup
             for (int x = 0; x < vertsX; x++)
             {
                 float tx = x / (float)segX;
-                float px = Mathf.Lerp(-5f, 5f, tx);
+                float sx = tx * 2f - 1f; // -1..+1
+                float shapedX = Mathf.Sign(sx) * (0.20f * Mathf.Abs(sx) + 0.80f * sx * sx);
+                float px = shapedX * 5f;
                 verts[vIdx] = new Vector3(px, 0f, pz);
                 normals[vIdx] = Vector3.up;
-                uvs[vIdx] = new Vector2(tx, tz);
+                uvs[vIdx] = new Vector2((shapedX + 1f) * 0.5f, tz);
                 vIdx++;
             }
         }
@@ -174,6 +209,12 @@ public static class CurvedSeaWorldSetup
                 tris[tIdx++] = br;
             }
         }
+    }
+
+    private static Mesh CreateOrLoadSubdividedSeaPlane(string path, int segX, int segZ)
+    {
+        Mesh mesh = new Mesh { name = "SeaPlane_Curvable" };
+        BuildSubdividedSeaPlaneData(segX, segZ, out Vector3[] verts, out Vector3[] normals, out Vector2[] uvs, out int[] tris);
 
         mesh.vertices = verts;
         mesh.normals = normals;

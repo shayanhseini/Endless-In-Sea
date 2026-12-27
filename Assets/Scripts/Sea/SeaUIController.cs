@@ -514,8 +514,21 @@ public class SeaUIController : MonoBehaviour
         rt.anchorMin = lrt.anchorMin;
         rt.anchorMax = lrt.anchorMax;
         rt.pivot = lrt.pivot;
-        rt.anchoredPosition = lrt.anchoredPosition + new Vector2(0f, lrt.sizeDelta.y + 12f);
-        rt.sizeDelta = new Vector2(Mathf.Max(260f, lrt.sizeDelta.x), 42f);
+
+        float pillY = lrt.anchoredPosition.y + lrt.sizeDelta.y + 12f;
+        float pillW = Mathf.Max(260f, lrt.sizeDelta.x);
+        Transform weatherGroup = parent.Find("WeatherSelectorGroup");
+        if (weatherGroup != null)
+        {
+            RectTransform wrt = weatherGroup.GetComponent<RectTransform>();
+            if (wrt != null)
+            {
+                pillY = Mathf.Max(pillY, wrt.anchoredPosition.y + wrt.sizeDelta.y + 14f);
+                pillW = Mathf.Max(pillW, wrt.sizeDelta.x);
+            }
+        }
+        rt.anchoredPosition = new Vector2(lrt.anchoredPosition.x, pillY);
+        rt.sizeDelta = new Vector2(pillW, 42f);
 
         Image bg = cvAutoStartPill.GetComponent<Image>();
         bg.color = new Color(0.05f, 0.14f, 0.22f, 0.92f);
@@ -730,7 +743,7 @@ public class SeaUIController : MonoBehaviour
             }
 
             int secLeft = Mathf.Max(1, Mathf.CeilToInt(startMenuAutoStartRemaining));
-            string msg = $"شروع خودکار ماموریت ({secLeft})";
+            string msg = $"شروع خودکار تا {secLeft} ثانیه";
             if (secLeft != lastCvCountdownSec || msg != lastCvStartLabel)
             {
                 lastCvCountdownSec = secLeft;
@@ -794,7 +807,7 @@ public class SeaUIController : MonoBehaviour
                 frt.anchorMin = new Vector2(1f - ratio, 0f);
                 frt.anchorMax = Vector2.one;
             }
-            string msg = $"بازگشت به منوی شروع تا {secLeft} ثانیه...";
+            string msg = $"بازگشت به منوی شروع تا {secLeft} ثانیه";
             if (msg != lastEndKioskMsg && endKioskLabel != null)
             {
                 lastEndKioskMsg = msg;
@@ -1203,7 +1216,7 @@ public class SeaUIController : MonoBehaviour
             return;
         }
 
-        string winToast = $"ماموریت موفق! ({SeaLeaderboardManager.FormatTime(elapsed)}) · بازگشت به منو...";
+        string winToast = $"ماموریت موفق! زمان {SeaLeaderboardManager.FormatTime(elapsed)} · بازگشت به منو";
         SeaCombatHUDFeedback.ShowFloatingToast(winToast, SignalYellow, 2.85f);
         StartCoroutine(ReturnToMenuAfterDelayRoutine(kioskVictoryAutoReturnSeconds));
     }

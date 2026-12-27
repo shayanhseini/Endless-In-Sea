@@ -146,14 +146,23 @@ public class PersianGulfHorizonManager : MonoBehaviour
     }
 
     /// <summary>
-    /// Creates a seamless 4800m x 3200m ocean skirt anchored to the horizon root at y = -0.44m
-    /// (strictly below near wave troughs so it NEVER z-fights, while extending the Persian Gulf ocean
-    /// uninterrupted far beyond the Final Naval Carrier all the way to the sky horizon!).
+    /// Creates (or validates) a seamless 4800m x 3200m ocean skirt anchored to the horizon root at y = -1.25m
+    /// (strictly below the deepest 5-band wave trough at -0.55m so it NEVER pokes through or z-fights,
+    /// while extending the Persian Gulf ocean uninterrupted far beyond the Final Naval Carrier to the sky horizon!).
     /// </summary>
     private void EnsureInfiniteOceanHorizon()
     {
-        if (transform.Find("InfiniteHorizonOceanSkirt") != null)
+        Transform existingSkirt = transform.Find("InfiniteHorizonOceanSkirt");
+        if (existingSkirt != null)
+        {
+            Vector3 lp = existingSkirt.localPosition;
+            if (lp.y > -1.20f)
+            {
+                lp.y = -1.25f;
+                existingSkirt.localPosition = lp;
+            }
             return;
+        }
 
         // Grab the active Persian Gulf ocean material from any WaterSurface in the scene
         Material sourceWaterMat = null;
@@ -181,7 +190,7 @@ public class PersianGulfHorizonManager : MonoBehaviour
         skirt.name = "InfiniteHorizonOceanSkirt";
         skirt.transform.SetParent(transform, false);
         // Plane default size is 10x10 -> scale (480, 1, 320) = 4800m wide x 3200m deep, centered 1100m ahead (-500..+2700m)
-        skirt.transform.localPosition = new Vector3(0f, -0.44f, 1100f);
+        skirt.transform.localPosition = new Vector3(0f, -1.25f, 1100f);
         skirt.transform.localRotation = Quaternion.identity;
         skirt.transform.localScale = new Vector3(480f, 1f, 320f);
 
