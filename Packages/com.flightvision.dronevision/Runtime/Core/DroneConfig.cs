@@ -56,10 +56,10 @@ namespace DroneVision.Core
         public double leadMs = 30;
         public double maxLead = 0.15;
         public double widthTauS = 1.0;
-        // body quality gates (exact Shahed Drone tolerances)
+        // body quality gates (balanced for instant player response while rejecting sideways passersby)
         public double minVisibility = 0.5;
         public double hipVisibility = 0.5;
-        public double minFacing = 0.35;
+        public double minFacing = 0.38;
         public double minScale = 0.06;
         // resting tilt (people and cameras are not level), learned slowly after the lock
         // Tightened limit prevents holding a mild tilt from rebounding into the opposite turn
@@ -72,26 +72,26 @@ namespace DroneVision.Core
         /// <summary>A LOCKED player may be hidden this long without losing the lock.</summary>
         public double lockGraceMs = 1000;
         /// <summary>Gone this long = a new visitor; until then a returning player is recognised.</summary>
-        public double resetMs = 2500;
+        public double resetMs = 2200;
         public double filterResetGapMs = 200;
         public bool invert = false;
 
-        // crowd / operator tracking (exact Shahed Drone defaults: works reliably at any distance)
-        public double stageZone = 0.80;
-        public double minOperatorScale = 0.04;
-        public bool strictForegroundGate = false;
+        // exhibition single-player foreground lock (combines Shahed steering accuracy with 7-layer crowd protection)
+        public double stageZone = 0.50;
+        public double minOperatorScale = 0.135;
+        public bool strictForegroundGate = true;
         public double foregroundDominanceRatio = 0.78;
-        public double acquireConfirmMs = 0;
-        public double intentHandsBoost = 1.0;
-        public double antiBackgroundScaleRatio = 0.60;
-        public double handsContinuityBonus = 0.0;
-        public double jumpBase = 0.8;
-        public double jumpPerSec = 3.0;
-        public double scaleMin = 0.6;
-        public double scaleMax = 1.65;
-        public double colorWeight = 3.0;
-        public double colorVeto = 0.18;
-        public double reacquireMs = 1000;
+        public double acquireConfirmMs = 220;
+        public double intentHandsBoost = 1.18;
+        public double antiBackgroundScaleRatio = 0.78;
+        public double handsContinuityBonus = 0.24;
+        public double jumpBase = 0.62;
+        public double jumpPerSec = 2.2;
+        public double scaleMin = 0.72;
+        public double scaleMax = 1.40;
+        public double colorWeight = 3.8;
+        public double colorVeto = 0.16;
+        public double reacquireMs = 950;
 
         public DroneConfig Clone()
         {

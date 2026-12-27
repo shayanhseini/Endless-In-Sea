@@ -50,16 +50,16 @@ let feed = null;
 let view = null;
 let pendingCmd = 0; // bit 1 = Recalibrate / reset player lock from browser hotkey
 // Live exhibition booth calibration overrides (persisted in localStorage, editable via Alt+[ ] / Alt+- = / URL params)
-// Defaults match Shahed Drone (stageZone=0.80, minSize=0.04) so steering wheel detection works cleanly at any distance.
-const BOOTH_ZONE_KEY = 'dronevision.boothZone.v2';
-const BOOTH_MINSIZE_KEY = 'dronevision.boothMinSize.v2';
-const booth = { zone: 0.80, minSize: 0.04, defaultZone: 0.80, defaultMinSize: 0.04 };
+// Versioned (.v3) so exhibition single-player foreground lock defaults (zone=0.50, minSize=0.135) apply cleanly immediately.
+const BOOTH_ZONE_KEY = 'dronevision.boothZone.v3';
+const BOOTH_MINSIZE_KEY = 'dronevision.boothMinSize.v3';
+const booth = { zone: 0.50, minSize: 0.135, defaultZone: 0.50, defaultMinSize: 0.135 };
 // what C# decided on the last frame (drives the drawing only)
 const ui = { op: -1, phase: 'searching', progress: 0, hint: 0, side: 0, vert: 0, held: false, keys: 0, lockedAt: 0, rev: 0 };
 
 function loadBoothConfig(cfg) {
-  const defZone = typeof cfg.stageZone === 'number' && cfg.stageZone >= 0.25 ? cfg.stageZone : 0.80;
-  const defMin = typeof cfg.minPlayerSize === 'number' && cfg.minPlayerSize >= 0.02 ? cfg.minPlayerSize : 0.04;
+  const defZone = typeof cfg.stageZone === 'number' && cfg.stageZone >= 0.25 ? cfg.stageZone : 0.50;
+  const defMin = typeof cfg.minPlayerSize === 'number' && cfg.minPlayerSize >= 0.02 ? cfg.minPlayerSize : 0.135;
   booth.defaultZone = defZone;
   booth.defaultMinSize = defMin;
 
@@ -220,7 +220,7 @@ function draw(v, now) {
   const ctx = v.ctx;
   ctx.clearRect(0, 0, v.canvas.width, v.canvas.height);
   const hasBystanders = feed.poses && feed.poses.length > 1;
-  if (booth.zone < 0.72) {
+  if (booth.zone < 0.78) {
     if (ui.phase === 'searching') {
       drawStageZone(ctx, booth.zone, false);
     } else if (hasBystanders) {
@@ -310,10 +310,10 @@ const api = {
     const urlModel = new URLSearchParams(location.search).get('model');
     const chosenModel = (urlModel === 'full' || urlModel === 'lite') ? urlModel : (cfg.model === 'full' ? 'full' : 'lite');
     feed = new VisionFeed({
-      model: chosenModel,                              // lite: exact Shahed Drone tuning (fast, accurate CPU worker)
+      model: chosenModel,                              // lite: fast CPU worker, 256px direct input
       delegate: cfg.delegate || 'CPU',                 // CPU on desktops (never fights Unity WebGL GPU)
-      numPoses: cfg.numPoses || 1, maxFps: cfg.maxFps || 15, video: view.video,
-      width: cfg.width || 320, height: cfg.height || 240, fps: 16,
+      numPoses: cfg.numPoses || 3, maxFps: cfg.maxFps || 18, adaptive: true, video: view.video,
+      width: cfg.width || 320, height: cfg.height || 240, fps: 20,
     });
     window.DroneVisionFeed = feed; // for debugging from the console
     const ok = await feed.start();

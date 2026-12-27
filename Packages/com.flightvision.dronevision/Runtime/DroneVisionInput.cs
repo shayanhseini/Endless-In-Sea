@@ -60,10 +60,10 @@ namespace DroneVision
         public string model = "lite";
         [Tooltip("CPU (default for WebGL 3D so pose inference in worker never fights Unity WebGL GPU) · auto · GPU")]
         public string modelDelegate = "CPU";
-        [Tooltip("People the model looks for. 1 (default, exact Shahed Drone tuning): MediaPipe tracks the active player smoothly without re-scanning the whole frame every frame.")]
-        [Range(1, 3)] public int numPoses = 1;
+        [Tooltip("People the model looks for. 3 = Exhibition Crowd Mode (detects up to 3 people so OperatorTracker locks strictly onto the closest foreground player and ignores bystanders).")]
+        [Range(1, 3)] public int numPoses = 3;
         [Tooltip("Max model runs per second")]
-        [Range(10, 30)] public int maxFps = 15;
+        [Range(10, 30)] public int maxFps = 18;
         [Tooltip("Delay camera/model startup so MediaPipe warm-up does not compete with the first Unity frames")]
         [Range(0f, 5f)] public float startupDelaySeconds = 0.5f;
         [Tooltip("Camera format asked of the browser (320x240 feeds 256px pose inference directly without starving WebGL)")]
@@ -113,16 +113,16 @@ namespace DroneVision
         public bool invert = false;
 
         [Header("Crowd / Exhibition Lock")]
-        [Tooltip("A new player is only accepted inside this central band of the image (fraction of its width)")]
-        [Range(0.28f, 1.0f)] public float stageZone = 0.80f;
-        [Tooltip("Minimum shoulder width (fraction of frame width) when separating multiple people in a crowd")]
-        [Range(0.02f, 0.30f)] public float minPlayerSize = 0.04f;
-        [Tooltip("When false (default, exact Shahed Drone behavior), a lone player at any camera distance is always accepted")]
-        public bool strictForegroundGate = false;
+        [Tooltip("A new player is only accepted inside this central podium band of the image (fraction of its width)")]
+        [Range(0.28f, 1.0f)] public float stageZone = 0.50f;
+        [Tooltip("Minimum foreground shoulder width (fraction of frame width) to ignore distant hallway passersby")]
+        [Range(0.02f, 0.30f)] public float minPlayerSize = 0.135f;
+        [Tooltip("Always enforce minPlayerSize even for a lone distant hallway passerby (recommended for exhibitions)")]
+        public bool strictForegroundGate = true;
         [Tooltip("Hard-reject any podium candidate smaller than this fraction of the closest foreground visitor")]
         [Range(0.55f, 0.95f)] public float foregroundDominanceRatio = 0.78f;
-        [Tooltip("How long (ms) a new visitor must remain stably inside the podium before locking (0 = instant, exact Shahed Drone)")]
-        [Range(0f, 1000f)] public float acquireConfirmMs = 0f;
+        [Tooltip("How long (ms) a new visitor must remain stably inside the podium before locking (rejects quick walk-bys)")]
+        [Range(0f, 1000f)] public float acquireConfirmMs = 220f;
 
         [Header("Keys (as the PC app: D / A / W / S, held while in the zone)")]
         public KeyCode keyRight = KeyCode.D;

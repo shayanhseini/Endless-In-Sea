@@ -616,23 +616,24 @@ public static class BuildWebGL
                 Debug.Log("[BuildWebGL] Added SeaWebcamWheelTracker to DroneVision GameObject.");
             }
 
-            // Exact Shahed Drone CV pipeline defaults adapted for Steering Wheel ("فرمون"):
-            // lite model on CPU worker, 320x240 -> 256px direct input, numPoses=1 for fast rock-solid single-player tracking!
+            // Best-of-both-worlds Exhibition Steering-Wheel CV:
+            // - Fast Shahed Drone pipeline (lite CPU worker, 320x240 -> 256px direct input, wrist-height roll + L/R swap guard)
+            // - 7-Layer Exhibition Single-Player Foreground Lock (numPoses=3, Pose NMS, foreground dominance, crowd template freeze)
             var vision = existing.GetComponent<DroneVision.DroneVisionInput>();
             vision.cameraWidth = 320;
             vision.cameraHeight = 240;
             vision.model = "lite";
             vision.modelDelegate = "CPU";
-            vision.maxFps = 15;
+            vision.maxFps = 18;
             vision.startupDelaySeconds = 0.5f;
-            vision.numPoses = 1;
+            vision.numPoses = 3;
 
-            // Forgiving Shahed Drone framing & distance tolerances (works accurately from desk, room, OR TV distance)
-            vision.stageZone = 0.80f;
-            vision.minPlayerSize = 0.04f;
-            vision.strictForegroundGate = false;
+            // Exhibition podium & foreground depth dominance gate (ignores bystanders & hallway walkers; live-tunable via Alt+[/] & Alt+-/=)
+            vision.stageZone = 0.50f;
+            vision.minPlayerSize = 0.135f;
+            vision.strictForegroundGate = true;
             vision.foregroundDominanceRatio = 0.78f;
-            vision.acquireConfirmMs = 0f;
+            vision.acquireConfirmMs = 220f;
 
             // Steering wheel mode settings (Shahed Drone wrist-height difference calibrated for steering wheel span)
             vision.steeringWheelMode = true;

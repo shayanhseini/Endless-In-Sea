@@ -54,9 +54,9 @@ export class VisionFeed {
    */
   constructor(o = {}) {
     this.opts = {
-      model: 'lite', delegate: 'CPU', numPoses: 1, adaptive: false, worker: 'auto', maxFps: 15,
+      model: 'lite', delegate: 'CPU', numPoses: 3, adaptive: true, worker: 'auto', maxFps: 18,
       exposure: true,
-      width: 320, height: 240, fps: 16,
+      width: 320, height: 240, fps: 20,
       assetsBase: new URL('../vendor/', import.meta.url).href,
       ...o,
     };

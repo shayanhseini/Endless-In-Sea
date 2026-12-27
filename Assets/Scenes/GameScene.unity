@@ -34908,8 +34908,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: DroneVision.Runtime::DroneVision.DroneVisionInput
   model: lite
   modelDelegate: CPU
-  numPoses: 1
-  maxFps: 15
+  numPoses: 3
+  maxFps: 18
   startupDelaySeconds: 0.5
   cameraWidth: 320
   cameraHeight: 240
@@ -34932,11 +34932,11 @@ MonoBehaviour:
   lockGraceMs: 1000
   holdLine: 0.9
   invert: 0
-  stageZone: 0.8
-  minPlayerSize: 0.04
-  strictForegroundGate: 0
+  stageZone: 0.5
+  minPlayerSize: 0.135
+  strictForegroundGate: 1
   foregroundDominanceRatio: 0.78
-  acquireConfirmMs: 0
+  acquireConfirmMs: 220
   keyRight: 100
   keyLeft: 97
   keyUp: 119
