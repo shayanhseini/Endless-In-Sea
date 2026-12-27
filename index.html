@@ -318,8 +318,8 @@
     </div>
   </div>
 
-  <script type="module" src="dronevision/unity-bridge.js?v=0.2.2612271507"></script>
-  <script src="Build/52ab978d5cca45643500a92ad9c7b2ea.loader.js?v=0.2.2612271507"></script>
+  <script type="module" src="dronevision/unity-bridge.js?v=0.2.2612272030"></script>
+  <script src="Build/90cc0ac3d5a9d7d333e5b07014c0c5d7.loader.js?v=0.2.2612272030"></script>
   <script>
     (function () {
       var canvas = document.getElementById('unity-canvas');
@@ -354,13 +354,13 @@
       var dpr = Math.max(1.0, Math.min(rawDpr, 1920 / Math.max(1, screenW), 1.25));
 
       createUnityInstance(canvas, {
-        dataUrl: "Build/6f078db28ca502c6bc87e76b66aa2cba.data.unityweb",
+        dataUrl: "Build/3d52a49183ee856a477008ea85f77eb0.data.unityweb",
         frameworkUrl: "Build/ec7edf9e7258177ae924614acd42a7f3.framework.js.unityweb",
-        codeUrl: "Build/e37c403d53f5bc76851cd28a6ec64da4.wasm.unityweb",
+        codeUrl: "Build/83e9059593e167ab038d76dd3407a725.wasm.unityweb",
         streamingAssetsUrl: "StreamingAssets",
         companyName: "ShayanHsseini",
         productName: "Endless In Sea",
-        productVersion: "0.2.2612271507",
+        productVersion: "0.2.2612272030",
         devicePixelRatio: dpr
       }, function (progress) {
         var pct = Math.min(100, Math.max(0, Math.round(progress * 100)));
