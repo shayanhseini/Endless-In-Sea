@@ -35,10 +35,12 @@ public class SeaDynamicAudioController : MonoBehaviour
     [SerializeField] private AudioClip targetLockPingClip;
 
     private AudioSource engineSource;
+    private AudioSource throttleRevSource;
     private AudioSource seaRushSource;
     private AudioSource shieldHumSource;
     private AudioSource sfxSource;
 
+    private AudioClip throttleOverdriveClip;
     private AudioClip countdownTickNormalClip;
     private AudioClip countdownTickUrgentClip;
     private AudioClip nearMissClip;
@@ -95,6 +97,8 @@ public class SeaDynamicAudioController : MonoBehaviour
     private void OnDisable()
     {
         VesselSelectionManager.VesselChanged -= HandleVesselChanged;
+        if (throttleRevSource != null)
+            throttleRevSource.volume = 0f;
     }
 
     private void OnDestroy()
@@ -163,14 +167,19 @@ public class SeaDynamicAudioController : MonoBehaviour
         victoryStingClip = RegisterSynth(SynthesizeVictorySting());
         defeatStingClip = RegisterSynth(SynthesizeDefeatSting());
         rocketLaunchClip = RegisterSynth(SynthesizeRocketLaunch());
+        throttleOverdriveClip = RegisterSynth(SynthesizeThrottleOverdriveLoop(2.0f));
 
         engineSource = CreateSource("EngineLoop", loop: true, volume: 0.44f, priority: 40);
+        throttleRevSource = CreateSource("ThrottleRevLayer", loop: true, volume: 0f, priority: 48);
         seaRushSource = CreateSource("SeaRushLoop", loop: true, volume: 0.12f, priority: 100);
         shieldHumSource = CreateSource("ShieldHumLoop", loop: true, volume: 0f, priority: 105);
         sfxSource = CreateSource("SeaSfxOneShot", loop: false, volume: 0.90f, priority: 60);
 
         currentAudioVessel = VesselSelectionManager.SelectedVessel;
         ApplyVesselEngineClip(currentAudioVessel);
+
+        throttleRevSource.clip = throttleOverdriveClip;
+        throttleRevSource.Play();
 
         seaRushSource.clip = seaRushClip;
         seaRushSource.Play();
@@ -260,6 +269,8 @@ public class SeaDynamicAudioController : MonoBehaviour
         {
             float fade = Time.unscaledDeltaTime * 3.0f;
             engineSource.volume = Mathf.MoveTowards(engineSource.volume, 0f, fade);
+            if (throttleRevSource != null)
+                throttleRevSource.volume = Mathf.MoveTowards(throttleRevSource.volume, 0f, fade);
             seaRushSource.volume = Mathf.MoveTowards(seaRushSource.volume, 0f, fade);
             if (shieldHumSource != null)
                 shieldHumSource.volume = Mathf.MoveTowards(shieldHumSource.volume, 0f, fade);
@@ -269,6 +280,8 @@ public class SeaDynamicAudioController : MonoBehaviour
         // WebGL autoplay unlock recovery: ensure continuous loops resume once user interacts
         if (engineSource.clip != null && !engineSource.isPlaying)
             engineSource.Play();
+        if (throttleRevSource != null && throttleRevSource.clip != null && !throttleRevSource.isPlaying)
+            throttleRevSource.Play();
         if (seaRushSource.clip != null && !seaRushSource.isPlaying)
             seaRushSource.Play();
         if (shieldHumSource != null && shieldHumSource.clip != null && !shieldHumSource.isPlaying)
@@ -288,11 +301,12 @@ public class SeaDynamicAudioController : MonoBehaviour
 
         float speedNorm = isPlaying ? Mathf.Clamp01(worldMovement.WorldSpeed / 22f) : 0f;
         float steerLoad = (isPlaying && planeController != null) ? Mathf.Abs(planeController.Input.x) : 0f;
+        float throttle = (isPlaying && planeController != null) ? planeController.CurrentThrottle : 0f;
 
         float dt = Time.deltaTime;
         float smooth = 1f - Mathf.Exp(-6.5f * dt);
 
-        // 1. Clean, Loud, Distinct Real Vessel Engine Acoustics (4 vessels tailored via pitchBias + turbine vs motor):
+        // 1. Clean, Loud, Distinct Real Vessel Engine Acoustics + Proportional Steering-Wheel Throttle Rev:
         float targetEnginePitch;
         float targetEngineVol;
         if (!isPlaying)
@@ -302,26 +316,35 @@ public class SeaDynamicAudioController : MonoBehaviour
         }
         else if (isUsv)
         {
-            targetEnginePitch = Mathf.Lerp(0.92f, 1.22f, speedNorm) + pitchBias + steerLoad * 0.05f + (isBoosting ? 0.14f : 0f);
-            targetEngineVol = Mathf.Clamp01(0.68f + speedNorm * 0.14f + steerLoad * 0.04f + (isBoosting ? 0.08f : 0f));
+            targetEnginePitch = Mathf.Lerp(0.92f, 1.22f, speedNorm) + pitchBias + steerLoad * 0.05f + throttle * 0.19f + (isBoosting ? 0.14f : 0f);
+            targetEngineVol = Mathf.Clamp01(0.68f + speedNorm * 0.14f + steerLoad * 0.04f + throttle * 0.11f + (isBoosting ? 0.08f : 0f));
         }
         else
         {
-            targetEnginePitch = Mathf.Lerp(0.74f, 1.12f, speedNorm) + pitchBias + steerLoad * 0.12f + (isBoosting ? 0.18f : 0f);
-            targetEngineVol = Mathf.Clamp01(0.70f + speedNorm * 0.14f + steerLoad * 0.05f + (isBoosting ? 0.08f : 0f));
+            targetEnginePitch = Mathf.Lerp(0.74f, 1.12f, speedNorm) + pitchBias + steerLoad * 0.12f + throttle * 0.25f + (isBoosting ? 0.18f : 0f);
+            targetEngineVol = Mathf.Clamp01(0.70f + speedNorm * 0.14f + steerLoad * 0.05f + throttle * 0.13f + (isBoosting ? 0.08f : 0f));
         }
 
         float slowMoPitchScale = Mathf.Lerp(0.76f, 1.0f, Mathf.Clamp01(Time.timeScale));
-        float engineSmooth = 1f - Mathf.Exp((isUsv ? -5.2f : -8.0f) * Time.unscaledDeltaTime);
+        float engineSmooth = 1f - Mathf.Exp((isUsv ? -5.8f : -8.5f) * Time.unscaledDeltaTime);
         engineSource.pitch = Mathf.Lerp(engineSource.pitch, targetEnginePitch * slowMoPitchScale, engineSmooth);
         engineSource.volume = Mathf.Lerp(engineSource.volume, targetEngineVol, smooth);
 
+        // 1b. Harmonic Throttle Overdrive Layer (genuinely shifts engine timbre into a throaty high-RPM growl as wheel widens!)
+        if (throttleRevSource != null)
+        {
+            float targetRevVol = isPlaying ? (throttle * (isUsv ? 0.28f : 0.36f)) : 0f;
+            float targetRevPitch = ((isUsv ? 1.02f : 0.86f) + pitchBias * 0.5f + throttle * (isUsv ? 0.42f : 0.52f)) * slowMoPitchScale;
+            throttleRevSource.volume = Mathf.Lerp(throttleRevSource.volume, targetRevVol, engineSmooth);
+            throttleRevSource.pitch = Mathf.Lerp(throttleRevSource.pitch, targetRevPitch, engineSmooth);
+        }
+
         // 2. Real ocean surf & hull-rush ambience (subtle, never masks engine or music)
         float targetSeaVol = isPlaying
-            ? ((isUsv ? 0.14f : 0.18f) + speedNorm * (isUsv ? 0.10f : 0.14f) + steerLoad * (isUsv ? 0.03f : 0.07f) + (isBoosting ? 0.05f : 0f))
+            ? ((isUsv ? 0.14f : 0.18f) + speedNorm * (isUsv ? 0.10f : 0.14f) + steerLoad * (isUsv ? 0.03f : 0.07f) + throttle * 0.09f + (isBoosting ? 0.05f : 0f))
             : 0.10f;
         float targetSeaPitch = isPlaying
-            ? ((isUsv ? 0.96f : 0.88f) + speedNorm * 0.26f + steerLoad * (isUsv ? 0.06f : 0.12f))
+            ? ((isUsv ? 0.96f : 0.88f) + speedNorm * 0.26f + steerLoad * (isUsv ? 0.06f : 0.12f) + throttle * 0.16f)
             : 0.86f;
 
         seaRushSource.volume = Mathf.Lerp(seaRushSource.volume, targetSeaVol, smooth);
@@ -791,6 +814,49 @@ public class SeaDynamicAudioController : MonoBehaviour
         }
 
         AudioClip clip = AudioClip.Create(isBoost ? "BoostExtend_Fallback" : "ShieldExtend_Fallback", n, 1, SampleRate, false);
+        clip.SetData(data, 0);
+        return clip;
+    }
+
+    private static AudioClip SynthesizeThrottleOverdriveLoop(float durationSec)
+    {
+        int n = Mathf.RoundToInt(SampleRate * durationSec);
+        float[] data = new float[n];
+        uint rng = 948271u;
+        float lp = 0f;
+
+        // Exact integer cycle counts over durationSec -> mathematically seamless loop with zero click!
+        const float f1 = 72f;   // Deep marine V8 / twin-outboard firing fundamental
+        const float f2 = 144f;  // 2nd harmonic muscular growl
+        const float f3 = 216f;  // 3rd harmonic throatiness
+        const float f4 = 360f;  // High-RPM supercharger / waterjet overtone
+
+        for (int i = 0; i < n; i++)
+        {
+            float t = i / (float)SampleRate;
+            float baseTone =
+                Mathf.Sin(2f * Mathf.PI * f1 * t) * 0.42f +
+                Mathf.Sin(2f * Mathf.PI * f2 * t) * 0.30f +
+                Mathf.Sin(2f * Mathf.PI * f3 * t) * 0.18f +
+                Mathf.Sin(2f * Mathf.PI * f4 * t) * 0.08f;
+
+            // Gentle soft-clip harmonic warmth + subtle exhaust air burble
+            float warmGrowl = (float)System.Math.Tanh(baseTone * 1.45f) * 0.72f;
+            float nSample = NextSignedNoise(ref rng);
+            lp += (nSample - lp) * 0.14f;
+            float pulse = 0.85f + 0.15f * Mathf.Sin(2f * Mathf.PI * 18f * t);
+            data[i] = Mathf.Clamp((warmGrowl + lp * 0.22f) * pulse, -0.92f, 0.92f);
+        }
+
+        // Crossfade seam edges for ultra-smooth looping
+        int fade = Mathf.Min(1024, n / 8);
+        for (int i = 0; i < fade; i++)
+        {
+            float a = i / (float)fade;
+            data[i] = Mathf.Lerp(data[n - fade + i], data[i], a);
+        }
+
+        AudioClip clip = AudioClip.Create("SeaThrottleOverdrive_PCM", n, 1, SampleRate, false);
         clip.SetData(data, 0);
         return clip;
     }

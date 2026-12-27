@@ -30,6 +30,10 @@ public class WorldMovementManager : MonoBehaviour
 
     public bool IsMovementEnabled { get; private set; }
 
+    [Header("Manual Steering-Wheel Throttle (Moderate Surge < Speed Boost)")]
+    [SerializeField] private float maxManualThrottleBonus = 0.28f;
+    public float ManualThrottle { get; private set; }
+
     // Smooth launch acceleration ramp (avoids startling first-time CV players) & Near-Miss mini-surge
     private float launchElapsed;
     private float launchRampDuration = 1.35f;
@@ -156,6 +160,7 @@ public class WorldMovementManager : MonoBehaviour
         launchElapsed = 0f;
         launchRampFactor = 0.34f;
         nearMissTimer = 0f;
+        ManualThrottle = 0f;
         strikeBrakeActive = false;
         strikeBrakeElapsed = 0f;
         strikeBrakeFactor = 1f;
@@ -172,6 +177,7 @@ public class WorldMovementManager : MonoBehaviour
     {
         IsMovementEnabled = false;
         nearMissTimer = 0f;
+        ManualThrottle = 0f;
         strikeBrakeActive = false;
         strikeBrakeFactor = 0f;
         WorldSpeed = 0f;
@@ -186,6 +192,7 @@ public class WorldMovementManager : MonoBehaviour
         strikeBrakeElapsed = 0f;
         strikeBrakeDuration = Mathf.Max(0.15f, duration);
         nearMissTimer = 0f;
+        ManualThrottle = 0f;
     }
 
     /// <summary>Immediately anchors world & Oil Tanker at exact zero speed so neither drifts closer at victory.</summary>
@@ -195,7 +202,20 @@ public class WorldMovementManager : MonoBehaviour
         strikeBrakeActive = false;
         strikeBrakeFactor = 0f;
         nearMissTimer = 0f;
+        ManualThrottle = 0f;
         WorldSpeed = 0f;
+    }
+
+    /// <summary>Sets proportional 0..1 boat throttle from widening the CV steering wheel (or holding W/Up).</summary>
+    public void SetManualThrottle(float throttle01)
+    {
+        float clamped = Mathf.Clamp01(throttle01);
+        if (Mathf.Abs(clamped - ManualThrottle) < 0.0005f)
+            return;
+
+        ManualThrottle = clamped;
+        if (IsMovementEnabled)
+            UpdateWorldSpeed();
     }
 
     public void TriggerNearMissSurge(float bonus = 0.20f, float duration = 0.90f)
@@ -287,10 +307,16 @@ public class WorldMovementManager : MonoBehaviour
             ? 1f + nearMissBonus * Mathf.Clamp01(nearMissTimer / Mathf.Max(0.05f, nearMissDuration))
             : 1f;
 
+        // Moderate proportional throttle surge (+28% max during cruise; gently attenuated during 1.9x Speed Boost
+        // so manual throttle feels distinct and responsive while always staying strictly below Speed Boost!)
+        float effectiveThrottleBonus = SpeedMultiplier > 1.25f ? maxManualThrottleBonus * 0.30f : maxManualThrottleBonus;
+        float throttleMult = 1f + ManualThrottle * effectiveThrottleBonus;
+
         WorldSpeed =
             BaseWorldSpeed *
             SpeedMultiplier *
             VesselSpeedMultiplier *
+            throttleMult *
             launchRampFactor *
             nearMissMult *
             strikeBrakeFactor;

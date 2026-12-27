@@ -35,6 +35,10 @@ namespace DroneVision.Core
         public double Pitch;
         /// <summary>Smoothed steering wheel angle in degrees (+ = clockwise / turn right, - = counter-clockwise / turn left).</summary>
         public double WheelAngleDeg;
+        /// <summary>Proportional boat throttle 0..1 driven by widening the steering wheel wrist span (0 in drone wings mode).</summary>
+        public double Throttle;
+        /// <summary>Filtered wrist-to-wrist distance in shoulder widths (steering wheel size).</summary>
+        public double WheelSpanRatio;
         /// <summary>Wrist height difference in shoulder widths (rest tilt removed).</summary>
         public double RawRoll;
         /// <summary>Mean wrist height above the shoulder line, in shoulder widths.</summary>
@@ -74,7 +78,7 @@ namespace DroneVision.Core
         public readonly DroneConfig Config;
         public readonly DroneState State = new DroneState();
 
-        private readonly OneEuroFilter _fRoll, _fLeft, _fRight;
+        private readonly OneEuroFilter _fRoll, _fLeft, _fRight, _fSpan;
         private bool _hasSeen;
         private double _lastSeen;
         private double _wRef;
@@ -100,6 +104,7 @@ namespace DroneVision.Core
             _fRoll = new OneEuroFilter(Config.minCutoff, Config.beta, Config.dCutoff);
             _fLeft = new OneEuroFilter(Config.minCutoff, Config.beta, Config.dCutoff);
             _fRight = new OneEuroFilter(Config.minCutoff, Config.beta, Config.dCutoff);
+            _fSpan = new OneEuroFilter(1.5, 1.0, Config.dCutoff);
         }
 
         /// <summary>Call after changing <see cref="Config"/> filter fields at runtime.</summary>
@@ -111,6 +116,7 @@ namespace DroneVision.Core
                 f.Beta = Config.beta;
                 f.DCutoff = Config.dCutoff;
             }
+            _fSpan.DCutoff = Config.dCutoff;
         }
 
         /// <summary>
@@ -131,6 +137,8 @@ namespace DroneVision.Core
             State.Roll = 0;
             State.Pitch = 0;
             State.WheelAngleDeg = 0;
+            State.Throttle = 0;
+            State.WheelSpanRatio = 0;
         }
 
         private void ResetFilters()
@@ -138,6 +146,7 @@ namespace DroneVision.Core
             _fRoll.Reset();
             _fLeft.Reset();
             _fRight.Reset();
+            _fSpan.Reset();
         }
 
         /// <summary>Forget the current visitor's resting tilt and lock.</summary>
@@ -169,6 +178,7 @@ namespace DroneVision.Core
         {
             DroneState s = State;
             s.Roll = 0; s.Pitch = 0; s.RawRoll = 0; s.RawPitch = 0; s.WheelAngleDeg = 0;
+            s.Throttle = 0; s.WheelSpanRatio = 0;
             s.Side = 0; s.Vert = 0;
             s.HandsHeld = false;
             _want[0] = 0; _want[1] = 0;
@@ -389,6 +399,28 @@ namespace DroneVision.Core
                 s.Roll = MathUtil.Clamp(f / Math.Max(0.1, full), -1.0, 1.0);
                 s.WheelAngleDeg = s.Roll * 45.0;
                 s.Pitch = cfg.steeringWheelMode ? 0.0 : MathUtil.Clamp(rawPitch / cfg.pitchFull, -1.0, 1.0);
+
+                // Proportional Steering-Wheel Throttle ("گاز دادن"):
+                // Euclidean wrist-to-wrist span in shoulder widths is rotation-invariant (turning the wheel
+                // left/right never drops throttle) and distance-invariant (same feel near or far from camera).
+                if (cfg.steeringWheelMode)
+                {
+                    double spanDx = (lw.X - rw.X) * frame.Aspect;
+                    double spanDy = (lw.Y - rw.Y);
+                    double rawSpan = MathUtil.Hypot(spanDx, spanDy) / Math.Max(0.05, _wRef);
+                    double fSpan = _fSpan.Apply(rawSpan, t);
+                    s.WheelSpanRatio = fSpan;
+
+                    double spanRange = Math.Max(0.25, cfg.wheelThrottleFullSpan - cfg.wheelThrottleStartSpan);
+                    double u = MathUtil.Clamp((fSpan - cfg.wheelThrottleStartSpan) / spanRange, 0.0, 1.0);
+                    // Smooth progressive curve (gentle deadzone exit, rich analog control across the whole range)
+                    s.Throttle = u * u * (3.0 - 2.0 * u);
+                }
+                else
+                {
+                    s.WheelSpanRatio = 0.0;
+                    s.Throttle = 0.0;
+                }
 
                 // Resting tilt drifts in slowly ONLY while centered and strictly below release threshold (zero rebound)
                 if (side == 0 && s.Locked && hadGrip && tMs - prevGrip <= cfg.filterResetGapMs)

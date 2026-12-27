@@ -11,8 +11,9 @@ export const FRAME_COLORS = { searching: 'rgba(255,255,255,0.85)', detected: '#f
 
 /**
  * Draws a sleek steering wheel (فرمون) centered between both tracked wrists.
+ * Widening wrist distance grows the wheel & sweeps a glowing throttle power arc around the rim!
  */
-function drawSteeringWheel(ctx, lw, rw, w, h, wheelColor, scale) {
+function drawSteeringWheel(ctx, lw, rw, ls, rs, w, h, wheelColor, scale) {
   // Spatial L/R wrist swap guard (matches DroneTracker.cs so the steering wheel graphic never flips upside-down)
   let lx = lw.x * w, ly = lw.y * h;
   let rx = rw.x * w, ry = rw.y * h;
@@ -26,21 +27,47 @@ function drawSteeringWheel(ctx, lw, rw, w, h, wheelColor, scale) {
   const vx = lx - rx;
   const vy = ly - ry;
   const dist = Math.hypot(vx, vy);
-  const radius = Math.max(scale * 0.11, Math.min(scale * 0.34, dist * 0.52));
+  const radius = Math.max(scale * 0.11, Math.min(scale * 0.44, dist * 0.52));
   const ang = Math.atan2(vy, vx);
+
+  // Match DroneTracker.cs scale-invariant wrist-span throttle (1.32 .. 2.25 shoulder widths)
+  let throttle = 0;
+  if (ls && rs) {
+    const sw = Math.hypot((ls.x - rs.x) * w, (ls.y - rs.y) * h);
+    if (sw > 4) {
+      const spanRatio = dist / sw;
+      const u = Math.max(0, Math.min(1, (spanRatio - 1.32) / (2.25 - 1.32)));
+      throttle = u * u * (3 - 2 * u);
+    }
+  }
 
   ctx.save();
   ctx.translate(cx, cy);
   ctx.rotate(ang);
 
+  const rimColor = throttle > 0.45 ? '#fbbf24' : wheelColor;
+
   // Outer steering wheel rim
   ctx.lineWidth = Math.max(4, scale * 0.018);
-  ctx.strokeStyle = wheelColor;
-  ctx.shadowColor = wheelColor;
-  ctx.shadowBlur = scale * 0.025;
+  ctx.strokeStyle = rimColor;
+  ctx.shadowColor = rimColor;
+  ctx.shadowBlur = scale * (0.025 + throttle * 0.030);
   ctx.beginPath();
   ctx.arc(0, 0, radius, 0, Math.PI * 2);
   ctx.stroke();
+
+  // Proportional outer throttle power arc (glows orange-gold as player widens the wheel to gas up!)
+  if (throttle > 0.03) {
+    const sweep = Math.PI * 1.45 * throttle;
+    const startA = -Math.PI * 0.5 - sweep * 0.5;
+    ctx.lineWidth = Math.max(4, scale * 0.016);
+    ctx.strokeStyle = throttle > 0.72 ? '#ff6b1a' : '#f59e0b';
+    ctx.shadowColor = '#f59e0b';
+    ctx.shadowBlur = scale * 0.035;
+    ctx.beginPath();
+    ctx.arc(0, 0, radius + Math.max(6, scale * 0.024), startA, startA + sweep);
+    ctx.stroke();
+  }
 
   // Three ergonomic spokes (left, right, bottom) + center hub
   ctx.shadowBlur = 0;
@@ -62,7 +89,7 @@ function drawSteeringWheel(ctx, lw, rw, w, h, wheelColor, scale) {
   ctx.stroke();
 
   // Center hub cap
-  ctx.fillStyle = wheelColor;
+  ctx.fillStyle = rimColor;
   ctx.beginPath();
   ctx.arc(0, 0, Math.max(5, radius * 0.18), 0, Math.PI * 2);
   ctx.fill();
@@ -113,7 +140,7 @@ export function drawOverlay(ctx, landmarks, state, { minVisibility = 0.5, handVi
 
   if (wheelMode) {
     if (lw && rw && state.held) {
-      drawSteeringWheel(ctx, lw, rw, w, h, color, scale);
+      drawSteeringWheel(ctx, lw, rw, ls, rs, w, h, color, scale);
     }
   } else {
     if (ls && rs && state.held) {

@@ -89,6 +89,10 @@ namespace DroneVision
         [Range(0.12f, 0.60f)] public float wheelRollEnter = 0.26f;
         [Tooltip("Wrist height difference (shoulder widths) that maps to full 100% steering (~42 deg wheel tilt)")]
         [Range(0.35f, 1.40f)] public float wheelRollFull = 0.78f;
+        [Tooltip("Wrist distance (in shoulder widths) where proportional boat throttle starts engaging")]
+        [Range(0.95f, 1.80f)] public float wheelThrottleStartSpan = 1.32f;
+        [Tooltip("Wrist distance (in shoulder widths) that gives 100% proportional boat throttle")]
+        [Range(1.60f, 3.00f)] public float wheelThrottleFullSpan = 2.25f;
         [Tooltip("Legacy degree field kept for scene compatibility")]
         [Range(2f, 20f)] public float wheelDeadzoneDeg = 7f;
         [Tooltip("Legacy degree field kept for scene compatibility")]
@@ -153,6 +157,10 @@ namespace DroneVision
         public float Roll { get; private set; }
         /// <summary>Smoothed steering wheel rotation angle in degrees (+ = right/clockwise).</summary>
         public float WheelAngleDeg { get; private set; }
+        /// <summary>Proportional boat throttle 0..1 driven by widening the steering wheel wrist span (0 unless locked & hands held in wheel mode).</summary>
+        public float Throttle { get; private set; }
+        /// <summary>Filtered wrist-to-wrist distance in shoulder widths.</summary>
+        public float WheelSpanRatio { get; private set; }
         /// <summary>Analog climb -1..1 (+ = up). 0 in steering-wheel mode.</summary>
         public float Pitch { get; private set; }
         /// <summary>-1 left / 0 / +1 right — the A / D key, only while locked and wings up.</summary>
@@ -452,6 +460,8 @@ namespace DroneVision
                 : s.Status == DroneStatus.Calibrating ? VisionStatus.Calibrating : VisionStatus.Searching);
             Roll = (float)s.Roll;
             WheelAngleDeg = (float)s.WheelAngleDeg;
+            WheelSpanRatio = (float)s.WheelSpanRatio;
+            Throttle = (s.Locked && s.HandsHeld && steeringWheelMode) ? Mathf.Clamp01((float)s.Throttle) : 0f;
             Pitch = (float)s.Pitch;
             Hint = s.Hint;
             Tracking = s.Tracking;
@@ -661,6 +671,8 @@ namespace DroneVision
                 Roll = 0f;
                 Pitch = 0f;
                 WheelAngleDeg = 0f;
+                Throttle = 0f;
+                WheelSpanRatio = 0f;
             }
 #if UNITY_WEBGL && !UNITY_EDITOR
             DroneVision_SetPaused(paused ? 1 : 0);
@@ -707,6 +719,8 @@ namespace DroneVision
             Horizontal = 0;
             Roll = 0f;
             WheelAngleDeg = 0f;
+            Throttle = 0f;
+            WheelSpanRatio = 0f;
 
 #if UNITY_WEBGL && !UNITY_EDITOR
             if (_started)
@@ -767,6 +781,8 @@ namespace DroneVision
             c.steeringWheelMode = steeringWheelMode;
             c.wheelRollEnter = wheelRollEnter;
             c.wheelRollFull = wheelRollFull;
+            c.wheelThrottleStartSpan = wheelThrottleStartSpan;
+            c.wheelThrottleFullSpan = wheelThrottleFullSpan;
             c.wheelDeadzoneDeg = wheelDeadzoneDeg;
             c.wheelEnterDeg = wheelEnterDeg;
             c.wheelFullDeg = wheelFullDeg;

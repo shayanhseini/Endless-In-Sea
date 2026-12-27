@@ -127,11 +127,19 @@ public class PlaneCameraController : MonoBehaviour
         targetPosition.x = currentFollowX;
         targetPosition.y += offsetY;
 
+        float throttle = (planeController != null && !isSpeedBoostFovActive) ? planeController.CurrentThrottle : 0f;
         if (isSpeedBoostFovActive)
         {
             float bt = Time.time * 26f;
             targetPosition.x += (Mathf.PerlinNoise(bt, 3.7f) - 0.5f) * 0.045f;
             targetPosition.y += (Mathf.PerlinNoise(9.2f, bt) - 0.5f) * 0.035f;
+        }
+        else if (throttle > 0.15f)
+        {
+            float tt = Time.time * 22f;
+            float vibe = (throttle - 0.15f) / 0.85f;
+            targetPosition.x += (Mathf.PerlinNoise(tt, 2.1f) - 0.5f) * 0.018f * vibe;
+            targetPosition.y += (Mathf.PerlinNoise(5.4f, tt) - 0.5f) * 0.014f * vibe;
         }
 
         if (shakeRemaining > 0f)
@@ -271,7 +279,10 @@ public class PlaneCameraController : MonoBehaviour
         if (targetCamera == null)
             return;
 
-        float desiredFov = isSpeedBoostFovActive ? speedFOV : normalFOV;
+        float throttle = planeController != null ? planeController.CurrentThrottle : 0f;
+        float desiredFov = isSpeedBoostFovActive
+            ? speedFOV
+            : (normalFOV + throttle * 4.5f);
         float speed = fovTransitionDuration > 0.01f ? (2.2f / fovTransitionDuration) : 8f;
         targetCamera.fieldOfView = Mathf.Lerp(targetCamera.fieldOfView, desiredFov, 1f - Mathf.Exp(-speed * Time.deltaTime));
     }

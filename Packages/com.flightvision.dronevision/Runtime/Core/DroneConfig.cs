@@ -24,6 +24,10 @@ namespace DroneVision.Core
         public double wheelRollFull = 0.78;
         /// <summary>Max resting wheel tilt (shoulder widths) learned while centered — strictly below wheelRollEnter * releaseRatio so zero rebound.</summary>
         public double wheelRestRollLimit = 0.10;
+        /// <summary>Wrist-to-wrist distance (in shoulder widths) where boat throttle begins engaging (normal grip stays 0%).</summary>
+        public double wheelThrottleStartSpan = 1.32;
+        /// <summary>Wrist-to-wrist distance (in shoulder widths) that reaches 100% proportional boat throttle.</summary>
+        public double wheelThrottleFullSpan = 2.25;
 
         // Legacy degree fields kept for scene/inspector serialization compatibility
         public double wheelDeadzoneDeg = 7.0;

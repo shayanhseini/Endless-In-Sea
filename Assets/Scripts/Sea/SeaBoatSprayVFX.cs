@@ -378,13 +378,15 @@ public class SeaBoatSprayVFX : MonoBehaviour
         float carveFactor = profile.carveSprayFactor > 0.05f ? profile.carveSprayFactor : (isHeavy ? 0.85f : 1.85f);
         float sternFactor = profile.sternMistFactor > 0.05f ? profile.sternMistFactor : 1.0f;
 
-        float bowBase = 9.5f * bowFactor * speedNorm * (boosting ? 1.65f : 1f);
+        float throttle = planeController != null ? planeController.CurrentThrottle : 0f;
+        float throttleSprayMult = 1f + throttle * 0.34f;
+        float bowBase = 9.5f * bowFactor * speedNorm * (boosting ? 1.65f : throttleSprayMult);
         float leftCarveBoost = steer > 0.08f ? (steer * 14f * carveFactor) : 0f;
         float rightCarveBoost = steer < -0.08f ? (-steer * 14f * carveFactor) : 0f;
 
         SetRate(bowSprayLeft, bowBase + leftCarveBoost);
         SetRate(bowSprayRight, bowBase + rightCarveBoost);
-        SetRate(sternRoosterMist, 16.5f * sternFactor * speedNorm * (boosting ? 1.75f : 1f));
+        SetRate(sternRoosterMist, 16.5f * sternFactor * speedNorm * (boosting ? 1.75f : (1f + throttle * 0.45f)));
 
         // Keep aerial boost speed streaks disabled cleanly (boost feel uses physical water spray + FOV + engine surge)
         boostAirBlend = 0f;

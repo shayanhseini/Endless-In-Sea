@@ -45,6 +45,8 @@ public class PlaneController : MonoBehaviour
     public VesselType ActiveVesselType { get; private set; } = VesselType.Speedboat;
     public SeaVesselProfile ActiveProfile => activeProfile;
     public float CurrentRollDeg => currentRoll;
+    /// <summary>Smoothed proportional boat throttle 0..1 driven by widening the CV steering wheel (or holding W/Up).</summary>
+    public float CurrentThrottle { get; private set; }
     public float CurrentLateralNormalized =>
         activeProfile.maxLateralSpeed > 0.01f
             ? Mathf.Clamp(lateralVelocity / activeProfile.maxLateralSpeed, -1f, 1f)
@@ -177,6 +179,9 @@ public class PlaneController : MonoBehaviour
         prevHeaveVelocity = 0f;
         boostPitchKick = 0f;
         wasBoosting = false;
+        CurrentThrottle = 0f;
+        if (worldMovement != null)
+            worldMovement.SetManualThrottle(0f);
         currentRoll = 0f;
         currentYaw = 0f;
         currentPitch = activeProfile.idlePitchDeg;
@@ -235,6 +240,9 @@ public class PlaneController : MonoBehaviour
             Input = Vector2.zero;
             smoothedSteer = Mathf.Lerp(smoothedSteer, 0f, 6f * dt);
             lateralVelocity = Mathf.Lerp(lateralVelocity, 0f, 6f * dt);
+            CurrentThrottle = Mathf.Lerp(CurrentThrottle, 0f, 6f * dt);
+            if (worldMovement != null)
+                worldMovement.SetManualThrottle(0f);
         }
 
         UpdateBuoyancyAndAttitude(dt);
@@ -254,10 +262,14 @@ public class PlaneController : MonoBehaviour
         prevHeaveVelocity = 0f;
         boostPitchKick = 0f;
         wasBoosting = false;
+        CurrentThrottle = 0f;
         nextWaveSplashTime = Time.time + 0.8f;
 
         if (worldMovement != null)
+        {
             worldMovement.SetVesselSpeedMultiplier(activeProfile.worldSpeedMultiplier);
+            worldMovement.SetManualThrottle(0f);
+        }
 
         SetActiveWakeEmission(true);
     }
@@ -269,6 +281,9 @@ public class PlaneController : MonoBehaviour
         finalTarget = null;
         Input = Vector2.zero;
         smoothedCvHorizontal = 0f;
+        CurrentThrottle = 0f;
+        if (worldMovement != null)
+            worldMovement.SetManualThrottle(0f);
         SetActiveWakeEmission(false);
     }
 
@@ -280,6 +295,9 @@ public class PlaneController : MonoBehaviour
         finalTarget = null;
         Input = Vector2.zero;
         smoothedCvHorizontal = 0f;
+        CurrentThrottle = 0f;
+        if (worldMovement != null)
+            worldMovement.SetManualThrottle(0f);
     }
 
     private void SetActiveWakeEmission(bool emitting)
@@ -367,6 +385,7 @@ public class PlaneController : MonoBehaviour
 
         bool leftPressed = false;
         bool rightPressed = false;
+        bool throttleKeyPressed = false;
 
         if (Keyboard.current != null)
         {
@@ -376,6 +395,9 @@ public class PlaneController : MonoBehaviour
             rightPressed |= Keyboard.current.dKey.isPressed
                          || Keyboard.current.rightArrowKey.isPressed
                          || Keyboard.current.numpad6Key.isPressed;
+            throttleKeyPressed |= Keyboard.current.wKey.isPressed
+                               || Keyboard.current.upArrowKey.isPressed
+                               || Keyboard.current.numpad8Key.isPressed;
         }
 
 #if ENABLE_LEGACY_INPUT_MANAGER
@@ -385,6 +407,9 @@ public class PlaneController : MonoBehaviour
         rightPressed |= UnityEngine.Input.GetKey(KeyCode.D)
                      || UnityEngine.Input.GetKey(KeyCode.RightArrow)
                      || UnityEngine.Input.GetKey(KeyCode.Keypad6);
+        throttleKeyPressed |= UnityEngine.Input.GetKey(KeyCode.W)
+                           || UnityEngine.Input.GetKey(KeyCode.UpArrow)
+                           || UnityEngine.Input.GetKey(KeyCode.Keypad8);
         float legacyAxis = UnityEngine.Input.GetAxisRaw("Horizontal");
         if (legacyAxis < -0.1f) leftPressed = true;
         if (legacyAxis > 0.1f) rightPressed = true;
@@ -393,8 +418,9 @@ public class PlaneController : MonoBehaviour
         if (leftPressed) rawHorizontal -= 1f;
         if (rightPressed) rawHorizontal += 1f;
 
-        // Steering Wheel Computer Vision horizontal control ONLY (exact Shahed Drone zone-gated analog scaling + 15fps->60fps interpolation)
+        // Steering Wheel Computer Vision horizontal control + proportional wrist-span throttle ("گاز دادن")
         float rawCvX = 0f;
+        float rawCvThrottle = 0f;
         if (DroneVisionInput.Instance != null)
         {
             DroneVisionInput vision = DroneVisionInput.Instance;
@@ -406,6 +432,10 @@ public class PlaneController : MonoBehaviour
                     float rollScale = Mathf.Lerp(0.75f, 1.0f, Mathf.Clamp01(Mathf.Abs(vision.Roll)));
                     rawCvX = Mathf.Sign(h) * rollScale;
                 }
+                if (vision.steeringWheelMode)
+                {
+                    rawCvThrottle = vision.Throttle;
+                }
             }
         }
 
@@ -413,6 +443,16 @@ public class PlaneController : MonoBehaviour
         smoothedCvHorizontal = Mathf.Lerp(smoothedCvHorizontal, rawCvX, 1f - Mathf.Exp(-14f * cvDt));
         if (rawCvX == 0f && Mathf.Abs(smoothedCvHorizontal) < 0.002f)
             smoothedCvHorizontal = 0f;
+
+        // Smooth asymmetric marine throttle spool-up (fast bite when widening wheel, silky water coast-down when narrowing)
+        float targetThrottle = Mathf.Clamp01(Mathf.Max(rawCvThrottle, throttleKeyPressed ? 1f : 0f));
+        float throttleRate = targetThrottle > CurrentThrottle ? 6.5f : 4.2f;
+        CurrentThrottle = Mathf.Lerp(CurrentThrottle, targetThrottle, 1f - Mathf.Exp(-throttleRate * cvDt));
+        if (targetThrottle < 0.001f && CurrentThrottle < 0.004f)
+            CurrentThrottle = 0f;
+
+        if (worldMovement != null)
+            worldMovement.SetManualThrottle(CurrentThrottle);
 
         rawHorizontal += smoothedCvHorizontal;
 
@@ -636,11 +676,15 @@ public class PlaneController : MonoBehaviour
         float targetYaw = headingDrive * activeProfile.maxTurnYawDeg;
         currentYaw = Mathf.Lerp(currentYaw, targetYaw, 1f - Mathf.Exp(-activeProfile.yawSmoothSpeed * dt));
 
-        // 6. Pitch (Bow trim, planing lift & boost kick):
+        // 6. Pitch (Bow trim, planing lift, manual throttle bow-rise & boost kick):
+        float cruiseToThrottlePitch = Mathf.Lerp(
+            activeProfile.cruisePlaningPitchDeg,
+            activeProfile.boostPlaningPitchDeg,
+            CurrentThrottle * 0.48f);
         float basePlaningPitch = canControl
             ? (isBoosting
                 ? activeProfile.boostPlaningPitchDeg
-                : Mathf.Lerp(activeProfile.idlePitchDeg, activeProfile.cruisePlaningPitchDeg, speedRatio))
+                : Mathf.Lerp(activeProfile.idlePitchDeg, cruiseToThrottlePitch, speedRatio))
             : activeProfile.idlePitchDeg;
 
         float turnDip = turnIntensity * activeProfile.turnBowDipDeg * speedRatio;

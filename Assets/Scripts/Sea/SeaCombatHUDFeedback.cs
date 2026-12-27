@@ -77,6 +77,14 @@ public class SeaCombatHUDFeedback : MonoBehaviour
     private float wingsGuideElapsed;
     private float wingsGuideDuration = 5.2f;
 
+    // Stage 1 Boat Steering-Wheel Throttle Micro-Gauge (auto-appears cleanly ONLY while gassing!)
+    private GameObject boatThrottleObj;
+    private CanvasGroup boatThrottleCg;
+    private Image boatThrottleFillImg;
+    private TMP_Text boatThrottlePctLabel;
+    private int lastBoatThrottlePct = -1;
+    private PlaneController boatControllerRef;
+
     private Color flashColor;
     private float flashPeakAlpha;
     private float flashElapsed;
@@ -181,6 +189,12 @@ public class SeaCombatHUDFeedback : MonoBehaviour
         {
             droneHealthObj.SetActive(false);
             droneHealthVisible = false;
+        }
+        if (boatThrottleObj != null)
+        {
+            boatThrottleObj.SetActive(false);
+            if (boatThrottleCg != null) boatThrottleCg.alpha = 0f;
+            lastBoatThrottlePct = -1;
         }
     }
 
@@ -579,6 +593,62 @@ public class SeaCombatHUDFeedback : MonoBehaviour
 
         // 6. Stage 2 Animated Wings-Pose Guide Overlay Card (clear pilot silhouette + animated wing-arms demo!)
         BuildDroneWingsGuideOverlay();
+
+        // 7. Stage 1 Boat Steering-Wheel Throttle Micro-Gauge (sleek bottom-center glass bar, auto-hides when 0%)
+        BuildBoatThrottleGauge();
+    }
+
+    private void BuildBoatThrottleGauge()
+    {
+        Sprite pill = CreateGlassPillSprite(264, 44, new Color(0.98f, 0.72f, 0.18f, 0.62f));
+        boatThrottleObj = new GameObject("BoatThrottleGauge", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(CanvasGroup));
+        boatThrottleObj.transform.SetParent(transform, false);
+        RectTransform rt = boatThrottleObj.GetComponent<RectTransform>();
+        rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0f);
+        rt.pivot = new Vector2(0.5f, 0f);
+        rt.anchoredPosition = new Vector2(0f, 34f);
+        rt.sizeDelta = new Vector2(264f, 44f);
+
+        Image bg = boatThrottleObj.GetComponent<Image>();
+        bg.sprite = pill;
+        bg.color = Color.white;
+        bg.raycastTarget = false;
+
+        boatThrottleCg = boatThrottleObj.GetComponent<CanvasGroup>();
+        boatThrottleCg.alpha = 0f;
+        boatThrottleCg.interactable = false;
+        boatThrottleCg.blocksRaycasts = false;
+
+        CreateRtlText(boatThrottleObj.transform, "ThrottleTitle", "گاز شناور", 14f,
+            new Color(0.98f, 0.86f, 0.45f, 0.96f), new Vector2(46f, 8f), new Vector2(140f, 20f), TextAlignmentOptions.Right);
+
+        boatThrottlePctLabel = CreatePlainText(boatThrottleObj.transform, "ThrottlePct", "0%", 14f, Color.white,
+            new Vector2(-78f, 8f), new Vector2(72f, 20f), TextAlignmentOptions.Left);
+
+        GameObject track = new GameObject("ThrottleTrack", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        track.transform.SetParent(boatThrottleObj.transform, false);
+        RectTransform trRt = track.GetComponent<RectTransform>();
+        trRt.anchorMin = new Vector2(0f, 0f);
+        trRt.anchorMax = new Vector2(1f, 0f);
+        trRt.pivot = new Vector2(0.5f, 0f);
+        trRt.offsetMin = new Vector2(18f, 8f);
+        trRt.offsetMax = new Vector2(-18f, 16f);
+        Image trImg = track.GetComponent<Image>();
+        trImg.color = new Color(0.02f, 0.06f, 0.11f, 0.86f);
+        trImg.raycastTarget = false;
+
+        GameObject fill = new GameObject("ThrottleFill", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        fill.transform.SetParent(track.transform, false);
+        RectTransform fRt = fill.GetComponent<RectTransform>();
+        fRt.anchorMin = Vector2.zero;
+        fRt.anchorMax = new Vector2(0f, 1f);
+        fRt.offsetMin = Vector2.zero;
+        fRt.offsetMax = Vector2.zero;
+        boatThrottleFillImg = fill.GetComponent<Image>();
+        boatThrottleFillImg.color = GoldBoost;
+        boatThrottleFillImg.raycastTarget = false;
+
+        boatThrottleObj.SetActive(false);
     }
 
     private void BuildDroneWingsGuideOverlay()
@@ -741,6 +811,11 @@ public class SeaCombatHUDFeedback : MonoBehaviour
             if (missileSidePillObj != null && missileSidePillObj.activeSelf) missileSidePillObj.SetActive(false);
             if (missileDiamondRt != null && missileDiamondRt.gameObject.activeSelf) missileDiamondRt.gameObject.SetActive(false);
             if (targetReticleObj != null && targetReticleObj.activeSelf) targetReticleObj.SetActive(false);
+            if (boatThrottleObj != null && boatThrottleObj.activeSelf)
+            {
+                boatThrottleObj.SetActive(false);
+                if (boatThrottleCg != null) boatThrottleCg.alpha = 0f;
+            }
             if (boostRimImg != null) boostRimImg.color = Color.clear;
             if (boostAirLinesA != null) boostAirLinesA.color = Color.clear;
             if (boostAirLinesB != null) boostAirLinesB.color = Color.clear;
@@ -755,8 +830,56 @@ public class SeaCombatHUDFeedback : MonoBehaviour
         }
 
         UpdateBoostRim();
+        UpdateBoatThrottleGauge();
         UpdateMissileWarning();
         UpdateTargetLockReticle();
+    }
+
+    private void UpdateBoatThrottleGauge()
+    {
+        if (boatThrottleObj == null || boatThrottleCg == null || boatThrottleFillImg == null)
+            return;
+
+        bool aerialActive = ShahedStageManager.Instance != null && ShahedStageManager.Instance.IsAerialStageActive;
+        if (aerialActive)
+        {
+            if (boatThrottleObj.activeSelf) boatThrottleObj.SetActive(false);
+            return;
+        }
+
+        if (boatControllerRef == null)
+            boatControllerRef = FindFirstObjectByType<PlaneController>();
+
+        float thr = boatControllerRef != null ? boatControllerRef.CurrentThrottle : 0f;
+        float targetAlpha = thr > 0.025f ? 0.96f : 0f;
+        if (targetAlpha > 0f && !boatThrottleObj.activeSelf)
+            boatThrottleObj.SetActive(true);
+
+        if (!boatThrottleObj.activeSelf)
+            return;
+
+        float fadeRate = targetAlpha > boatThrottleCg.alpha ? 12f : 7f;
+        boatThrottleCg.alpha = Mathf.Lerp(boatThrottleCg.alpha, targetAlpha, 1f - Mathf.Exp(-fadeRate * Time.unscaledDeltaTime));
+        if (targetAlpha <= 0f && boatThrottleCg.alpha < 0.02f)
+        {
+            boatThrottleCg.alpha = 0f;
+            boatThrottleObj.SetActive(false);
+            return;
+        }
+
+        RectTransform frt = boatThrottleFillImg.rectTransform;
+        frt.anchorMin = Vector2.zero;
+        frt.anchorMax = new Vector2(Mathf.Clamp01(thr), 1f);
+        frt.offsetMin = Vector2.zero;
+        frt.offsetMax = Vector2.zero;
+        boatThrottleFillImg.color = Color.Lerp(CyanShield, GoldBoost, Mathf.Clamp01(thr * 1.15f));
+
+        int pct = Mathf.Clamp(Mathf.RoundToInt(thr * 100f), 0, 100);
+        if (pct != lastBoatThrottlePct && boatThrottlePctLabel != null)
+        {
+            lastBoatThrottlePct = pct;
+            boatThrottlePctLabel.text = $"{pct}%";
+        }
     }
 
     private void UpdateEdgeFlashes()
