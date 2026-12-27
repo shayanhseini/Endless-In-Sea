@@ -11,12 +11,13 @@ public class AmericanAAMissile : MonoBehaviour
 {
     private Transform target;
     private ShahedStageManager stageManager;
-    private float speed = 45f;
-    private float maxTurnDegPerSec = 175f;
+    private float speed = 32f;
+    private float maxTurnDegPerSec = 56f;
     private float verticalBoostTime = 0.24f;
-    private float lifetime = 11.0f;
-    private float hitRadius = 1.65f;
-    private float leadStrength = 0.62f;
+    private float lifetime = 11.5f;
+    private float hitRadius = 1.35f;
+    private float leadStrength = 0.14f;
+    private float ballisticLockDistance = 36f;
 
     private float age;
     private bool lockedStraight;
@@ -36,13 +37,15 @@ public class AmericanAAMissile : MonoBehaviour
         float turnDegPerSec,
         float predictionFactor,
         Material flameMat,
-        Material smokeTrailMat)
+        Material smokeTrailMat,
+        float commitLockDistance = 36f)
     {
         target = shahedTarget;
         stageManager = manager;
         speed = missileSpeed;
         maxTurnDegPerSec = turnDegPerSec;
         leadStrength = predictionFactor;
+        ballisticLockDistance = Mathf.Clamp(commitLockDistance, 22f, 52f);
 
         transform.position = spawnPos;
 
@@ -94,21 +97,22 @@ public class AmericanAAMissile : MonoBehaviour
         {
             Vector3 curTargetPos = target.position;
             Vector3 rawVel = (curTargetPos - lastTargetPos) / Mathf.Max(0.005f, dt);
-            targetVel = Vector3.Lerp(targetVel, rawVel, 1f - Mathf.Exp(-10f * dt));
+            targetVel = Vector3.Lerp(targetVel, rawVel, 1f - Mathf.Exp(-8f * dt));
             lastTargetPos = curTargetPos;
 
             Vector3 toTarget = curTargetPos - prevPos;
             float dist = toTarget.magnitude;
 
-            // Lock ballistic heading ONLY after vertical pitch-over completes and either:
-            //  - missile has passed the drone's Z plane (no backwards U-turns), OR
-            //  - missile is already aimed cleanly onto the Shahed inside final dodge window (13m) so stationary targets get hit while agile pilots can dodge!
+            // Lock ballistic heading generously ahead (30..42m = ~0.85..1.5s full reaction & wing-bank dodge window!)
+            // ONLY after vertical VLS pitch-over finishes and the missile is aimed cleanly onto the Shahed:
+            //  - Stationary / distracted player -> accurate direct hit!
+            //  - Active player banking/pitching away -> clean, thrilling, reliable dodge!
             if (!lockedStraight && age >= verticalBoostTime + 0.55f)
             {
-                bool passedPlane = prevPos.z <= curTargetPos.z + 1.5f;
-                bool alignedInFinalWindow = dist < 13.0f && Vector3.Angle(transform.forward, toTarget) < 9.5f;
-                bool pointBlank = dist < 8.0f;
-                if (passedPlane || alignedInFinalWindow || pointBlank)
+                bool passedPlane = prevPos.z <= curTargetPos.z + 2.0f;
+                bool alignedInDodgeWindow = dist <= ballisticLockDistance && Vector3.Angle(transform.forward, toTarget) < 12.0f;
+                bool forcedCommit = dist <= ballisticLockDistance * 0.72f;
+                if (passedPlane || alignedInDodgeWindow || forcedCommit)
                 {
                     lockedStraight = true;
                 }
@@ -116,7 +120,7 @@ public class AmericanAAMissile : MonoBehaviour
 
             if (!lockedStraight && age >= verticalBoostTime)
             {
-                float tPred = Mathf.Clamp((dist / Mathf.Max(15f, speed)) * leadStrength, 0f, 0.45f);
+                float tPred = Mathf.Clamp((dist / Mathf.Max(15f, speed)) * leadStrength, 0f, 0.22f);
                 Vector3 aimPoint = curTargetPos + targetVel * tPred;
                 // Keep aim inside realistic flight corridor so velocity spikes never pull missile off-target
                 aimPoint.x = Mathf.Clamp(aimPoint.x, -10.5f, 10.5f);
@@ -125,9 +129,12 @@ public class AmericanAAMissile : MonoBehaviour
                 if (desiredDir.sqrMagnitude > 0.001f)
                 {
                     Quaternion desiredRot = Quaternion.LookRotation(desiredDir.normalized, Vector3.up);
-                    // Extra turn authority during initial pitch-over from VLS climb so missile never overshoots overhead
-                    float turnMult = age < (verticalBoostTime + 0.65f) ? 1.45f : 1.0f;
-                    transform.rotation = Quaternion.RotateTowards(transform.rotation, desiredRot, maxTurnDegPerSec * turnMult * dt);
+                    // High turn authority ONLY during initial 0.55s VLS pitch-over (prevents shooting into sky),
+                    // then gentle fair midcourse tracking so players can smoothly outmaneuver incoming missiles!
+                    float activeTurnDeg = age < (verticalBoostTime + 0.55f)
+                        ? Mathf.Max(220f, maxTurnDegPerSec * 3.5f)
+                        : maxTurnDegPerSec;
+                    transform.rotation = Quaternion.RotateTowards(transform.rotation, desiredRot, activeTurnDeg * dt);
                 }
             }
         }

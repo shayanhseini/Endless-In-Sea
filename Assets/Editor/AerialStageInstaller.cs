@@ -417,9 +417,9 @@ public static class AerialStageInstaller
         SetFloat(so, "baseAirSpeed", 19.5f);
         SetFloat(so, "boostAirSpeedMultiplier", 1.55f);
         SetFloat(so, "chaseBoostFov", 73f);
-        SetFloat(so, "ciwsFlakDamage", 18f);
-        SetFloat(so, "aaMissileDamage", 32f);
-        SetFloat(so, "balloonCollisionDamage", 28f);
+        SetFloat(so, "ciwsFlakDamage", 14f);
+        SetFloat(so, "aaMissileDamage", 26f);
+        SetFloat(so, "balloonCollisionDamage", 26f);
         so.ApplyModifiedPropertiesWithoutUndo();
 
         EditorSceneManager.MarkSceneDirty(scene);

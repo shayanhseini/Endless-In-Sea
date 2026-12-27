@@ -25310,9 +25310,9 @@ MonoBehaviour:
   chaseCameraOffset: {x: 0, y: 2.35, z: -7.2}
   chaseNormalFov: 64
   chaseBoostFov: 73
-  ciwsFlakDamage: 18
-  aaMissileDamage: 32
-  balloonCollisionDamage: 28
+  ciwsFlakDamage: 14
+  aaMissileDamage: 26
+  balloonCollisionDamage: 26
 --- !u!4 &1079059824
 Transform:
   m_ObjectHideFlags: 0

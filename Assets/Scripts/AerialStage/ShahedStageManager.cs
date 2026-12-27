@@ -44,9 +44,9 @@ public class ShahedStageManager : MonoBehaviour
     [SerializeField] private float chaseBoostFov = 73f;
 
     [Header("Stage 2 Drone Hull Damage Tuning")]
-    [SerializeField] private float ciwsFlakDamage = 18f;
-    [SerializeField] private float aaMissileDamage = 32f;
-    [SerializeField] private float balloonCollisionDamage = 28f;
+    [SerializeField] private float ciwsFlakDamage = 14f;
+    [SerializeField] private float aaMissileDamage = 26f;
+    [SerializeField] private float balloonCollisionDamage = 26f;
 
     public bool IsAerialStageActive { get; private set; }
     public bool CanWarshipsFire => IsAerialStageActive && stageRunning && !stageEnding && !isPaused;

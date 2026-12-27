@@ -24,14 +24,16 @@ public class AmericanAAWarshipController : MonoBehaviour
 
     private Transform shahedTarget;
     private ShahedStageManager stageManager;
-    private float missileInterval = 4.2f;
-    private float flakInterval = 2.4f;
-    private float missileSpeed = 45f;
-    private float missileTurnRate = 175f;
-    private float missileLead = 0.62f;
-    private float flakLeadFactor = 0.60f;
-    private float flakSpreadX = 0.95f;
-    private float flakSpreadY = 0.65f;
+    private float missileInterval = 5.2f;
+    private float flakInterval = 3.1f;
+    private float missileSpeed = 32f;
+    private float missileTurnRate = 56f;
+    private float missileLead = 0.14f;
+    private float missileLockDistance = 36f;
+    private float flakLeadFactor = 0.25f;
+    private float flakSpreadX = 1.95f;
+    private float flakSpreadY = 1.35f;
+    private int flakBurstRounds = 2;
 
     private Vector3 lastTargetPos;
     private Vector3 trackedTargetVel;
@@ -81,47 +83,53 @@ public class AmericanAAWarshipController : MonoBehaviour
         transform.position = worldPos;
         transform.rotation = Quaternion.Euler(0f, baseYawDeg, 0f);
 
-        // Accurate, well-aimed naval anti-air fire control scaled cleanly by DifficultyManager
-        // (hits stationary/unmaneuvering drones reliably while rewarding active dodging!)
+        // Accurate yet genuinely FAIR & DODGEABLE anti-air fire control scaled cleanly by DifficultyManager!
+        // Missiles aim accurately out of VLS, then commit straight 30..42m ahead (~0.85..1.5s full wing-bank dodge window!).
         switch (difficulty)
         {
             case GameDifficulty.Easy:
-                missileInterval = isFlagship ? 4.8f : 5.4f;
-                flakInterval = isFlagship ? 2.6f : 3.1f;
-                missileSpeed = 38f;
-                missileTurnRate = 135f;
-                missileLead = 0.42f;
-                flakLeadFactor = 0.40f;
-                flakSpreadX = 1.55f;
-                flakSpreadY = 1.05f;
+                missileInterval = isFlagship ? 5.6f : 6.4f;
+                flakInterval = isFlagship ? 3.2f : 3.9f;
+                missileSpeed = 28f;
+                missileTurnRate = 42f;
+                missileLead = 0.08f;
+                missileLockDistance = 42f;
+                flakLeadFactor = 0.14f;
+                flakSpreadX = 2.65f;
+                flakSpreadY = 1.85f;
+                flakBurstRounds = 2;
                 break;
 
             case GameDifficulty.Hard:
-                missileInterval = isFlagship ? 2.8f : 3.3f;
-                flakInterval = isFlagship ? 1.55f : 1.85f;
-                missileSpeed = 53f;
-                missileTurnRate = 225f;
-                missileLead = 0.80f;
-                flakLeadFactor = 0.82f;
-                flakSpreadX = 0.50f;
-                flakSpreadY = 0.36f;
+                missileInterval = isFlagship ? 3.4f : 4.0f;
+                flakInterval = isFlagship ? 2.0f : 2.4f;
+                missileSpeed = 37f;
+                missileTurnRate = 76f;
+                missileLead = 0.22f;
+                missileLockDistance = 30f;
+                flakLeadFactor = 0.42f;
+                flakSpreadX = 1.25f;
+                flakSpreadY = 0.85f;
+                flakBurstRounds = 3;
                 break;
 
             case GameDifficulty.Normal:
             default:
-                missileInterval = isFlagship ? 3.6f : 4.2f;
-                flakInterval = isFlagship ? 2.0f : 2.4f;
-                missileSpeed = 45f;
-                missileTurnRate = 175f;
-                missileLead = 0.62f;
-                flakLeadFactor = 0.62f;
-                flakSpreadX = 0.95f;
-                flakSpreadY = 0.65f;
+                missileInterval = isFlagship ? 4.5f : 5.2f;
+                flakInterval = isFlagship ? 2.6f : 3.1f;
+                missileSpeed = 32f;
+                missileTurnRate = 56f;
+                missileLead = 0.14f;
+                missileLockDistance = 36f;
+                flakLeadFactor = 0.25f;
+                flakSpreadX = 1.95f;
+                flakSpreadY = 1.35f;
+                flakBurstRounds = 2;
                 break;
         }
 
-        nextMissileTime = Time.time + Random.Range(1.0f, 1.8f);
-        nextFlakTime = Time.time + Random.Range(0.7f, 1.4f);
+        nextMissileTime = Time.time + Random.Range(1.4f, 2.2f);
+        nextFlakTime = Time.time + Random.Range(1.0f, 1.8f);
         gameObject.SetActive(true);
     }
 
@@ -165,17 +173,17 @@ public class AmericanAAWarshipController : MonoBehaviour
         if (dz < 22f || dz > 235f)
             return;
 
-        // 1. Fire Mk 41 VLS Guided Surface-to-Air Missile
-        if (Time.time >= nextMissileTime && dz > 38f && dz < 225f)
+        // 1. Fire Mk 41 VLS Guided Surface-to-Air Missile (only from >58m ahead so player always gets a clear dodge window!)
+        if (Time.time >= nextMissileTime && dz > 58f && dz < 225f)
         {
-            nextMissileTime = Time.time + missileInterval * Random.Range(0.90f, 1.15f);
+            nextMissileTime = Time.time + missileInterval * Random.Range(0.92f, 1.18f);
             FireVlsMissile();
         }
 
-        // 2. Fire Phalanx CIWS / Anti-Air Tracer + Flak Burst aimed directly onto the Shahed's flight plane!
-        if (Time.time >= nextFlakTime && dz > 26f && dz < 200f)
+        // 2. Fire Phalanx CIWS / Anti-Air Tracer + Flak Burst aimed cleanly onto the Shahed's flight plane!
+        if (Time.time >= nextFlakTime && dz > 36f && dz < 195f)
         {
-            nextFlakTime = Time.time + flakInterval * Random.Range(0.85f, 1.15f);
+            nextFlakTime = Time.time + flakInterval * Random.Range(0.88f, 1.18f);
             StartCoroutine(FireCiwsFlakBurstRoutine());
         }
     }
@@ -204,7 +212,8 @@ public class AmericanAAWarshipController : MonoBehaviour
             missileTurnRate,
             missileLead,
             sharedFlameMat,
-            sharedTrailMat
+            sharedTrailMat,
+            missileLockDistance
         );
 
         stageManager.NotifyWarshipMissileLaunched(missile, launchPos);
@@ -212,8 +221,8 @@ public class AmericanAAWarshipController : MonoBehaviour
 
     private IEnumerator FireCiwsFlakBurstRoutine()
     {
-        int rounds = IsFlagship ? 4 : 3;
-        const float tracerSpeed = 128f;
+        int rounds = flakBurstRounds;
+        const float tracerSpeed = 88f;
 
         for (int i = 0; i < rounds; i++)
         {
@@ -223,18 +232,18 @@ public class AmericanAAWarshipController : MonoBehaviour
             Vector3 muzzle = transform.TransformPoint(ciwsMountLocalPos);
             SpawnMuzzleFlash(muzzle, 1.15f);
 
-            // Compute radar lead directly onto the Shahed-136's REAL flight plane (z = shahedTarget.position.z)!
-            // (Fixed: never offset Z +6..+18m short of the treadmill drone plane!)
+            // Compute gentle radar lead directly onto the Shahed-136's REAL flight plane (z = shahedTarget.position.z)
+            // Readable 88 m/s tracers give ~1.0-1.5s flight time so steady pilots take hits while maneuvering pilots cleanly dodge!
             Vector3 targetNow = shahedTarget.position;
             float estDist = Vector3.Distance(muzzle, targetNow);
-            float tFlight = Mathf.Clamp(estDist / tracerSpeed, 0.15f, 1.25f);
+            float tFlight = Mathf.Clamp(estDist / tracerSpeed, 0.25f, 1.65f);
             Vector3 predictedPos = targetNow + trackedTargetVel * (tFlight * flakLeadFactor);
             predictedPos.x = Mathf.Clamp(predictedPos.x, -9.8f, 9.8f);
             predictedPos.y = Mathf.Clamp(predictedPos.y, 10.2f, 24.8f);
             predictedPos.z = targetNow.z;
 
-            // Round 0 brackets slightly around the drone as a readable warning; subsequent rounds zero directly onto it!
-            float spreadMult = (i == 0) ? 1.85f : (i == rounds - 1 ? 0.55f : 1.0f);
+            // Round 0 brackets clearly near the drone; final round aims closer so stationary drones get punished
+            float spreadMult = (i == 0 && rounds > 1) ? 1.55f : 0.78f;
             Vector3 scatter = new Vector3(
                 Random.Range(-flakSpreadX, flakSpreadX) * spreadMult,
                 Random.Range(-flakSpreadY, flakSpreadY) * spreadMult,
@@ -244,7 +253,7 @@ public class AmericanAAWarshipController : MonoBehaviour
             Vector3 aimPoint = predictedPos + scatter;
             StartCoroutine(FlyTracerAndFlakRoutine(muzzle, aimPoint, tracerSpeed));
 
-            yield return new WaitForSeconds(0.14f);
+            yield return new WaitForSeconds(0.18f);
         }
     }
 
@@ -290,7 +299,7 @@ public class AmericanAAWarshipController : MonoBehaviour
 
         activeEffects.Add(bolt);
 
-        float duration = Mathf.Clamp(dist / Mathf.Max(20f, tracerSpeed), 0.16f, 1.65f);
+        float duration = Mathf.Clamp(dist / Mathf.Max(20f, tracerSpeed), 0.25f, 2.25f);
         float elapsed = 0f;
         Vector3 prevPos = start;
 
@@ -301,10 +310,10 @@ public class AmericanAAWarshipController : MonoBehaviour
             Vector3 nextPos = Vector3.Lerp(start, airburstPos, u);
             bolt.transform.position = nextPos;
 
-            // Swept segment graze check so high-speed CIWS tracers crossing z = droneZ NEVER tunnel past the drone!
+            // Swept segment graze check so CIWS tracers crossing z = droneZ reliably register direct hits without feeling unfair!
             if (shahedTarget != null && stageManager != null && stageManager.CanWarshipsFire)
             {
-                if (SqrDistancePointToSegment(prevPos, nextPos, shahedTarget.position) <= 1.48f * 1.48f)
+                if (SqrDistancePointToSegment(prevPos, nextPos, shahedTarget.position) <= 1.20f * 1.20f)
                 {
                     stageManager.HandleShahedHitByAA(shahedTarget.position, isMissile: false);
                     Destroy(bolt);
@@ -323,7 +332,7 @@ public class AmericanAAWarshipController : MonoBehaviour
 
         if (shahedTarget != null && stageManager != null && stageManager.CanWarshipsFire)
         {
-            float blastRadius = 1.90f;
+            float blastRadius = 1.55f;
             if ((airburstPos - shahedTarget.position).sqrMagnitude <= blastRadius * blastRadius)
             {
                 stageManager.HandleShahedHitByAA(airburstPos, isMissile: false);
