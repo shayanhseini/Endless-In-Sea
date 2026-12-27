@@ -21,6 +21,9 @@ namespace DroneVision.Core
 
         public void ApplyConfig() { Drone.ApplyConfig(); }
 
+        /// <summary>Switch between Boat Steering Wheel and Shahed Drone Wings without losing player lock.</summary>
+        public void SetSteeringWheelMode(bool enabled) { Drone.SetSteeringWheelMode(enabled); }
+
         /// <summary>New player: forget identity, tilt and lock.</summary>
         public void Recalibrate()
         {

@@ -90,7 +90,8 @@ public class GameManager : MonoBehaviour
     {
         if (DroneVision.DroneVisionInput.Instance != null)
         {
-            // Keep steering-wheel CV live on Start Menu & after round reload so player can test & calibrate
+            // Keep steering-wheel CV live on Start Menu & after round reload (always restore Boat Wheel mode for Stage 1!)
+            DroneVision.DroneVisionInput.Instance.SetSteeringWheelMode(true);
             DroneVision.DroneVisionInput.Instance.SetPaused(false);
             DroneVision.DroneVisionInput.Instance.OnLockChanged += HandleDroneVisionLockChanged;
         }

@@ -213,6 +213,7 @@ namespace DroneVision
         [DllImport("__Internal")] private static extern void DroneVision_SetUi(int op, int phase, float progress, int hint, int side, int vert, int held, int keys);
         [DllImport("__Internal")] private static extern void DroneVision_SetPreviewMode(int mode);
         [DllImport("__Internal")] private static extern void DroneVision_SetPaused(int paused);
+        [DllImport("__Internal")] private static extern void DroneVision_SetControlMode(int wheelMode);
         [DllImport("__Internal")] private static extern void DroneVision_SetModel(string model);
         [DllImport("__Internal")] private static extern void DroneVision_UseCamera(string deviceId);
         [DllImport("__Internal")] private static extern string DroneVision_GetCameras();
@@ -680,6 +681,37 @@ namespace DroneVision
         {
             CopyTuning(_tracker.Config);
             _tracker.ApplyConfig();
+        }
+
+        /// <summary>
+        /// Seamlessly switches the live computer-vision control mode at runtime without reopening the webcam
+        /// or losing the player's green lock:
+        ///   true  = Sea Steering Wheel mode (Left/Right wheel rotation)
+        ///   false = Shahed-136 Drone Wings mode (Left/Right bank + Up/Down pitch)
+        /// </summary>
+        public void SetSteeringWheelMode(bool enabled)
+        {
+            steeringWheelMode = enabled;
+            if (_tracker != null)
+            {
+                CopyTuning(_tracker.Config);
+                _tracker.SetSteeringWheelMode(enabled);
+                _tracker.ApplyConfig();
+            }
+
+            if (enabled)
+            {
+                Vertical = 0;
+                Pitch = 0f;
+            }
+            Horizontal = 0;
+            Roll = 0f;
+            WheelAngleDeg = 0f;
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+            if (_started)
+                DroneVision_SetControlMode(enabled ? 1 : 0);
+#endif
         }
 
         /// <summary>Cameras the browser reports (labels appear after permission). Native: WebCamTexture devices.</summary>

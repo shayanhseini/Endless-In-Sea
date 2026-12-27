@@ -113,6 +113,26 @@ namespace DroneVision.Core
             }
         }
 
+        /// <summary>
+        /// Seamlessly switches between Boat Steering Wheel mode (L/R only) and Shahed Drone Wings mode
+        /// (L/R bank + Up/Down pitch) WITHOUT dropping the current player lock or camera session.
+        /// </summary>
+        public void SetSteeringWheelMode(bool enabled)
+        {
+            if (Config.steeringWheelMode == enabled)
+                return;
+
+            Config.steeringWheelMode = enabled;
+            ResetFilters();
+            _want[0] = 0; _want[1] = 0;
+            _count[0] = 0; _count[1] = 0;
+            State.Side = 0;
+            State.Vert = 0;
+            State.Roll = 0;
+            State.Pitch = 0;
+            State.WheelAngleDeg = 0;
+        }
+
         private void ResetFilters()
         {
             _fRoll.Reset();

@@ -59,6 +59,13 @@ public class SeaWorldCurvatureController : MonoBehaviour
         waveSlamFoam = Mathf.Max(waveSlamFoam, Mathf.Clamp01(intensity));
     }
 
+    /// <summary>Called by ShahedStageManager during Stage 2 aerial flight to scroll the Persian Gulf ocean & distant islands smoothly beneath the drone.</summary>
+    public void AddAerialTravelDistance(float deltaMeters)
+    {
+        if (deltaMeters > 0f)
+            TravelDistance += deltaMeters;
+    }
+
     /// <summary>
     /// Evaluates the exact shader-curved world position for any uncurved object (e.g. Missile / Final Carrier)
     /// so projected HUD reticles and threat diamonds align pixel-perfectly with the curved sea strait.
@@ -176,8 +183,9 @@ public class SeaWorldCurvatureController : MonoBehaviour
         SeaVesselProfile profile = VesselSelectionManager.GetActiveProfile();
         bool isHeavy = profile.isHeavyHull;
         float wakeStyle = Mathf.Clamp01(profile.wakeStyleBlend);
-        float wakeSpeedNorm = 0.18f; // Subtle idle engine wash at start menu
-        if (worldMovement != null && worldMovement.IsMovementEnabled)
+        bool aerialActive = ShahedStageManager.Instance != null && ShahedStageManager.Instance.IsAerialStageActive;
+        float wakeSpeedNorm = aerialActive ? 0f : 0.18f; // Hide boat wake during Stage 2 aerial flight
+        if (!aerialActive && worldMovement != null && worldMovement.IsMovementEnabled)
         {
             wakeSpeedNorm = Mathf.Clamp(worldMovement.WorldSpeed / 12f, 0.65f, 1.85f);
         }

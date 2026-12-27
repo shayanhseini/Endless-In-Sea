@@ -37,6 +37,11 @@ mergeInto(LibraryManager.library, {
     if (window.DroneVisionUnity) window.DroneVisionUnity.setPaused(!!paused);
   },
 
+  DroneVision_SetControlMode: function (wheelMode) {
+    if (window.DroneVisionUnity && window.DroneVisionUnity.setControlMode)
+      window.DroneVisionUnity.setControlMode(!!wheelMode);
+  },
+
   DroneVision_SetModel: function (modelPtr) {
     if (window.DroneVisionUnity) window.DroneVisionUnity.setModel(UTF8ToString(modelPtr));
   },

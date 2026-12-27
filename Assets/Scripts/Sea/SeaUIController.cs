@@ -893,13 +893,18 @@ public class SeaUIController : MonoBehaviour
 
     private void Update()
     {
-        HandleKeyboardShortcuts();
-        UpdateHandsFreeCvAutoStart();
-        UpdateEndPanelKioskFlow();
+        bool aerialActive = ShahedStageManager.Instance != null && ShahedStageManager.Instance.IsAerialStageActive;
 
-        if (gameManager != null && gameManager.State == GameState.Playing && !isPaused)
+        HandleKeyboardShortcuts();
+        if (!aerialActive)
         {
-            UpdateHudLive();
+            UpdateHandsFreeCvAutoStart();
+            UpdateEndPanelKioskFlow();
+
+            if (gameManager != null && gameManager.State == GameState.Playing && !isPaused)
+            {
+                UpdateHudLive();
+            }
         }
     }
 
@@ -923,6 +928,9 @@ public class SeaUIController : MonoBehaviour
                 CloseRecordsPanel();
             return;
         }
+
+        if (ShahedStageManager.Instance != null && ShahedStageManager.Instance.IsAerialStageActive)
+            return;
 
         if (gameManager.State == GameState.Waiting && !isLaunching)
         {
@@ -1064,7 +1072,8 @@ public class SeaUIController : MonoBehaviour
 
     public void TogglePause()
     {
-        if (gameManager == null || gameManager.State != GameState.Playing)
+        bool aerialActive = ShahedStageManager.Instance != null && ShahedStageManager.Instance.IsAerialStageActive;
+        if (!aerialActive && (gameManager == null || gameManager.State != GameState.Playing))
             return;
 
         SetPaused(!isPaused);
@@ -1076,6 +1085,8 @@ public class SeaUIController : MonoBehaviour
         Time.timeScale = isPaused ? 0f : 1f;
         if (pausePanel != null)
             pausePanel.SetActive(isPaused);
+        if (ShahedStageManager.Instance != null)
+            ShahedStageManager.Instance.SyncPauseState(isPaused);
     }
 
     private void OnPlayAgainClicked()
@@ -1090,6 +1101,9 @@ public class SeaUIController : MonoBehaviour
         if (endPanel != null) endPanel.SetActive(false);
         if (recordsPanel != null) recordsPanel.SetActive(false);
         SetHudVisible(false);
+
+        if (DroneVision.DroneVisionInput.Instance != null)
+            DroneVision.DroneVisionInput.Instance.SetSteeringWheelMode(true);
 
         if (cameraTransition != null)
         {
@@ -1116,9 +1130,12 @@ public class SeaUIController : MonoBehaviour
         SaveWinnerPlayerNameSilent();
         PlayClickSound();
 
-        // Reset active visitor CV lock when returning to Main Menu for clean exhibition handoff
+        // Reset active visitor CV lock & restore Boat Steering Wheel mode when returning to Main Menu
         if (DroneVision.DroneVisionInput.Instance != null)
+        {
+            DroneVision.DroneVisionInput.Instance.SetSteeringWheelMode(true);
             DroneVision.DroneVisionInput.Instance.Recalibrate();
+        }
 
         // Hide active overlays immediately so the Top-Vision aerial lift-up is unobstructed cinema!
         if (pausePanel != null) pausePanel.SetActive(false);
@@ -1208,17 +1225,178 @@ public class SeaUIController : MonoBehaviour
         SeaLeaderboardManager.AddRecord(defaultName, elapsed, remaining, vessel, diff, out latestSavedRecordId);
         RefreshBestTimeDisplays();
 
-        // Rocket-salvo victory already held for an exact 3.0s admiring the burning Oil Tanker explosion;
-        // return smoothly to Start Menu right away! Fallback direct-hit victory holds 3.0s first.
-        if (SeaRocketStrikeController.IsStrikeActive)
+        isReturningToMenu = true;
+
+        // Rocket-salvo victory already held admiring the burning Oil Tanker explosion;
+        // transition directly into Stage 2 (Shahed-136 3D Drone + US AA Warship).
+        // Fallback direct-hit victory holds ~3.0s first so the player sees the explosion clearly.
+        float transitionDelay = SeaRocketStrikeController.IsStrikeActive ? 0f : 3.0f;
+        if (transitionDelay > 0f)
         {
-            OnChangeVesselClicked();
-            return;
+            string winToast = $"ماموریت دریایی موفق! ({SeaLeaderboardManager.FormatTime(elapsed)}) · انتقال به مرحله پهپاد شاهد ۱۳۶...";
+            SeaCombatHUDFeedback.ShowFloatingToast(winToast, SignalYellow, 2.8f);
         }
 
-        string winToast = $"ماموریت موفق! زمان {SeaLeaderboardManager.FormatTime(elapsed)} · بازگشت به منو";
-        SeaCombatHUDFeedback.ShowFloatingToast(winToast, SignalYellow, 2.85f);
-        StartCoroutine(ReturnToMenuAfterDelayRoutine(kioskVictoryAutoReturnSeconds));
+        StartCoroutine(TransitionToShahedStageRoutine(transitionDelay));
+    }
+
+    private IEnumerator TransitionToShahedStageRoutine(float delaySeconds)
+    {
+        if (delaySeconds > 0f)
+            yield return new WaitForSecondsRealtime(delaySeconds);
+
+        if (pausePanel != null) pausePanel.SetActive(false);
+        if (endPanel != null) endPanel.SetActive(false);
+        if (recordsPanel != null) recordsPanel.SetActive(false);
+
+        isPaused = false;
+        isReturningToMenu = false;
+        Time.timeScale = 1f;
+
+        ShahedStageManager aerialStage = ShahedStageManager.EnsureInstance();
+        if (aerialStage != null)
+        {
+            aerialStage.BeginAerialStageAfterBoatVictory();
+            yield break;
+        }
+
+        // Safe fallback if aerial stage manager is unavailable
+        SetHudVisible(false);
+        if (gameManager != null)
+            gameManager.RestartImmediate();
+    }
+
+    public void SetHudVisibleExternal(bool visible)
+    {
+        SetStartVisible(false);
+        SetHudVisible(visible);
+    }
+
+    public void PrepareForAerialStageHud()
+    {
+        lastSecShown = int.MinValue;
+        lastPctShown = int.MinValue;
+        lastMetersShown = int.MinValue;
+        lastTargetUrgent = false;
+        ResetMissionBanner();
+        UpdateShieldVisual(false);
+        UpdateBoostVisual(false);
+    }
+
+    public void UpdateAerialStageHud(
+        float remainingTime,
+        float progress01,
+        float metersLeftFloat,
+        float lateralNorm,
+        float steerInputX,
+        bool shieldActive,
+        float shieldRem,
+        float shieldDur,
+        bool boostActive,
+        float boostRem,
+        float boostDur)
+    {
+        if (timerText != null)
+        {
+            int sec = Mathf.Max(0, Mathf.CeilToInt(remainingTime));
+            if (sec != lastSecShown)
+            {
+                bool hadPrev = lastSecShown != int.MinValue;
+                lastSecShown = sec;
+                timerText.text = $"{sec / 60:00}:{sec % 60:00}";
+                bool urgentTime = sec <= 10;
+                timerText.color = urgentTime ? AlertRed : SignalYellow;
+                if (timerEdgeAccent != null)
+                    timerEdgeAccent.color = urgentTime ? AlertRed : SignalYellow;
+                if (hadPrev && urgentTime && sec > 0)
+                    SeaDynamicAudioController.PlayCountdownTick(sec <= 3);
+            }
+        }
+
+        float p = Mathf.Clamp01(progress01);
+        if (progressFill != null)
+        {
+            RectTransform frt = progressFill.rectTransform;
+            frt.anchorMin = Vector2.zero;
+            frt.anchorMax = new Vector2(p, 1f);
+            frt.offsetMin = Vector2.zero;
+            frt.offsetMax = Vector2.zero;
+        }
+
+        if (progressMarker != null)
+        {
+            float x = Mathf.Lerp(-progressTrackWidth * 0.5f, progressTrackWidth * 0.5f, p);
+            progressMarker.anchoredPosition = new Vector2(x, -Mathf.Clamp(lateralNorm, -1f, 1f) * 4.5f);
+            progressMarker.localRotation = Quaternion.Euler(0f, 0f, -steerInputX * 14f);
+        }
+
+        int pct = Mathf.RoundToInt(p * 100f);
+        int metersLeft = Mathf.Max(0, Mathf.RoundToInt(metersLeftFloat));
+        if ((pct != lastPctShown || Mathf.Abs(metersLeft - lastMetersShown) >= 5) && progressPercentText != null)
+        {
+            lastPctShown = pct;
+            lastMetersShown = metersLeft;
+            progressPercentText.text = $"{metersLeft}m  ·  {pct}%";
+        }
+
+        if (mapSweepBar != null)
+        {
+            float sweepU = Mathf.Repeat(Time.time * 0.36f, 1f);
+            mapSweepBar.anchoredPosition = new Vector2(Mathf.Lerp(-208f, 148f, sweepU), -11f);
+        }
+
+        float pingSpeed = p >= 0.78f ? 1.45f : 0.82f;
+        AnimateRedPing(mapRedPingA, mapRedPingAImg, Mathf.Repeat(Time.time * pingSpeed, 1f));
+        AnimateRedPing(mapRedPingB, mapRedPingBImg, Mathf.Repeat(Time.time * pingSpeed + 0.5f, 1f));
+
+        if (mapTargetPopup != null)
+        {
+            bool urgent = p >= 0.78f;
+            if (urgent != lastTargetUrgent && mapTargetPopupLabel != null)
+            {
+                lastTargetUrgent = urgent;
+                SetText(mapTargetPopupLabel, urgent ? "شیرجه!" : "ناو");
+            }
+        }
+
+        if (shieldActive)
+        {
+            int sSec = Mathf.Max(1, Mathf.CeilToInt(shieldRem));
+            if (sSec != lastShieldSecShown && shieldTimerLabel != null)
+            {
+                lastShieldSecShown = sSec;
+                shieldTimerLabel.text = $"{sSec}s";
+            }
+            if (shieldTimerBarFill != null)
+            {
+                RectTransform brt = shieldTimerBarFill.rectTransform;
+                brt.anchorMin = Vector2.zero;
+                brt.anchorMax = new Vector2(Mathf.Clamp01(shieldRem / Mathf.Max(0.1f, shieldDur)), 1f);
+                brt.offsetMin = Vector2.zero;
+                brt.offsetMax = Vector2.zero;
+            }
+        }
+
+        if (boostActive)
+        {
+            int bSec = Mathf.Max(1, Mathf.CeilToInt(boostRem));
+            if (bSec != lastBoostSecShown && boostTimerLabel != null)
+            {
+                lastBoostSecShown = bSec;
+                boostTimerLabel.text = $"{bSec}s";
+            }
+            if (boostTimerBarFill != null)
+            {
+                RectTransform brt = boostTimerBarFill.rectTransform;
+                brt.anchorMin = Vector2.zero;
+                brt.anchorMax = new Vector2(Mathf.Clamp01(boostRem / Mathf.Max(0.1f, boostDur)), 1f);
+                brt.offsetMin = Vector2.zero;
+                brt.offsetMax = Vector2.zero;
+            }
+        }
+
+        AnimateAbilityChipBounce(shieldBadge, ref shieldBounceTimer);
+        AnimateAbilityChipBounce(boostBadge, ref boostBounceTimer);
     }
 
     private IEnumerator ReturnToMenuAfterDelayRoutine(float delaySeconds)

@@ -25263,6 +25263,67 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!1 &1079059822
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1079059824}
+  - component: {fileID: 1079059823}
+  m_Layer: 0
+  m_Name: ShahedStageManager
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1079059823
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1079059822}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1d65456ce3f1eec448677847c372f4f3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ShahedStageManager
+  shahedPrefab: {fileID: 4562457270770885824, guid: e0987b11307fe2546908efaf5b17c690, type: 3}
+  balloonBluePrefab: {fileID: 4638266650908036931, guid: 75ab2a8accec99f4ba74f29534325212, type: 3}
+  balloonRedPrefab: {fileID: 5431131677851108911, guid: 1a635a430a089304f9aedd2dc6faafa4, type: 3}
+  americanWarshipPrefab: {fileID: 4807714530530885901, guid: e550bf8165303a846a0b6bb7d33368f8, type: 3}
+  shieldPickupPrefab: {fileID: 2020646866695829760, guid: e543d6caa7b2f0c419cffe418107e8d1, type: 3}
+  speedPickupPrefab: {fileID: 8133308069155574396, guid: 394b6e18db4fc9443b865036a1a5fbea, type: 3}
+  shahedEngineClip: {fileID: 8300000, guid: 107357853f406014f92e714d9bfe52da, type: 3}
+  aaMissileLaunchClip: {fileID: 8300000, guid: 5dc4833b0769c6d4dbc469b190a2079c, type: 3}
+  stageDurationSeconds: 65
+  courseLengthMeters: 1050
+  cruiseAltitudeY: 17
+  droneZ: 0
+  baseAirSpeed: 24
+  boostAirSpeedMultiplier: 1.65
+  chaseCameraOffset: {x: 0, y: 2.35, z: -7.2}
+  chaseNormalFov: 64
+  chaseBoostFov: 74
+--- !u!4 &1079059824
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1079059822}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1086549107
 GameObject:
   m_ObjectHideFlags: 0
@@ -51840,3 +51901,4 @@ SceneRoots:
   - {fileID: 1190561354}
   - {fileID: 1307058608}
   - {fileID: 1656769240}
+  - {fileID: 1079059824}
