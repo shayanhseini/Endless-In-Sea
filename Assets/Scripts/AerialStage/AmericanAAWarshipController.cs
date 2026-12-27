@@ -209,9 +209,8 @@ public class AmericanAAWarshipController : MonoBehaviour
 
     private IEnumerator FlyTracerAndFlakRoutine(Vector3 start, Vector3 airburstPos)
     {
-        GameObject bolt = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        bolt.name = "US_CIWS_Tracer";
-        Destroy(bolt.GetComponent<Collider>());
+        // Sleek tapered glowing tracer round + soft fading streak (no hard cubes!)
+        GameObject bolt = new GameObject("US_CIWS_Tracer");
         bolt.transform.position = start;
 
         Vector3 dir = (airburstPos - start);
@@ -222,14 +221,31 @@ public class AmericanAAWarshipController : MonoBehaviour
             yield break;
         }
         dir /= dist;
-
         bolt.transform.rotation = Quaternion.LookRotation(dir, Vector3.up);
-        bolt.transform.localScale = new Vector3(0.24f, 0.24f, 3.6f);
 
-        MeshRenderer mr = bolt.GetComponent<MeshRenderer>();
+        GameObject core = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+        Destroy(core.GetComponent<Collider>());
+        core.transform.SetParent(bolt.transform, false);
+        core.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+        core.transform.localScale = new Vector3(0.18f, 1.35f, 0.18f);
+        MeshRenderer mr = core.GetComponent<MeshRenderer>();
         mr.sharedMaterial = sharedTracerMat;
         mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         mr.receiveShadows = false;
+
+        TrailRenderer tr = bolt.AddComponent<TrailRenderer>();
+        tr.time = 0.14f;
+        tr.minVertexDistance = 0.25f;
+        tr.startWidth = 0.34f;
+        tr.endWidth = 0.02f;
+        tr.sharedMaterial = sharedTrailMat;
+        tr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        tr.receiveShadows = false;
+        Gradient tg = new Gradient();
+        tg.SetKeys(
+            new[] { new GradientColorKey(new Color(1.0f, 0.94f, 0.62f), 0f), new GradientColorKey(new Color(1.0f, 0.48f, 0.10f), 1f) },
+            new[] { new GradientAlphaKey(0.90f, 0f), new GradientAlphaKey(0f, 1f) });
+        tr.colorGradient = tg;
 
         activeEffects.Add(bolt);
 
@@ -259,7 +275,7 @@ public class AmericanAAWarshipController : MonoBehaviour
         if (bolt != null)
             Destroy(bolt);
 
-        // Detonate dark anti-air flak airburst cloud at target altitude!
+        // Detonate smooth feathered anti-air flak airburst cloud at target altitude!
         SpawnFlakAirburst(airburstPos);
 
         if (shahedTarget != null && stageManager != null && stageManager.CanWarshipsFire)
@@ -274,15 +290,35 @@ public class AmericanAAWarshipController : MonoBehaviour
 
     private void SpawnMuzzleFlash(Vector3 pos, float size)
     {
-        GameObject fx = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-        fx.name = "AA_MuzzleFlash";
-        Destroy(fx.GetComponent<Collider>());
+        GameObject fx = new GameObject("AA_MuzzleFlash");
         fx.transform.position = pos;
-        fx.transform.localScale = Vector3.one * size;
-        MeshRenderer mr = fx.GetComponent<MeshRenderer>();
-        mr.sharedMaterial = sharedFlameMat;
-        mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-        Destroy(fx, 0.10f);
+
+        ParticleSystem ps = fx.AddComponent<ParticleSystem>();
+        var m = ps.main;
+        m.loop = false;
+        m.startLifetime = new ParticleSystem.MinMaxCurve(0.10f, 0.18f);
+        m.startSpeed = new ParticleSystem.MinMaxCurve(0.5f, 2.2f);
+        m.startSize = new ParticleSystem.MinMaxCurve(size * 1.1f, size * 1.8f);
+        m.startColor = new ParticleSystem.MinMaxGradient(new Color(1.0f, 0.96f, 0.68f, 0.95f), new Color(1.0f, 0.52f, 0.10f, 0.85f));
+        m.maxParticles = 6;
+
+        var em = ps.emission;
+        em.rateOverTime = 0f;
+        em.SetBursts(new[] { new ParticleSystem.Burst(0f, 4) });
+
+        var col = ps.colorOverLifetime;
+        col.enabled = true;
+        Gradient g = new Gradient();
+        g.SetKeys(
+            new[] { new GradientColorKey(new Color(1f, 0.96f, 0.72f), 0f), new GradientColorKey(new Color(1f, 0.42f, 0.05f), 1f) },
+            new[] { new GradientAlphaKey(0.95f, 0f), new GradientAlphaKey(0f, 1f) });
+        col.color = g;
+
+        var pr = ps.GetComponent<ParticleSystemRenderer>();
+        pr.sharedMaterial = sharedFlameMat;
+        pr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+
+        Destroy(fx, 0.35f);
     }
 
     private void SpawnFlakAirburst(Vector3 pos)
@@ -290,42 +326,77 @@ public class AmericanAAWarshipController : MonoBehaviour
         GameObject puff = new GameObject("AA_FlakAirburst");
         puff.transform.position = pos;
 
-        // Bright orange core flash
-        GameObject flash = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-        Destroy(flash.GetComponent<Collider>());
-        flash.transform.SetParent(puff.transform, false);
-        flash.transform.localScale = Vector3.one * 2.1f;
-        MeshRenderer fmr = flash.GetComponent<MeshRenderer>();
-        fmr.sharedMaterial = sharedFlameMat;
-        fmr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-        Destroy(flash, 0.14f);
+        // 1. Soft radial orange-gold flak detonation flash (no hard geometric sphere or blocky quad!)
+        GameObject flashGo = new GameObject("FlakFlash");
+        flashGo.transform.SetParent(puff.transform, false);
+        ParticleSystem fps = flashGo.AddComponent<ParticleSystem>();
+        var fm = fps.main;
+        fm.loop = false;
+        fm.simulationSpace = ParticleSystemSimulationSpace.World;
+        fm.startLifetime = new ParticleSystem.MinMaxCurve(0.14f, 0.24f);
+        fm.startSpeed = new ParticleSystem.MinMaxCurve(0.5f, 2.5f);
+        fm.startSize = new ParticleSystem.MinMaxCurve(2.2f, 3.6f);
+        fm.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+        fm.startColor = new ParticleSystem.MinMaxGradient(new Color(1.0f, 0.95f, 0.65f, 0.95f), new Color(1.0f, 0.48f, 0.08f, 0.88f));
+        fm.maxParticles = 8;
+        var fem = fps.emission;
+        fem.rateOverTime = 0f;
+        fem.SetBursts(new[] { new ParticleSystem.Burst(0f, 5) });
+        var fsol = fps.sizeOverLifetime;
+        fsol.enabled = true;
+        fsol.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(
+            new Keyframe(0f, 0.55f), new Keyframe(0.35f, 1.25f), new Keyframe(1f, 0.30f)));
+        var fcol = fps.colorOverLifetime;
+        fcol.enabled = true;
+        Gradient fg = new Gradient();
+        fg.SetKeys(
+            new[] { new GradientColorKey(new Color(1f, 0.96f, 0.72f), 0f), new GradientColorKey(new Color(1f, 0.44f, 0.06f), 0.5f), new GradientColorKey(new Color(0.5f, 0.14f, 0.04f), 1f) },
+            new[] { new GradientAlphaKey(0.92f, 0f), new GradientAlphaKey(0.55f, 0.45f), new GradientAlphaKey(0f, 1f) });
+        fcol.color = fg;
+        var fpr = fps.GetComponent<ParticleSystemRenderer>();
+        fpr.sharedMaterial = sharedFlameMat;
+        fpr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
 
-        // Dark expanding flak smoke burst
+        // 2. Soft feathered dark flak smoke cloud (organic Perlin puff texture + smooth fade-out!)
         ParticleSystem ps = puff.AddComponent<ParticleSystem>();
         var main = ps.main;
         main.loop = false;
         main.simulationSpace = ParticleSystemSimulationSpace.World;
-        main.startLifetime = new ParticleSystem.MinMaxCurve(0.65f, 1.20f);
-        main.startSpeed = new ParticleSystem.MinMaxCurve(1.4f, 4.2f);
-        main.startSize = new ParticleSystem.MinMaxCurve(1.6f, 3.2f);
+        main.startLifetime = new ParticleSystem.MinMaxCurve(0.75f, 1.30f);
+        main.startSpeed = new ParticleSystem.MinMaxCurve(0.8f, 2.8f);
+        main.startSize = new ParticleSystem.MinMaxCurve(2.2f, 4.0f);
+        main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
         main.startColor = new ParticleSystem.MinMaxGradient(
-            new Color(0.18f, 0.17f, 0.16f, 0.85f),
-            new Color(0.09f, 0.09f, 0.10f, 0.78f));
+            new Color(0.24f, 0.22f, 0.22f, 0.72f),
+            new Color(0.13f, 0.13f, 0.15f, 0.64f));
         main.maxParticles = 14;
 
         var em = ps.emission;
         em.rateOverTime = 0f;
-        em.SetBursts(new[] { new ParticleSystem.Burst(0f, 10) });
+        em.SetBursts(new[] { new ParticleSystem.Burst(0.02f, 9) });
 
         var sh = ps.shape;
         sh.shapeType = ParticleSystemShapeType.Sphere;
-        sh.radius = 0.65f;
+        sh.radius = 0.55f;
+
+        var sol = ps.sizeOverLifetime;
+        sol.enabled = true;
+        sol.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(
+            new Keyframe(0f, 0.48f), new Keyframe(0.42f, 1.25f), new Keyframe(1f, 1.75f)));
+
+        var col = ps.colorOverLifetime;
+        col.enabled = true;
+        Gradient sg = new Gradient();
+        sg.SetKeys(
+            new[] { new GradientColorKey(new Color(0.38f, 0.24f, 0.14f), 0f), new GradientColorKey(new Color(0.18f, 0.18f, 0.20f), 0.28f), new GradientColorKey(new Color(0.28f, 0.28f, 0.30f), 1f) },
+            new[] { new GradientAlphaKey(0.74f, 0f), new GradientAlphaKey(0.50f, 0.55f), new GradientAlphaKey(0f, 1f) });
+        col.color = sg;
 
         var pr = ps.GetComponent<ParticleSystemRenderer>();
         pr.sharedMaterial = sharedSmokeMat;
         pr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
 
-        Destroy(puff, 1.5f);
+        Destroy(puff, 1.6f);
     }
 
     private void OnDestroy()

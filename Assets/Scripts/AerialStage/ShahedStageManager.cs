@@ -82,7 +82,10 @@ public class ShahedStageManager : MonoBehaviour
     private readonly List<AerialStagePickup> activePickups = new List<AerialStagePickup>();
     private readonly List<AmericanAAMissile> activeMissiles = new List<AmericanAAMissile>();
 
-    // Shared Stage 2 VFX materials & audio
+    // Shared Stage 2 VFX materials, procedural soft textures & audio
+    private Texture2D softGlowTex;
+    private Texture2D smokePuffTex;
+    private Texture2D trailRibbonTex;
     private Material aaFlameMat;
     private Material aaTrailMat;
     private Material aaTracerMat;
@@ -128,6 +131,9 @@ public class ShahedStageManager : MonoBehaviour
         if (aaTrailMat != null) Destroy(aaTrailMat);
         if (aaTracerMat != null) Destroy(aaTracerMat);
         if (aaSmokeMat != null) Destroy(aaSmokeMat);
+        if (softGlowTex != null) Destroy(softGlowTex);
+        if (smokePuffTex != null) Destroy(smokePuffTex);
+        if (trailRibbonTex != null) Destroy(trailRibbonTex);
     }
 
     private void Update()
@@ -923,26 +929,82 @@ public class ShahedStageManager : MonoBehaviour
         GameObject root = new GameObject("ShahedMidAirBlast");
         root.transform.position = pos;
 
+        // 1. Soft radial glowing fireball / shield burst (never blocky!)
         ParticleSystem ps = root.AddComponent<ParticleSystem>();
         var main = ps.main;
         main.loop = false;
-        main.startLifetime = new ParticleSystem.MinMaxCurve(0.35f, 0.75f);
-        main.startSpeed = new ParticleSystem.MinMaxCurve(4f, 13f);
-        main.startSize = new ParticleSystem.MinMaxCurve(1.4f, 3.4f);
+        main.simulationSpace = ParticleSystemSimulationSpace.World;
+        main.startLifetime = new ParticleSystem.MinMaxCurve(0.28f, 0.62f);
+        main.startSpeed = new ParticleSystem.MinMaxCurve(2.5f, 9.5f);
+        main.startSize = new ParticleSystem.MinMaxCurve(1.4f, 3.2f);
+        main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
         main.startColor = shieldAbsorbed
-            ? new ParticleSystem.MinMaxGradient(new Color(0.28f, 0.94f, 1f, 0.95f), new Color(0.9f, 0.98f, 1f, 0.9f))
-            : new ParticleSystem.MinMaxGradient(new Color(1.0f, 0.92f, 0.55f, 0.98f), new Color(1.0f, 0.36f, 0.05f, 0.95f));
-        main.maxParticles = 36;
+            ? new ParticleSystem.MinMaxGradient(new Color(0.32f, 0.96f, 1f, 0.92f), new Color(0.88f, 0.98f, 1f, 0.85f))
+            : new ParticleSystem.MinMaxGradient(new Color(1.0f, 0.94f, 0.62f, 0.95f), new Color(1.0f, 0.40f, 0.06f, 0.90f));
+        main.maxParticles = 32;
 
         var em = ps.emission;
         em.rateOverTime = 0f;
-        em.SetBursts(new[] { new ParticleSystem.Burst(0f, 28) });
+        em.SetBursts(new[] { new ParticleSystem.Burst(0f, 22) });
+
+        var sh = ps.shape;
+        sh.shapeType = ParticleSystemShapeType.Sphere;
+        sh.radius = 0.35f;
+
+        var sol = ps.sizeOverLifetime;
+        sol.enabled = true;
+        sol.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(
+            new Keyframe(0f, 0.45f), new Keyframe(0.28f, 1.25f), new Keyframe(1f, 0.20f)));
+
+        var col = ps.colorOverLifetime;
+        col.enabled = true;
+        Gradient g = new Gradient();
+        g.SetKeys(
+            shieldAbsorbed
+                ? new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(new Color(0.24f, 0.88f, 1f), 0.5f), new GradientColorKey(new Color(0.08f, 0.35f, 0.65f), 1f) }
+                : new[] { new GradientColorKey(new Color(1f, 0.96f, 0.72f), 0f), new GradientColorKey(new Color(1f, 0.46f, 0.08f), 0.45f), new GradientColorKey(new Color(0.45f, 0.10f, 0.02f), 1f) },
+            new[] { new GradientAlphaKey(0.95f, 0f), new GradientAlphaKey(0.70f, 0.5f), new GradientAlphaKey(0f, 1f) }
+        );
+        col.color = g;
 
         var pr = ps.GetComponent<ParticleSystemRenderer>();
         pr.sharedMaterial = aaFlameMat;
         pr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
 
-        Destroy(root, 1.5f);
+        // 2. Soft feathered smoke wisp ring (non-shield hits)
+        if (!shieldAbsorbed)
+        {
+            GameObject smokeGo = new GameObject("MidAirSmoke");
+            smokeGo.transform.SetParent(root.transform, false);
+            ParticleSystem sps = smokeGo.AddComponent<ParticleSystem>();
+            var sm = sps.main;
+            sm.loop = false;
+            sm.simulationSpace = ParticleSystemSimulationSpace.World;
+            sm.startLifetime = new ParticleSystem.MinMaxCurve(0.65f, 1.15f);
+            sm.startSpeed = new ParticleSystem.MinMaxCurve(1.0f, 3.8f);
+            sm.startSize = new ParticleSystem.MinMaxCurve(2.0f, 3.8f);
+            sm.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+            sm.startColor = new ParticleSystem.MinMaxGradient(new Color(0.26f, 0.24f, 0.24f, 0.65f), new Color(0.16f, 0.16f, 0.18f, 0.55f));
+            sm.maxParticles = 16;
+            var sem = sps.emission;
+            sem.rateOverTime = 0f;
+            sem.SetBursts(new[] { new ParticleSystem.Burst(0.04f, 10) });
+            var ssol = sps.sizeOverLifetime;
+            ssol.enabled = true;
+            ssol.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0f, 0.5f), new Keyframe(1f, 1.85f)));
+            var scol = sps.colorOverLifetime;
+            scol.enabled = true;
+            Gradient sg = new Gradient();
+            sg.SetKeys(
+                new[] { new GradientColorKey(new Color(0.35f, 0.26f, 0.20f), 0f), new GradientColorKey(new Color(0.22f, 0.22f, 0.24f), 1f) },
+                new[] { new GradientAlphaKey(0.65f, 0f), new GradientAlphaKey(0.38f, 0.55f), new GradientAlphaKey(0f, 1f) });
+            scol.color = sg;
+            var spr = sps.GetComponent<ParticleSystemRenderer>();
+            spr.sharedMaterial = aaSmokeMat;
+            spr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        }
+
+        Destroy(root, 1.6f);
     }
 
     private void SpawnWarshipVictoryExplosion(Vector3 pos, Transform shipParent)
@@ -951,7 +1013,7 @@ public class ShahedStageManager : MonoBehaviour
         root.transform.position = pos;
         if (shipParent != null) root.transform.SetParent(shipParent, true);
 
-        // 1. Massive fiery shockwave burst
+        // 1. Massive smooth fiery shockwave burst
         GameObject fireGo = new GameObject("Fireball");
         fireGo.transform.SetParent(root.transform, false);
         ParticleSystem fps = fireGo.AddComponent<ParticleSystem>();
@@ -959,19 +1021,40 @@ public class ShahedStageManager : MonoBehaviour
         fm.loop = false;
         fm.simulationSpace = ParticleSystemSimulationSpace.World;
         fm.startLifetime = new ParticleSystem.MinMaxCurve(0.65f, 1.35f);
-        fm.startSpeed = new ParticleSystem.MinMaxCurve(6f, 22f);
+        fm.startSpeed = new ParticleSystem.MinMaxCurve(5f, 19f);
         fm.startSize = new ParticleSystem.MinMaxCurve(4.5f, 9.5f);
-        fm.startColor = new ParticleSystem.MinMaxGradient(new Color(1f, 0.96f, 0.65f, 1f), new Color(1f, 0.34f, 0.04f, 0.96f));
+        fm.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+        fm.startColor = new ParticleSystem.MinMaxGradient(new Color(1f, 0.96f, 0.68f, 1f), new Color(1f, 0.36f, 0.04f, 0.94f));
         fm.gravityModifier = -0.25f;
         fm.maxParticles = 80;
         var fem = fps.emission;
         fem.rateOverTime = 0f;
-        fem.SetBursts(new[] { new ParticleSystem.Burst(0f, 55), new ParticleSystem.Burst(0.35f, 35) });
+        fem.SetBursts(new[] { new ParticleSystem.Burst(0f, 52), new ParticleSystem.Burst(0.35f, 32) });
+        var fsh = fps.shape;
+        fsh.shapeType = ParticleSystemShapeType.Sphere;
+        fsh.radius = 2.0f;
+        var fsol = fps.sizeOverLifetime;
+        fsol.enabled = true;
+        fsol.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(
+            new Keyframe(0f, 0.45f), new Keyframe(0.28f, 1.35f), new Keyframe(1f, 0.25f)));
+        var fcol = fps.colorOverLifetime;
+        fcol.enabled = true;
+        Gradient fg = new Gradient();
+        fg.SetKeys(
+            new[]
+            {
+                new GradientColorKey(new Color(1.0f, 0.98f, 0.78f), 0.0f),
+                new GradientColorKey(new Color(1.0f, 0.50f, 0.06f), 0.35f),
+                new GradientColorKey(new Color(0.70f, 0.14f, 0.02f), 0.78f),
+                new GradientColorKey(new Color(0.20f, 0.08f, 0.04f), 1.0f),
+            },
+            new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(0.82f, 0.45f), new GradientAlphaKey(0f, 1f) });
+        fcol.color = fg;
         var fpr = fps.GetComponent<ParticleSystemRenderer>();
         fpr.sharedMaterial = aaFlameMat;
         fpr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
 
-        // 2. Towering burning warship oil-smoke column
+        // 2. Towering billowing soft dark smoke column
         GameObject smokeGo = new GameObject("BurningShipSmoke");
         smokeGo.transform.SetParent(root.transform, false);
         ParticleSystem sps = smokeGo.AddComponent<ParticleSystem>();
@@ -979,14 +1062,29 @@ public class ShahedStageManager : MonoBehaviour
         sm.loop = true;
         sm.simulationSpace = ParticleSystemSimulationSpace.World;
         sm.startLifetime = new ParticleSystem.MinMaxCurve(2.0f, 3.4f);
-        sm.startSpeed = new ParticleSystem.MinMaxCurve(3.5f, 8.0f);
-        sm.startSize = new ParticleSystem.MinMaxCurve(4.0f, 8.5f);
-        sm.startColor = new ParticleSystem.MinMaxGradient(new Color(0.20f, 0.16f, 0.14f, 0.88f), new Color(0.08f, 0.08f, 0.09f, 0.80f));
-        sm.gravityModifier = -0.45f;
+        sm.startSpeed = new ParticleSystem.MinMaxCurve(3.2f, 7.5f);
+        sm.startSize = new ParticleSystem.MinMaxCurve(4.2f, 8.8f);
+        sm.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+        sm.startColor = new ParticleSystem.MinMaxGradient(new Color(0.24f, 0.20f, 0.18f, 0.78f), new Color(0.12f, 0.12f, 0.14f, 0.70f));
+        sm.gravityModifier = -0.42f;
         sm.maxParticles = 96;
         var sem = sps.emission;
-        sem.rateOverTime = 28f;
-        sem.SetBursts(new[] { new ParticleSystem.Burst(0.05f, 32) });
+        sem.rateOverTime = 26f;
+        sem.SetBursts(new[] { new ParticleSystem.Burst(0.05f, 28) });
+        var ssh = sps.shape;
+        ssh.shapeType = ParticleSystemShapeType.Hemisphere;
+        ssh.radius = 2.6f;
+        var ssol = sps.sizeOverLifetime;
+        ssol.enabled = true;
+        ssol.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(
+            new Keyframe(0f, 0.55f), new Keyframe(0.45f, 1.45f), new Keyframe(1f, 2.35f)));
+        var scol = sps.colorOverLifetime;
+        scol.enabled = true;
+        Gradient sg = new Gradient();
+        sg.SetKeys(
+            new[] { new GradientColorKey(new Color(0.50f, 0.24f, 0.10f), 0f), new GradientColorKey(new Color(0.18f, 0.17f, 0.18f), 0.30f), new GradientColorKey(new Color(0.26f, 0.26f, 0.28f), 1f) },
+            new[] { new GradientAlphaKey(0.80f, 0f), new GradientAlphaKey(0.62f, 0.55f), new GradientAlphaKey(0f, 1f) });
+        scol.color = sg;
         var spr = sps.GetComponent<ParticleSystemRenderer>();
         spr.sharedMaterial = aaSmokeMat;
         spr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -1019,28 +1117,119 @@ public class ShahedStageManager : MonoBehaviour
         if (aaFlameMat != null) return;
 
         Shader partShader = Shader.Find("Universal Render Pipeline/Particles/Unlit")
+                         ?? Shader.Find("Particles/Standard Unlit")
                          ?? Shader.Find("Universal Render Pipeline/Unlit")
                          ?? Shader.Find("Sprites/Default");
 
-        aaFlameMat = CreateVfxMat(partShader, "Stage2_AAFlame", new Color(1.0f, 0.65f, 0.15f, 0.96f), additive: true);
-        aaTrailMat = CreateVfxMat(partShader, "Stage2_AATrail", Color.white, additive: true);
-        aaTracerMat = CreateVfxMat(partShader, "Stage2_AATracer", new Color(1.0f, 0.78f, 0.25f, 1.0f), additive: true);
-        aaSmokeMat = CreateVfxMat(partShader, "Stage2_AASmoke", new Color(0.22f, 0.22f, 0.24f, 0.78f), additive: false);
+        // High-res smooth radial & feathered textures eliminate ALL blocky/pixelated squares on flak, fireballs & trails!
+        softGlowTex = CreateRadialGlowTexture(128, sharpness: 2.25f);
+        smokePuffTex = CreateSmokePuffTexture(128);
+        trailRibbonTex = CreateSoftRibbonTexture(64, 64);
+
+        aaFlameMat = CreateVfxMat(partShader, "Stage2_AAFlame", softGlowTex, Color.white, additive: true);
+        aaTrailMat = CreateVfxMat(partShader, "Stage2_AATrail", trailRibbonTex, Color.white, additive: true);
+        aaTracerMat = CreateVfxMat(partShader, "Stage2_AATracer", null, new Color(1.0f, 0.82f, 0.30f, 0.96f), additive: true);
+        aaSmokeMat = CreateVfxMat(partShader, "Stage2_AASmoke", smokePuffTex, Color.white, additive: false);
     }
 
-    private static Material CreateVfxMat(Shader shader, string name, Color col, bool additive)
+    private static Material CreateVfxMat(Shader shader, string name, Texture2D tex, Color col, bool additive)
     {
         Material m = new Material(shader) { name = name };
+        if (tex != null)
+        {
+            if (m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", tex);
+            if (m.HasProperty("_MainTex")) m.SetTexture("_MainTex", tex);
+        }
         if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", col);
         if (m.HasProperty("_Color")) m.SetColor("_Color", col);
         if (m.HasProperty("_Surface")) m.SetFloat("_Surface", 1f);
         if (m.HasProperty("_Blend")) m.SetFloat("_Blend", additive ? 2f : 0f);
+        if (m.HasProperty("_Cull")) m.SetFloat("_Cull", 0f);
         if (m.HasProperty("_SrcBlend")) m.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
         if (m.HasProperty("_DstBlend")) m.SetInt("_DstBlend", (int)(additive ? UnityEngine.Rendering.BlendMode.One : UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha));
         if (m.HasProperty("_ZWrite")) m.SetInt("_ZWrite", 0);
         m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+        if (additive) m.EnableKeyword("_ALPHAPREMULTIPLY_ON");
         m.renderQueue = additive ? 3120 : 3020;
         return m;
+    }
+
+    private static Texture2D CreateRadialGlowTexture(int size, float sharpness)
+    {
+        Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false)
+        {
+            wrapMode = TextureWrapMode.Clamp,
+            filterMode = FilterMode.Bilinear
+        };
+        Color[] px = new Color[size * size];
+        float half = (size - 1) * 0.5f;
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                float dx = (x - half) / half;
+                float dy = (y - half) / half;
+                float d = Mathf.Clamp01(Mathf.Sqrt(dx * dx + dy * dy));
+                float a = Mathf.Pow(1f - d, sharpness);
+                px[y * size + x] = new Color(1f, 1f, 1f, a);
+            }
+        }
+        tex.SetPixels(px);
+        tex.Apply();
+        return tex;
+    }
+
+    private static Texture2D CreateSmokePuffTexture(int size)
+    {
+        Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false)
+        {
+            wrapMode = TextureWrapMode.Clamp,
+            filterMode = FilterMode.Bilinear
+        };
+        Color[] px = new Color[size * size];
+        float half = (size - 1) * 0.5f;
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                float dx = (x - half) / half;
+                float dy = (y - half) / half;
+                float d = Mathf.Sqrt(dx * dx + dy * dy);
+                float n1 = Mathf.PerlinNoise(x * 0.08f + 3.1f, y * 0.08f + 7.4f);
+                float n2 = Mathf.PerlinNoise(x * 0.16f + 11.2f, y * 0.16f + 2.8f) * 0.5f;
+                float n = (n1 + n2) / 1.5f;
+                float radialMask = Mathf.Clamp01(1f - d);
+                float edge = Mathf.Clamp01(radialMask * (0.72f + n * 0.55f) * 1.18f);
+                float a = edge * edge * (3f - 2f * edge) * Mathf.Clamp01((1f - d) * 3.2f);
+                px[y * size + x] = new Color(1f, 1f, 1f, a);
+            }
+        }
+        tex.SetPixels(px);
+        tex.Apply();
+        return tex;
+    }
+
+    private static Texture2D CreateSoftRibbonTexture(int width, int height)
+    {
+        Texture2D tex = new Texture2D(width, height, TextureFormat.RGBA32, false)
+        {
+            wrapMode = TextureWrapMode.Clamp,
+            filterMode = FilterMode.Bilinear
+        };
+        Color[] px = new Color[width * height];
+        for (int y = 0; y < height; y++)
+        {
+            float v = y / (float)(height - 1);
+            float distFromCenter = Mathf.Abs(v - 0.5f) * 2f;
+            float crossFade = Mathf.Pow(Mathf.Clamp01(1f - distFromCenter), 1.75f);
+            for (int x = 0; x < width; x++)
+            {
+                px[y * width + x] = new Color(1f, 1f, 1f, crossFade);
+            }
+        }
+        tex.SetPixels(px);
+        tex.Apply();
+        return tex;
     }
 
     private static Transform FindChildRecursive(Transform root, string nameContains)
