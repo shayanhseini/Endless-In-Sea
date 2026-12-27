@@ -102,7 +102,7 @@ public static class AerialStageInstaller
             // 1. Shahed-136 3D Player Drone (with health & auto-regen defaults)
             GameObject shahedPrefab = InstallShahed136(urpLit, sb);
 
-            // 2. Authentic Blue Shield Balloon (Balloon_Blue + hanging shield_Box) — upright & generously scaled!
+            // 2. Authentic Blue Shield Balloon (Balloon_Blue + hanging shield_Box) — upright, snug clamp fit!
             GameObject shieldBalloonPrefab = InstallCompositeAerialAssembly(
                 prefabName: "AerialBalloon_Shield",
                 prefabPath: ShieldBalloonPrefabPath,
@@ -110,13 +110,13 @@ public static class AerialStageInstaller
                 topTargetWidth: 3.35f,
                 boxFbxPath: ShieldBoxFbx, boxAlbPath: ShieldBoxAlb, boxNrmPath: ShieldBoxNrm, boxMsPath: ShieldBoxMS, boxMatPath: ShieldBoxMatPath,
                 boxTargetWidth: 1.65f,
-                verticalGap: -0.18f,
+                verticalGap: 0.34f,
                 isHazardBalloon: false,
                 ensureTopTallAlongY: true,
                 urpLit: urpLit,
                 sb: sb);
 
-            // 3. Authentic Red Bomb Balloon (Balloon_Red + hanging Bomb_Box) — upright & generously scaled!
+            // 3. Authentic Red Bomb Balloon (Balloon_Red + hanging Bomb_Box) — upright, snug clamp fit!
             GameObject bombBalloonPrefab = InstallCompositeAerialAssembly(
                 prefabName: "AerialBalloon_Bomb",
                 prefabPath: BombBalloonPrefabPath,
@@ -124,13 +124,13 @@ public static class AerialStageInstaller
                 topTargetWidth: 3.35f,
                 boxFbxPath: BombBoxFbx, boxAlbPath: BombBoxAlb, boxNrmPath: BombBoxNrm, boxMsPath: BombBoxMS, boxMatPath: BombBoxMatPath,
                 boxTargetWidth: 1.65f,
-                verticalGap: -0.18f,
+                verticalGap: 0.34f,
                 isHazardBalloon: true,
                 ensureTopTallAlongY: true,
                 urpLit: urpLit,
                 sb: sb);
 
-            // 4. Authentic Speed Boost Carrier (Drone_Carier + hanging Boost_Box)
+            // 4. Authentic Speed Boost Carrier (Drone_Carier + hanging Boost_Box) — flush under drone belly!
             GameObject boostCarrierPrefab = InstallCompositeAerialAssembly(
                 prefabName: "AerialCarrier_Boost",
                 prefabPath: BoostCarrierPrefabPath,
@@ -138,7 +138,7 @@ public static class AerialStageInstaller
                 topTargetWidth: 3.20f,
                 boxFbxPath: BoostBoxFbx, boxAlbPath: BoostBoxAlb, boxNrmPath: BoostBoxNrm, boxMsPath: BoostBoxMS, boxMatPath: BoostBoxMatPath,
                 boxTargetWidth: 1.65f,
-                verticalGap: -0.10f,
+                verticalGap: 0.44f,
                 isHazardBalloon: false,
                 ensureTopTallAlongY: false,
                 urpLit: urpLit,
