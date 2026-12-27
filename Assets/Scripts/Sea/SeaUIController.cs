@@ -158,8 +158,8 @@ public class SeaUIController : MonoBehaviour
     [SerializeField] private Button recordsClearButton;
 
     [Header("Hands-Free Kiosk CV Auto-Start & Idle Return")]
-    [Tooltip("Automatically starts the mission after landing on the Start Menu (kiosk exhibition loop).")]
-    [SerializeField] private bool enableStartMenuAutoStart = true;
+    [Tooltip("Automatically starts the mission after landing on the Start Menu even without CV (keep OFF so players can customize vessel, difficulty & weather first).")]
+    [SerializeField] private bool enableStartMenuAutoStart = false;
     [SerializeField] private float startMenuAutoStartSeconds = 3f;
     [Tooltip("Allows hands-free vessel cycling via steering wheel on the Start Menu.")]
     [SerializeField] private bool enableHandsFreeCvAutoStart = true;
@@ -652,7 +652,7 @@ public class SeaUIController : MonoBehaviour
 
         if (!onStartMenu)
         {
-            startMenuAutoStartRemaining = Mathf.Max(0.5f, startMenuAutoStartSeconds);
+            startMenuAutoStartRemaining = Mathf.Max(0.5f, enableStartMenuAutoStart ? startMenuAutoStartSeconds : cvAutoStartHoldSeconds);
             cvVesselTiltTimer = 0f;
             cvVesselTiltDir = 0;
             lastCvCountdownSec = -1;
@@ -716,9 +716,10 @@ public class SeaUIController : MonoBehaviour
         cvVesselTiltDir = 0;
         cvVesselTiltTimer = 0f;
 
-        // 2. Automatic Start Menu Launch (3s countdown — works hands-free even without raising hands!)
+        // 2. Automatic Start Menu Launch (only if enableStartMenuAutoStart is explicitly ON, or CV player has hands raised!)
         if (!enableStartMenuAutoStart && !cvActive)
         {
+            startMenuAutoStartRemaining = Mathf.Max(0.5f, cvAutoStartHoldSeconds);
             if (cvAutoStartPill != null && cvAutoStartPill.activeSelf)
                 cvAutoStartPill.SetActive(false);
             return;
@@ -910,21 +911,32 @@ public class SeaUIController : MonoBehaviour
 
     private void HandleKeyboardShortcuts()
     {
-        if (Keyboard.current == null || gameManager == null)
+        if (gameManager == null)
             return;
+
+        bool rDown = Keyboard.current != null && Keyboard.current.rKey.wasPressedThisFrame;
+        bool escDown = Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame;
+        bool pDown = Keyboard.current != null && Keyboard.current.pKey.wasPressedThisFrame;
+        bool startKeyDown = Keyboard.current != null && (Keyboard.current.spaceKey.wasPressedThisFrame || Keyboard.current.enterKey.wasPressedThisFrame);
+#if ENABLE_LEGACY_INPUT_MANAGER
+        rDown |= Input.GetKeyDown(KeyCode.R);
+        escDown |= Input.GetKeyDown(KeyCode.Escape);
+        pDown |= Input.GetKeyDown(KeyCode.P);
+        startKeyDown |= Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter);
+#endif
 
         // Booth staff hotkey [R]: immediately unlock current visitor so the next player can acquire cleanly
         var es = UnityEngine.EventSystems.EventSystem.current;
         bool typingInField = es != null && es.currentSelectedGameObject != null
             && es.currentSelectedGameObject.GetComponent<TMP_InputField>() != null;
-        if (!typingInField && Keyboard.current.rKey.wasPressedThisFrame && DroneVision.DroneVisionInput.Instance != null)
+        if (!typingInField && rDown && DroneVision.DroneVisionInput.Instance != null)
         {
             DroneVision.DroneVisionInput.Instance.Recalibrate();
         }
 
         if (recordsPanel != null && recordsPanel.activeSelf)
         {
-            if (Keyboard.current.escapeKey.wasPressedThisFrame)
+            if (escDown)
                 CloseRecordsPanel();
             return;
         }
@@ -937,12 +949,12 @@ public class SeaUIController : MonoBehaviour
             if (cameraTransition != null && cameraTransition.IsTransitioning)
                 return;
 
-            if (Keyboard.current.spaceKey.wasPressedThisFrame || Keyboard.current.enterKey.wasPressedThisFrame)
+            if (startKeyDown)
                 StartGame();
         }
         else if (gameManager.State == GameState.Playing)
         {
-            if (Keyboard.current.escapeKey.wasPressedThisFrame || Keyboard.current.pKey.wasPressedThisFrame)
+            if (escDown || pDown)
                 TogglePause();
         }
     }

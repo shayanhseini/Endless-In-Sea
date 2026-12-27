@@ -133,7 +133,11 @@ public class ShahedStageManager : MonoBehaviour
     private void Update()
     {
         // Developer / QA shortcut: press F8 during active Stage 1 play to jump directly into Stage 2 Shahed-136!
-        if (!IsAerialStageActive && Keyboard.current != null && Keyboard.current.f8Key.wasPressedThisFrame)
+        bool f8Down = (Keyboard.current != null && Keyboard.current.f8Key.wasPressedThisFrame);
+#if ENABLE_LEGACY_INPUT_MANAGER
+        f8Down |= Input.GetKeyDown(KeyCode.F8);
+#endif
+        if (!IsAerialStageActive && f8Down)
         {
             var gm = FindFirstObjectByType<GameManager>();
             if (gm != null && (gm.State == GameState.Playing || gm.State == GameState.Waiting))
@@ -147,9 +151,11 @@ public class ShahedStageManager : MonoBehaviour
             return;
 
         // Support clean pause toggle during Stage 2
-        if (Keyboard.current != null &&
-            (Keyboard.current.escapeKey.wasPressedThisFrame || Keyboard.current.pKey.wasPressedThisFrame) &&
-            stageRunning && !stageEnding)
+        bool pauseDown = (Keyboard.current != null && (Keyboard.current.escapeKey.wasPressedThisFrame || Keyboard.current.pKey.wasPressedThisFrame));
+#if ENABLE_LEGACY_INPUT_MANAGER
+        pauseDown |= Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.P);
+#endif
+        if (pauseDown && stageRunning && !stageEnding)
         {
             isPaused = !isPaused;
             if (seaUI != null) seaUI.SetPaused(isPaused);

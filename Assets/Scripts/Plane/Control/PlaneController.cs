@@ -218,6 +218,12 @@ public class PlaneController : MonoBehaviour
             return;
         }
 
+        // Defensive guarantee: if active gameplay started without EnableControl firing, restore steering immediately
+        if (!canControl && GameManager.Instance != null && GameManager.Instance.State == GameState.Playing && !SeaRocketStrikeController.IsStrikeActive)
+        {
+            canControl = true;
+        }
+
         if (canControl)
         {
             ReadHorizontalInput(dt);
@@ -359,14 +365,33 @@ public class PlaneController : MonoBehaviour
     {
         float rawHorizontal = externalHorizontalInput;
 
+        bool leftPressed = false;
+        bool rightPressed = false;
+
         if (Keyboard.current != null)
         {
-            if (Keyboard.current.aKey.isPressed || Keyboard.current.leftArrowKey.isPressed)
-                rawHorizontal -= 1f;
-
-            if (Keyboard.current.dKey.isPressed || Keyboard.current.rightArrowKey.isPressed)
-                rawHorizontal += 1f;
+            leftPressed |= Keyboard.current.aKey.isPressed
+                        || Keyboard.current.leftArrowKey.isPressed
+                        || Keyboard.current.numpad4Key.isPressed;
+            rightPressed |= Keyboard.current.dKey.isPressed
+                         || Keyboard.current.rightArrowKey.isPressed
+                         || Keyboard.current.numpad6Key.isPressed;
         }
+
+#if ENABLE_LEGACY_INPUT_MANAGER
+        leftPressed |= UnityEngine.Input.GetKey(KeyCode.A)
+                    || UnityEngine.Input.GetKey(KeyCode.LeftArrow)
+                    || UnityEngine.Input.GetKey(KeyCode.Keypad4);
+        rightPressed |= UnityEngine.Input.GetKey(KeyCode.D)
+                     || UnityEngine.Input.GetKey(KeyCode.RightArrow)
+                     || UnityEngine.Input.GetKey(KeyCode.Keypad6);
+        float legacyAxis = UnityEngine.Input.GetAxisRaw("Horizontal");
+        if (legacyAxis < -0.1f) leftPressed = true;
+        if (legacyAxis > 0.1f) rightPressed = true;
+#endif
+
+        if (leftPressed) rawHorizontal -= 1f;
+        if (rightPressed) rawHorizontal += 1f;
 
         // Steering Wheel Computer Vision horizontal control ONLY (exact Shahed Drone zone-gated analog scaling + 15fps->60fps interpolation)
         float rawCvX = 0f;

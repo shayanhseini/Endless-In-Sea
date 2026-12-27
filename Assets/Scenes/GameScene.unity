@@ -29093,7 +29093,7 @@ MonoBehaviour:
   - {fileID: 857181227}
   recordsCloseButton: {fileID: 1073616649}
   recordsClearButton: {fileID: 575659934}
-  enableStartMenuAutoStart: 1
+  enableStartMenuAutoStart: 0
   startMenuAutoStartSeconds: 3
   enableHandsFreeCvAutoStart: 1
   cvAutoStartHoldSeconds: 2.2

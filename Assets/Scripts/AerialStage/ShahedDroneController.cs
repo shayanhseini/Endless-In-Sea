@@ -240,16 +240,34 @@ public class ShahedDroneController : MonoBehaviour
 
     private void ReadFlightInput(float dt)
     {
-        float h = 0f;
-        float v = 0f;
+        bool leftPressed = false;
+        bool rightPressed = false;
+        bool downPressed = false;
+        bool upPressed = false;
 
         if (Keyboard.current != null)
         {
-            if (Keyboard.current.aKey.isPressed || Keyboard.current.leftArrowKey.isPressed) h -= 1f;
-            if (Keyboard.current.dKey.isPressed || Keyboard.current.rightArrowKey.isPressed) h += 1f;
-            if (Keyboard.current.sKey.isPressed || Keyboard.current.downArrowKey.isPressed) v -= 1f;
-            if (Keyboard.current.wKey.isPressed || Keyboard.current.upArrowKey.isPressed) v += 1f;
+            leftPressed |= Keyboard.current.aKey.isPressed || Keyboard.current.leftArrowKey.isPressed || Keyboard.current.numpad4Key.isPressed;
+            rightPressed |= Keyboard.current.dKey.isPressed || Keyboard.current.rightArrowKey.isPressed || Keyboard.current.numpad6Key.isPressed;
+            downPressed |= Keyboard.current.sKey.isPressed || Keyboard.current.downArrowKey.isPressed || Keyboard.current.numpad2Key.isPressed;
+            upPressed |= Keyboard.current.wKey.isPressed || Keyboard.current.upArrowKey.isPressed || Keyboard.current.numpad8Key.isPressed;
         }
+
+#if ENABLE_LEGACY_INPUT_MANAGER
+        leftPressed |= UnityEngine.Input.GetKey(KeyCode.A) || UnityEngine.Input.GetKey(KeyCode.LeftArrow) || UnityEngine.Input.GetKey(KeyCode.Keypad4);
+        rightPressed |= UnityEngine.Input.GetKey(KeyCode.D) || UnityEngine.Input.GetKey(KeyCode.RightArrow) || UnityEngine.Input.GetKey(KeyCode.Keypad6);
+        downPressed |= UnityEngine.Input.GetKey(KeyCode.S) || UnityEngine.Input.GetKey(KeyCode.DownArrow) || UnityEngine.Input.GetKey(KeyCode.Keypad2);
+        upPressed |= UnityEngine.Input.GetKey(KeyCode.W) || UnityEngine.Input.GetKey(KeyCode.UpArrow) || UnityEngine.Input.GetKey(KeyCode.Keypad8);
+        float legacyH = UnityEngine.Input.GetAxisRaw("Horizontal");
+        float legacyV = UnityEngine.Input.GetAxisRaw("Vertical");
+        if (legacyH < -0.1f) leftPressed = true;
+        if (legacyH > 0.1f) rightPressed = true;
+        if (legacyV < -0.1f) downPressed = true;
+        if (legacyV > 0.1f) upPressed = true;
+#endif
+
+        float h = (rightPressed ? 1f : 0f) - (leftPressed ? 1f : 0f);
+        float v = (upPressed ? 1f : 0f) - (downPressed ? 1f : 0f);
 
         // Exact unified DroneVision wings flight reading (matching 3D Shahed project PlaneController!)
         Vector2 rawCv = Vector2.zero;
