@@ -158,13 +158,16 @@ public class SeaUIController : MonoBehaviour
     [SerializeField] private Button recordsClearButton;
 
     [Header("Hands-Free Kiosk CV Auto-Start & Idle Return")]
-    [Tooltip("Automatically starts the mission when the player holds both hands on the steering wheel continuously on the Start Menu.")]
+    [Tooltip("Automatically starts the mission after landing on the Start Menu (kiosk exhibition loop).")]
+    [SerializeField] private bool enableStartMenuAutoStart = true;
+    [SerializeField] private float startMenuAutoStartSeconds = 3f;
+    [Tooltip("Allows hands-free vessel cycling via steering wheel on the Start Menu.")]
     [SerializeField] private bool enableHandsFreeCvAutoStart = true;
     [SerializeField] private float cvAutoStartHoldSeconds = 2.2f;
     [SerializeField] private float cvVesselSelectHoldSeconds = 0.65f;
     [SerializeField] private bool enableKioskEndAutoReturn = true;
-    [SerializeField] private float kioskDefeatAutoReturnSeconds = 15f;
-    [SerializeField] private float kioskVictoryAutoReturnSeconds = 26f;
+    [SerializeField] private float kioskDefeatAutoReturnSeconds = 3f;
+    [SerializeField] private float kioskVictoryAutoReturnSeconds = 3f;
 
     // Unified Hormuz Naval Tactical Glass Palette
     private static readonly Color SlateIdle = new Color(0.84f, 0.90f, 0.96f, 0.88f);
@@ -206,21 +209,19 @@ public class SeaUIController : MonoBehaviour
     private GameObject cvAutoStartPill;
     private Image cvAutoStartBarFill;
     private RTLTextMeshPro cvAutoStartLabel;
-    private float cvAutoStartTimer;
+    private float startMenuAutoStartRemaining;
     private int lastCvCountdownSec = -1;
     private float cvVesselTiltTimer;
     private int cvVesselTiltDir; // -1 left (Speedboat), +1 right (USV), 0 neutral
     private string lastCvStartLabel = "";
 
-    // Kiosk EndPanel Auto-Return + Hands-Free CV Retry Footer
+    // Kiosk EndPanel Auto-Return Footer
     private GameObject endKioskPill;
     private Image endKioskBarFill;
     private RTLTextMeshPro endKioskLabel;
     private float endIdleRemaining;
-    private float endIdleMax = 15f;
-    private float endCvRetryTimer;
+    private float endIdleMax = 3f;
     private string lastEndKioskMsg = "";
-    private Vector2 lastEndPointerPos;
 
     // Ability Chip Elastic Bounce Pop
     private float shieldBounceTimer;
@@ -240,6 +241,7 @@ public class SeaUIController : MonoBehaviour
         isLaunching = false;
         isReturningToMenu = false;
         latestSavedRecordId = null;
+        startMenuAutoStartRemaining = Mathf.Max(0.5f, startMenuAutoStartSeconds);
         Time.timeScale = 1f;
 
         if (pausePanel != null) pausePanel.SetActive(false);
@@ -629,19 +631,15 @@ public class SeaUIController : MonoBehaviour
 
     private void UpdateHandsFreeCvAutoStart()
     {
-        bool canAutoStart = enableHandsFreeCvAutoStart
-            && gameManager != null && gameManager.State == GameState.Waiting
+        bool onStartMenu = gameManager != null && gameManager.State == GameState.Waiting
             && !isLaunching
             && (recordsPanel == null || !recordsPanel.activeSelf)
             && (cameraTransition == null || !cameraTransition.IsTransitioning)
-            && startPanel != null && startPanel.activeSelf
-            && DroneVision.DroneVisionInput.Instance != null
-            && DroneVision.DroneVisionInput.Instance.IsLocked
-            && DroneVision.DroneVisionInput.Instance.WingsOpen;
+            && startPanel != null && startPanel.activeSelf;
 
-        if (!canAutoStart)
+        if (!onStartMenu)
         {
-            cvAutoStartTimer = 0f;
+            startMenuAutoStartRemaining = Mathf.Max(0.5f, startMenuAutoStartSeconds);
             cvVesselTiltTimer = 0f;
             cvVesselTiltDir = 0;
             lastCvCountdownSec = -1;
@@ -651,60 +649,74 @@ public class SeaUIController : MonoBehaviour
             return;
         }
 
+        // 1. Hands-Free Vessel Selection on Start Menu via Steering Wheel (keeps Horizontal from Shahed CV port)
         DroneVision.DroneVisionInput vision = DroneVision.DroneVisionInput.Instance;
-        float steer = vision.Horizontal;
-
-        // Hands-Free Vessel Selection on Start Menu:
-        // Turn wheel RIGHT (Horizontal > 0) to cycle to previous/right vessel, LEFT (Horizontal < 0) to cycle to next/left vessel!
-        if (Mathf.Abs(steer) > 0.45f)
+        bool cvActive = enableHandsFreeCvAutoStart && vision != null && vision.IsLocked && vision.WingsOpen;
+        if (cvActive)
         {
-            int dir = steer > 0f ? -1 : 1; // RTL visual order: tilting left advances leftwards through the 4 cards
-            if (dir != cvVesselTiltDir)
+            float steer = vision.Horizontal;
+            if (Mathf.Abs(steer) > 0.45f)
             {
-                cvVesselTiltDir = dir;
-                cvVesselTiltTimer = 0f;
-            }
-            cvVesselTiltTimer += Time.unscaledDeltaTime;
-            cvAutoStartTimer = Mathf.Max(0f, cvAutoStartTimer - Time.unscaledDeltaTime * 1.5f);
-
-            VesselType previewTarget = VesselSelectionManager.Instance != null
-                ? VesselSelectionManager.Instance.GetNextVesselInOrder(dir)
-                : VesselType.Taregh;
-
-            float tiltProgress = Mathf.Clamp01(cvVesselTiltTimer / Mathf.Max(0.25f, cvVesselSelectHoldSeconds));
-            if (cvAutoStartPill != null)
-            {
-                if (!cvAutoStartPill.activeSelf) cvAutoStartPill.SetActive(true);
-                if (cvAutoStartBarFill != null)
+                int dir = steer > 0f ? -1 : 1; // RTL visual order: tilting left advances leftwards through the 4 cards
+                if (dir != cvVesselTiltDir)
                 {
-                    cvAutoStartBarFill.color = IceCyan;
-                    RectTransform frt = cvAutoStartBarFill.rectTransform;
-                    frt.anchorMin = new Vector2(1f - tiltProgress, 0f);
-                    frt.anchorMax = Vector2.one;
+                    cvVesselTiltDir = dir;
+                    cvVesselTiltTimer = 0f;
                 }
-                string msg = $"تغییر شناور به {SeaVesselProfile.GetPersianName(previewTarget)}...";
-                if (msg != lastCvStartLabel && cvAutoStartLabel != null)
-                {
-                    lastCvStartLabel = msg;
-                    cvAutoStartLabel.color = IceCyan;
-                    SetText(cvAutoStartLabel, msg);
-                }
-            }
+                cvVesselTiltTimer += Time.unscaledDeltaTime;
+                startMenuAutoStartRemaining = Mathf.Max(0.5f, startMenuAutoStartSeconds);
 
-            if (cvVesselTiltTimer >= cvVesselSelectHoldSeconds)
-            {
-                if (VesselSelectionManager.SelectedVessel != previewTarget)
-                    SelectVessel(previewTarget);
-                cvVesselTiltTimer = 0f;
+                VesselType previewTarget = VesselSelectionManager.Instance != null
+                    ? VesselSelectionManager.Instance.GetNextVesselInOrder(dir)
+                    : VesselType.Taregh;
+
+                float tiltProgress = Mathf.Clamp01(cvVesselTiltTimer / Mathf.Max(0.25f, cvVesselSelectHoldSeconds));
+                if (cvAutoStartPill != null)
+                {
+                    if (!cvAutoStartPill.activeSelf) cvAutoStartPill.SetActive(true);
+                    if (cvAutoStartBarFill != null)
+                    {
+                        cvAutoStartBarFill.color = IceCyan;
+                        RectTransform frt = cvAutoStartBarFill.rectTransform;
+                        frt.anchorMin = new Vector2(1f - tiltProgress, 0f);
+                        frt.anchorMax = Vector2.one;
+                    }
+                    string msg = $"تغییر شناور به {SeaVesselProfile.GetPersianName(previewTarget)}...";
+                    if (msg != lastCvStartLabel && cvAutoStartLabel != null)
+                    {
+                        lastCvStartLabel = msg;
+                        cvAutoStartLabel.color = IceCyan;
+                        SetText(cvAutoStartLabel, msg);
+                    }
+                }
+
+                if (cvVesselTiltTimer >= cvVesselSelectHoldSeconds)
+                {
+                    if (VesselSelectionManager.SelectedVessel != previewTarget)
+                        SelectVessel(previewTarget);
+                    cvVesselTiltTimer = 0f;
+                }
+                return;
             }
+        }
+
+        cvVesselTiltDir = 0;
+        cvVesselTiltTimer = 0f;
+
+        // 2. Automatic Start Menu Launch (3s countdown — works hands-free even without raising hands!)
+        if (!enableStartMenuAutoStart && !cvActive)
+        {
+            if (cvAutoStartPill != null && cvAutoStartPill.activeSelf)
+                cvAutoStartPill.SetActive(false);
             return;
         }
 
-        // Neutral/Level Steering Wheel (|steer| <= 0.45): charge Hands-Free Auto-Start!
-        cvVesselTiltDir = 0;
-        cvVesselTiltTimer = 0f;
-        cvAutoStartTimer += Time.unscaledDeltaTime;
-        float progress = Mathf.Clamp01(cvAutoStartTimer / Mathf.Max(0.5f, cvAutoStartHoldSeconds));
+        float totalDuration = enableStartMenuAutoStart
+            ? Mathf.Max(0.5f, startMenuAutoStartSeconds)
+            : Mathf.Max(0.5f, cvAutoStartHoldSeconds);
+
+        startMenuAutoStartRemaining -= Time.unscaledDeltaTime;
+        float progress = Mathf.Clamp01(1f - (startMenuAutoStartRemaining / totalDuration));
 
         if (cvAutoStartPill != null)
         {
@@ -717,8 +729,8 @@ public class SeaUIController : MonoBehaviour
                 frt.anchorMax = Vector2.one;
             }
 
-            int secLeft = Mathf.Max(1, Mathf.CeilToInt(cvAutoStartHoldSeconds - cvAutoStartTimer));
-            string msg = $"فرمون صاف: شروع خودکار ({secLeft})";
+            int secLeft = Mathf.Max(1, Mathf.CeilToInt(startMenuAutoStartRemaining));
+            string msg = $"شروع خودکار ماموریت ({secLeft})";
             if (secLeft != lastCvCountdownSec || msg != lastCvStartLabel)
             {
                 lastCvCountdownSec = secLeft;
@@ -731,9 +743,9 @@ public class SeaUIController : MonoBehaviour
             }
         }
 
-        if (cvAutoStartTimer >= cvAutoStartHoldSeconds)
+        if (startMenuAutoStartRemaining <= 0f)
         {
-            cvAutoStartTimer = 0f;
+            startMenuAutoStartRemaining = totalDuration;
             if (cvAutoStartPill != null) cvAutoStartPill.SetActive(false);
             StartGame();
         }
@@ -743,7 +755,6 @@ public class SeaUIController : MonoBehaviour
     {
         if (endPanel == null || !endPanel.activeSelf || isReturningToMenu)
         {
-            endCvRetryTimer = 0f;
             if (endKioskPill != null && endKioskPill.activeSelf)
                 endKioskPill.SetActive(false);
             return;
@@ -754,72 +765,13 @@ public class SeaUIController : MonoBehaviour
 
         if (recordsOpen || typingName)
         {
-            // Pause kiosk auto-return & CV retry while player types their name or inspects leaderboard
+            // Pause auto-return while player intentionally enters their name or inspects leaderboard
             endIdleRemaining = endIdleMax;
-            endCvRetryTimer = 0f;
             if (endKioskPill != null && endKioskPill.activeSelf)
                 endKioskPill.SetActive(false);
             return;
         }
 
-        // Detect mouse/keyboard interaction to reset idle countdown smoothly
-        if (Mouse.current != null)
-        {
-            Vector2 pos = Mouse.current.position.ReadValue();
-            if (Mouse.current.leftButton.wasPressedThisFrame || (pos - lastEndPointerPos).sqrMagnitude > 64f)
-            {
-                lastEndPointerPos = pos;
-                endIdleRemaining = endIdleMax;
-            }
-        }
-        if (Keyboard.current != null && Keyboard.current.anyKey.wasPressedThisFrame)
-        {
-            endIdleRemaining = endIdleMax;
-        }
-
-        // 1. Hands-Free CV Retry on EndPanel: hold steering wheel raised & level for 2.2s
-        DroneVision.DroneVisionInput vision = DroneVision.DroneVisionInput.Instance;
-        bool cvReadyForRetry = enableHandsFreeCvAutoStart
-            && vision != null && vision.IsLocked && vision.WingsOpen
-            && vision.Horizontal == 0;
-
-        if (cvReadyForRetry)
-        {
-            endIdleRemaining = endIdleMax;
-            endCvRetryTimer += Time.unscaledDeltaTime;
-            float p = Mathf.Clamp01(endCvRetryTimer / Mathf.Max(0.5f, cvAutoStartHoldSeconds));
-            int sec = Mathf.Max(1, Mathf.CeilToInt(cvAutoStartHoldSeconds - endCvRetryTimer));
-
-            if (endKioskPill != null)
-            {
-                if (!endKioskPill.activeSelf) endKioskPill.SetActive(true);
-                if (endKioskBarFill != null)
-                {
-                    endKioskBarFill.color = SignalYellow;
-                    RectTransform frt = endKioskBarFill.rectTransform;
-                    frt.anchorMin = new Vector2(1f - p, 0f);
-                    frt.anchorMax = Vector2.one;
-                }
-                string msg = $"تلاش مجدد خودکار با فرمون... {sec}";
-                if (msg != lastEndKioskMsg && endKioskLabel != null)
-                {
-                    lastEndKioskMsg = msg;
-                    endKioskLabel.color = SignalYellow;
-                    SetText(endKioskLabel, msg);
-                }
-            }
-
-            if (endCvRetryTimer >= cvAutoStartHoldSeconds)
-            {
-                endCvRetryTimer = 0f;
-                OnPlayAgainClicked();
-            }
-            return;
-        }
-
-        endCvRetryTimer = 0f;
-
-        // 2. Kiosk Idle Auto-Return to Main Menu (resets CV lock for next exhibition visitor)
         if (!enableKioskEndAutoReturn)
         {
             if (endKioskPill != null && endKioskPill.activeSelf)
@@ -827,8 +779,9 @@ public class SeaUIController : MonoBehaviour
             return;
         }
 
+        // After Victory OR Defeat, automatically return to the Start Menu in 3 seconds
         endIdleRemaining -= Time.unscaledDeltaTime;
-        float ratio = Mathf.Clamp01(endIdleRemaining / Mathf.Max(1f, endIdleMax));
+        float ratio = Mathf.Clamp01(endIdleRemaining / Mathf.Max(0.5f, endIdleMax));
         int secLeft = Mathf.Max(1, Mathf.CeilToInt(endIdleRemaining));
 
         if (endKioskPill != null)
@@ -841,7 +794,7 @@ public class SeaUIController : MonoBehaviour
                 frt.anchorMin = new Vector2(1f - ratio, 0f);
                 frt.anchorMax = Vector2.one;
             }
-            string msg = $"بازگشت خودکار به منو تا {secLeft} ثانیه · فرمون بالا = تلاش مجدد";
+            string msg = $"بازگشت به منوی شروع تا {secLeft} ثانیه...";
             if (msg != lastEndKioskMsg && endKioskLabel != null)
             {
                 lastEndKioskMsg = msg;
@@ -1073,6 +1026,7 @@ public class SeaUIController : MonoBehaviour
     private void SelectVessel(VesselType type)
     {
         PlayClickSound();
+        startMenuAutoStartRemaining = Mathf.Max(0.5f, startMenuAutoStartSeconds);
         if (VesselSelectionManager.Instance != null)
             VesselSelectionManager.Instance.SelectVessel(type);
         else
@@ -1082,6 +1036,7 @@ public class SeaUIController : MonoBehaviour
     private void SelectDifficulty(int level)
     {
         PlayClickSound();
+        startMenuAutoStartRemaining = Mathf.Max(0.5f, startMenuAutoStartSeconds);
         if (difficultyManager != null)
         {
             difficultyManager.SetDifficulty(level);
@@ -1223,28 +1178,15 @@ public class SeaUIController : MonoBehaviour
     private void HandleGameOver()
     {
         SetPaused(false);
-        if (isReturningToMenu) return;
-        isReturningToMenu = true;
-
-        // Restart directly into active gameplay immediately after defeat (zero end-screen countdown wait)
-        bool timedOut = gameManager != null && gameManager.TimedOut;
-        bool missed = gameManager != null && gameManager.TargetMissed;
-        string defeatToast = timedOut
-            ? "زمان تمام شد · شروع مجدد..."
-            : (missed ? "هدف را از دست دادید · شروع مجدد..." : "شناور منهدم شد · شروع مجدد...");
-        float restartDelay = (timedOut || missed) ? 0.55f : 0.25f;
-        SeaCombatHUDFeedback.ShowFloatingToast(defeatToast, AlertRed, 0.85f);
-
-        StartCoroutine(DirectImmediateRestartRoutine(restartDelay));
+        ShowEndScreen(victory: false);
     }
 
     private void HandleVictory()
     {
         SetPaused(false);
         if (isReturningToMenu) return;
-        isReturningToMenu = true;
 
-        // Save victory time record silently, then restart after the 4s post-explosion victory showcase
+        // Save victory time record silently
         float elapsed = gameManager != null ? gameManager.ElapsedTime : 0f;
         float remaining = gameManager != null ? gameManager.RemainingTime : 0f;
         VesselType vessel = VesselSelectionManager.SelectedVessel;
@@ -1253,32 +1195,25 @@ public class SeaUIController : MonoBehaviour
         SeaLeaderboardManager.AddRecord(defaultName, elapsed, remaining, vessel, diff, out latestSavedRecordId);
         RefreshBestTimeDisplays();
 
-        // Rocket-salvo victory already held for an exact 4.0s after the final explosion;
-        // fallback direct-hit victory holds ~3.0s more (total 4.0s after impact)
-        float restartDelay = SeaRocketStrikeController.IsStrikeActive ? 0f : 3.0f;
-        if (restartDelay > 0f)
+        // Rocket-salvo victory already held for an exact 3.0s admiring the burning Oil Tanker explosion;
+        // return smoothly to Start Menu right away! Fallback direct-hit victory holds 3.0s first.
+        if (SeaRocketStrikeController.IsStrikeActive)
         {
-            string winToast = $"ماموریت موفق! ({SeaLeaderboardManager.FormatTime(elapsed)}) · شروع دور جدید...";
-            SeaCombatHUDFeedback.ShowFloatingToast(winToast, SignalYellow, 2.8f);
+            OnChangeVesselClicked();
+            return;
         }
 
-        StartCoroutine(DirectImmediateRestartRoutine(restartDelay));
+        string winToast = $"ماموریت موفق! ({SeaLeaderboardManager.FormatTime(elapsed)}) · بازگشت به منو...";
+        SeaCombatHUDFeedback.ShowFloatingToast(winToast, SignalYellow, 2.85f);
+        StartCoroutine(ReturnToMenuAfterDelayRoutine(kioskVictoryAutoReturnSeconds));
     }
 
-    private IEnumerator DirectImmediateRestartRoutine(float delaySeconds)
+    private IEnumerator ReturnToMenuAfterDelayRoutine(float delaySeconds)
     {
         if (delaySeconds > 0f)
             yield return new WaitForSecondsRealtime(delaySeconds);
 
-        if (pausePanel != null) pausePanel.SetActive(false);
-        if (endPanel != null) endPanel.SetActive(false);
-        if (recordsPanel != null) recordsPanel.SetActive(false);
-        SetHudVisible(false);
-
-        isPaused = false;
-        Time.timeScale = 1f;
-        if (gameManager != null)
-            gameManager.RestartImmediate();
+        OnChangeVesselClicked();
     }
 
     private void ShowEndScreen(bool victory)
@@ -1286,13 +1221,10 @@ public class SeaUIController : MonoBehaviour
         SetHudVisible(false);
         if (endPanel != null) endPanel.SetActive(true);
 
-        // Arm Kiosk Idle Auto-Return & Hands-Free CV Retry cleanly
+        // Arm Kiosk 3-Second Auto-Return to Start Menu cleanly
         endIdleMax = victory ? kioskVictoryAutoReturnSeconds : kioskDefeatAutoReturnSeconds;
         endIdleRemaining = endIdleMax;
-        endCvRetryTimer = 0f;
         lastEndKioskMsg = "";
-        if (Mouse.current != null)
-            lastEndPointerPos = Mouse.current.position.ReadValue();
 
         if (endTopAccent != null)
             endTopAccent.color = victory ? SignalYellow : AlertRed;
@@ -1579,6 +1511,7 @@ public class SeaUIController : MonoBehaviour
     private void SelectWeatherMode(SeaWeatherMode mode)
     {
         PlayClickSound();
+        startMenuAutoStartRemaining = Mathf.Max(0.5f, startMenuAutoStartSeconds);
         StormRunAtmosphereController atm = StormRunAtmosphereController.EnsureInstance();
         if (atm != null)
         {

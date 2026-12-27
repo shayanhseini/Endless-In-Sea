@@ -29032,12 +29032,14 @@ MonoBehaviour:
   - {fileID: 857181227}
   recordsCloseButton: {fileID: 1073616649}
   recordsClearButton: {fileID: 575659934}
+  enableStartMenuAutoStart: 1
+  startMenuAutoStartSeconds: 3
   enableHandsFreeCvAutoStart: 1
   cvAutoStartHoldSeconds: 2.2
   cvVesselSelectHoldSeconds: 0.65
   enableKioskEndAutoReturn: 1
-  kioskDefeatAutoReturnSeconds: 15
-  kioskVictoryAutoReturnSeconds: 26
+  kioskDefeatAutoReturnSeconds: 3
+  kioskVictoryAutoReturnSeconds: 3
 --- !u!114 &1307058605
 MonoBehaviour:
   m_ObjectHideFlags: 0

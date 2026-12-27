@@ -209,7 +209,7 @@ public class SeaRocketStrikeController : MonoBehaviour
 
         // Play heroic victory fanfare & toast right on final explosion while boat finishes its gentle glide to rest
         SeaDynamicAudioController.PlayVictorySting();
-        SeaCombatHUDFeedback.ShowFloatingToast("نفت‌کش هدف منهدم شد — پیروزی!", new Color(0.28f, 0.96f, 0.56f, 1f), 3.75f);
+        SeaCombatHUDFeedback.ShowFloatingToast("نفت‌کش هدف منهدم شد — پیروزی!", new Color(0.28f, 0.96f, 0.56f, 1f), 2.85f);
 
         // Let the smooth cosine glide finish naturally to 0 speed (no abrupt hard snap!)
         float settleTimer = 0f;
@@ -222,9 +222,9 @@ public class SeaRocketStrikeController : MonoBehaviour
         if (worldMove != null)
             worldMove.HardStopForVictory();
 
-        // Hold for an exact 4.0 seconds from the final Oil Tanker explosion before restarting the next round
+        // Hold for an exact 3.0 seconds from the final Oil Tanker explosion before returning to Start Menu
         float elapsedSinceExplosion = Time.realtimeSinceStartup - finalExplosionTime;
-        float remainingWatch = 4.0f - elapsedSinceExplosion;
+        float remainingWatch = 3.0f - elapsedSinceExplosion;
         if (remainingWatch > 0f)
             yield return new WaitForSecondsRealtime(remainingWatch);
 
