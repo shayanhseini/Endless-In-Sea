@@ -30,6 +30,12 @@ public class ShahedDroneController : MonoBehaviour
     [SerializeField] private float propellerRpmDegPerSec = 2400f;
     [SerializeField] private AudioClip engineLoopClip;
 
+    [Header("Health & Auto-Regeneration")]
+    [SerializeField] private float maxHealth = 100f;
+    [SerializeField] private float regenDelaySeconds = 3.0f;
+    [SerializeField] private float regenRatePerSecond = 14f;
+    [SerializeField] private float hitInvulnerabilitySeconds = 0.65f;
+
     [Header("Terminal Dive AutoPilot")]
     [SerializeField] private float diveSpeed = 48f;
     [SerializeField] private float diveTurnSpeed = 8f;
@@ -37,6 +43,10 @@ public class ShahedDroneController : MonoBehaviour
     public Vector2 FlightInput { get; private set; }
     public bool IsControlEnabled { get; private set; }
     public bool IsTerminalDive { get; private set; }
+    public float CurrentHealth { get; private set; }
+    public float MaxHealth => maxHealth;
+    public float HealthNormalized => maxHealth > 0.01f ? Mathf.Clamp01(CurrentHealth / maxHealth) : 0f;
+    public bool IsRegenerating { get; private set; }
     public bool HasActiveShield => shieldRemaining > 0f;
     public float ShieldRemaining => Mathf.Max(0f, shieldRemaining);
     public float ShieldDuration => shieldDuration;
@@ -49,6 +59,13 @@ public class ShahedDroneController : MonoBehaviour
     private Vector2 smoothedCvInput;
     private float lockedZ;
     private float baseCruiseAltitude = 17.0f;
+
+    // Health, regen & damage feedback state
+    private float timeSinceLastDamage;
+    private float damageWobbleTimer;
+    private float damageWobbleSign = 1f;
+    private ParticleSystem damageSmokePs;
+    private Material damageSmokeMat;
 
     // Power-up state inside Stage 2
     private float shieldRemaining;
@@ -69,16 +86,18 @@ public class ShahedDroneController : MonoBehaviour
     private TrailRenderer leftWingTrail;
     private TrailRenderer rightWingTrail;
 
-    public void Initialize(Transform prop, AudioClip engineClip, float startAltitudeY, float startZ)
+    public void Initialize(Transform prop, AudioClip engineClip, float startAltitudeY, float startZ, Material smokeMat = null)
     {
         if (prop != null) propellerTransform = prop;
         if (engineClip != null) engineLoopClip = engineClip;
+        if (smokeMat != null) damageSmokeMat = smokeMat;
         baseCruiseAltitude = startAltitudeY;
         lockedZ = startZ;
 
         EnsureEngineAudio();
         EnsureWingtipTrails();
         EnsureAerialShieldVisual();
+        EnsureDamageSmokeVisual();
         ResetForStageStart(startAltitudeY, startZ);
     }
 
@@ -97,6 +116,12 @@ public class ShahedDroneController : MonoBehaviour
         diveTarget = null;
         onDiveImpact = null;
 
+        CurrentHealth = maxHealth;
+        IsRegenerating = false;
+        timeSinceLastDamage = regenDelaySeconds;
+        damageWobbleTimer = 0f;
+        UpdateDamageSmokeEmission();
+
         shieldRemaining = 0f;
         boostRemaining = 0f;
         invulnerableUntil = -1f;
@@ -104,6 +129,26 @@ public class ShahedDroneController : MonoBehaviour
 
         ClearTrails();
         SetEngineSoundPlaying(true);
+    }
+
+    /// <summary>
+    /// Applies hull damage to the Shahed-136 and resets the auto-regen delay timer.
+    /// Returns true if the drone's health reached 0 (destroyed), false if it survived.
+    /// </summary>
+    public bool ApplyDamage(float amount)
+    {
+        if (amount <= 0f || CurrentHealth <= 0f)
+            return CurrentHealth <= 0f;
+
+        CurrentHealth = Mathf.Max(0f, CurrentHealth - amount);
+        timeSinceLastDamage = 0f;
+        IsRegenerating = false;
+        invulnerableUntil = Time.time + hitInvulnerabilitySeconds;
+        damageWobbleTimer = 0.38f;
+        damageWobbleSign = Random.value < 0.5f ? -1f : 1f;
+        UpdateDamageSmokeEmission();
+
+        return CurrentHealth <= 0f;
     }
 
     public void SetControlEnabled(bool enabled)
@@ -213,6 +258,7 @@ public class ShahedDroneController : MonoBehaviour
         }
 
         UpdatePowerUpTimers(dt);
+        UpdateHealthRegeneration(dt);
         UpdateEngineAudio(dt);
 
         if (IsTerminalDive)
@@ -312,7 +358,15 @@ public class ShahedDroneController : MonoBehaviour
 
     private void RotateDrone(float dt)
     {
-        float targetRoll = -FlightInput.x * maxRollDeg;
+        float wobbleRoll = 0f;
+        if (damageWobbleTimer > 0f)
+        {
+            damageWobbleTimer = Mathf.Max(0f, damageWobbleTimer - dt);
+            float t = damageWobbleTimer / 0.38f;
+            wobbleRoll = Mathf.Sin(t * Mathf.PI * 3.5f) * 16f * t * damageWobbleSign;
+        }
+
+        float targetRoll = -FlightInput.x * maxRollDeg + wobbleRoll;
         float targetPitch = -FlightInput.y * maxPitchDeg;
         float targetYaw = FlightInput.x * maxYawDeg;
 
@@ -322,6 +376,97 @@ public class ShahedDroneController : MonoBehaviour
             targetRot,
             1f - Mathf.Exp(-rotationSmoothness * dt)
         );
+    }
+
+    private void UpdateHealthRegeneration(float dt)
+    {
+        if (!IsControlEnabled || IsTerminalDive || CurrentHealth <= 0f)
+        {
+            IsRegenerating = false;
+            return;
+        }
+
+        if (CurrentHealth < maxHealth)
+        {
+            timeSinceLastDamage += dt;
+            if (timeSinceLastDamage >= regenDelaySeconds)
+            {
+                IsRegenerating = true;
+                CurrentHealth = Mathf.Min(maxHealth, CurrentHealth + regenRatePerSecond * dt);
+                if (CurrentHealth >= maxHealth)
+                {
+                    CurrentHealth = maxHealth;
+                    IsRegenerating = false;
+                }
+                UpdateDamageSmokeEmission();
+            }
+            else
+            {
+                IsRegenerating = false;
+            }
+        }
+        else
+        {
+            IsRegenerating = false;
+        }
+    }
+
+    private void EnsureDamageSmokeVisual()
+    {
+        if (damageSmokePs != null || damageSmokeMat == null) return;
+        GameObject go = new GameObject("ShahedDamageSmoke");
+        go.transform.SetParent(transform, false);
+        go.transform.localPosition = new Vector3(0f, 0.05f, -1.15f);
+
+        damageSmokePs = go.AddComponent<ParticleSystem>();
+        var main = damageSmokePs.main;
+        main.loop = true;
+        main.simulationSpace = ParticleSystemSimulationSpace.World;
+        main.startLifetime = new ParticleSystem.MinMaxCurve(0.45f, 0.85f);
+        main.startSpeed = new ParticleSystem.MinMaxCurve(0.4f, 1.4f);
+        main.startSize = new ParticleSystem.MinMaxCurve(0.55f, 1.15f);
+        main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+        main.startColor = new ParticleSystem.MinMaxGradient(
+            new Color(0.24f, 0.22f, 0.22f, 0.52f),
+            new Color(0.14f, 0.14f, 0.16f, 0.44f));
+        main.maxParticles = 32;
+
+        var em = damageSmokePs.emission;
+        em.rateOverTime = 0f;
+
+        var sol = damageSmokePs.sizeOverLifetime;
+        sol.enabled = true;
+        sol.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(
+            new Keyframe(0f, 0.45f), new Keyframe(1f, 1.85f)));
+
+        var col = damageSmokePs.colorOverLifetime;
+        col.enabled = true;
+        Gradient g = new Gradient();
+        g.SetKeys(
+            new[] { new GradientColorKey(new Color(0.28f, 0.22f, 0.18f), 0f), new GradientColorKey(new Color(0.22f, 0.22f, 0.24f), 1f) },
+            new[] { new GradientAlphaKey(0.55f, 0f), new GradientAlphaKey(0f, 1f) });
+        col.color = g;
+
+        var pr = damageSmokePs.GetComponent<ParticleSystemRenderer>();
+        pr.sharedMaterial = damageSmokeMat;
+        pr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+    }
+
+    private void UpdateDamageSmokeEmission()
+    {
+        if (damageSmokePs == null) return;
+        float hpNorm = HealthNormalized;
+        var em = damageSmokePs.emission;
+        if (hpNorm >= 0.55f || CurrentHealth <= 0f)
+        {
+            em.rateOverTime = 0f;
+        }
+        else
+        {
+            // Smoothly intensifies as drone HP drops below 55%, clears up as health regenerates!
+            float severity = Mathf.InverseLerp(0.55f, 0.15f, hpNorm);
+            em.rateOverTime = Mathf.Lerp(8f, 26f, severity);
+        }
     }
 
     private void UpdateTerminalDive(float dt)

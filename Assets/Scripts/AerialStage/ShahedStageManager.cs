@@ -42,6 +42,11 @@ public class ShahedStageManager : MonoBehaviour
     [SerializeField] private float chaseNormalFov = 64f;
     [SerializeField] private float chaseBoostFov = 74f;
 
+    [Header("Stage 2 Drone Hull Damage Tuning")]
+    [SerializeField] private float ciwsFlakDamage = 26f;
+    [SerializeField] private float aaMissileDamage = 44f;
+    [SerializeField] private float balloonCollisionDamage = 36f;
+
     public bool IsAerialStageActive { get; private set; }
     public bool CanWarshipsFire => IsAerialStageActive && stageRunning && !stageEnding && !isPaused;
 
@@ -271,6 +276,7 @@ public class ShahedStageManager : MonoBehaviour
 
         stageRunning = true;
         shahedDrone.SetControlEnabled(true);
+        SeaCombatHUDFeedback.UpdateDroneHealthHud(true, shahedDrone.CurrentHealth, shahedDrone.MaxHealth, false);
 
         SeaCombatHUDFeedback.ShowFloatingToast(
             "از بالون‌ها و پدافند ناو آمریکایی عبور کنید!",
@@ -467,24 +473,34 @@ public class ShahedStageManager : MonoBehaviour
                 activeMissiles.RemoveAt(i);
         }
 
-        // Push live telemetry into existing Persian HUD
-        if (seaUI != null && shahedDrone != null)
+        // Push live telemetry & Shahed-136 Health Bar into existing Persian HUD
+        if (shahedDrone != null)
         {
-            float metersLeft = Mathf.Max(0f, courseLengthMeters - distanceTravelled);
-            float lateralNorm = Mathf.Clamp(shahedDrone.transform.position.x / 9.5f, -1f, 1f);
-            seaUI.UpdateAerialStageHud(
-                remainingTime,
-                progress,
-                metersLeft,
-                lateralNorm,
-                shahedDrone.FlightInput.x,
-                shahedDrone.HasActiveShield,
-                shahedDrone.ShieldRemaining,
-                shahedDrone.ShieldDuration,
-                shahedDrone.HasActiveBoost,
-                shahedDrone.BoostRemaining,
-                shahedDrone.BoostDuration
+            SeaCombatHUDFeedback.UpdateDroneHealthHud(
+                visible: true,
+                currentHp: shahedDrone.CurrentHealth,
+                maxHp: shahedDrone.MaxHealth,
+                isRegenerating: shahedDrone.IsRegenerating
             );
+
+            if (seaUI != null)
+            {
+                float metersLeft = Mathf.Max(0f, courseLengthMeters - distanceTravelled);
+                float lateralNorm = Mathf.Clamp(shahedDrone.transform.position.x / 9.5f, -1f, 1f);
+                seaUI.UpdateAerialStageHud(
+                    remainingTime,
+                    progress,
+                    metersLeft,
+                    lateralNorm,
+                    shahedDrone.FlightInput.x,
+                    shahedDrone.HasActiveShield,
+                    shahedDrone.ShieldRemaining,
+                    shahedDrone.ShieldDuration,
+                    shahedDrone.HasActiveBoost,
+                    shahedDrone.BoostRemaining,
+                    shahedDrone.BoostDuration
+                );
+            }
         }
     }
 
@@ -511,6 +527,7 @@ public class ShahedStageManager : MonoBehaviour
         if (stageEnding) return;
         stageEnding = true;
         stageRunning = false;
+        SeaCombatHUDFeedback.UpdateDroneHealthHud(false, 0f, 100f, false);
 
         Vector3 impactPos = flagshipWarship != null
             ? flagshipWarship.transform.TransformPoint(flagshipWarship.BridgeImpactLocalOffset)
@@ -588,8 +605,22 @@ public class ShahedStageManager : MonoBehaviour
             return;
         }
 
+        bool destroyed = shahedDrone.ApplyDamage(balloonCollisionDamage);
+        SeaCombatHUDFeedback.UpdateDroneHealthHud(!destroyed, shahedDrone.CurrentHealth, shahedDrone.MaxHealth, false);
+
+        if (!destroyed)
+        {
+            SpawnMidAirExplosion(pos, shieldAbsorbed: false);
+            SeaDynamicAudioController.PlayHullBump(0.85f, isRockScrape: false, isUsv: false);
+            SeaCombatHUDFeedback.TriggerDamageFlash(0.42f);
+            AddCameraShake(0.38f, 0.30f);
+            int hpPct = Mathf.Max(1, Mathf.RoundToInt(shahedDrone.HealthNormalized * 100f));
+            SeaCombatHUDFeedback.ShowFloatingToast($"برخورد با بالون! سلامت پهپاد: {hpPct}٪", new Color(1.0f, 0.56f, 0.20f, 1f), 1.35f);
+            return;
+        }
+
         SpawnMidAirExplosion(pos, shieldAbsorbed: false);
-        HandleStage2Defeat("برخورد با بالون هوایی · شروع مجدد مرحله شاهد...");
+        HandleStage2Defeat("پهپاد در برخورد با بالون منهدم شد · شروع مجدد...");
     }
 
     public void HandleShahedHitByAA(Vector3 pos, bool isMissile)
@@ -604,10 +635,26 @@ public class ShahedStageManager : MonoBehaviour
             return;
         }
 
+        float dmg = isMissile ? aaMissileDamage : ciwsFlakDamage;
+        bool destroyed = shahedDrone.ApplyDamage(dmg);
+        SeaCombatHUDFeedback.UpdateDroneHealthHud(!destroyed, shahedDrone.CurrentHealth, shahedDrone.MaxHealth, false);
+
+        if (!destroyed)
+        {
+            SpawnMidAirExplosion(pos, shieldAbsorbed: false);
+            SeaDynamicAudioController.PlayHullBump(isMissile ? 0.98f : 0.72f, isRockScrape: false, isUsv: isMissile);
+            SeaCombatHUDFeedback.TriggerDamageFlash(isMissile ? 0.52f : 0.34f);
+            AddCameraShake(isMissile ? 0.44f : 0.28f, isMissile ? 0.34f : 0.22f);
+            int hpPct = Mathf.Max(1, Mathf.RoundToInt(shahedDrone.HealthNormalized * 100f));
+            string hitLabel = isMissile ? "اصابت موشک پدافندی!" : "اصابت آتش ضدهوایی!";
+            SeaCombatHUDFeedback.ShowFloatingToast($"{hitLabel} سلامت پهپاد: {hpPct}٪", new Color(1.0f, 0.42f, 0.22f, 1f), 1.30f);
+            return;
+        }
+
         SpawnMidAirExplosion(pos, shieldAbsorbed: false);
         string msg = isMissile
-            ? "اصابت موشک پدافندی ناو آمریکایی · شروع مجدد..."
-            : "اصابت آتش ضدهوایی ناو آمریکایی · شروع مجدد...";
+            ? "پهپاد با موشک پدافندی ناو منهدم شد · شروع مجدد..."
+            : "پهپاد زیر آتش ضدهوایی ناو منهدم شد · شروع مجدد...";
         HandleStage2Defeat(msg);
     }
 
@@ -616,6 +663,7 @@ public class ShahedStageManager : MonoBehaviour
         if (stageEnding) return;
         stageEnding = true;
         stageRunning = false;
+        SeaCombatHUDFeedback.UpdateDroneHealthHud(false, 0f, 100f, false);
 
         ClearActiveMissiles();
         if (shahedDrone != null)
@@ -677,7 +725,7 @@ public class ShahedStageManager : MonoBehaviour
 
         Transform prop = FindChildRecursive(droneObj.transform, "Shahed136_Propeller");
         if (prop == null) prop = FindChildRecursive(droneObj.transform, "prop");
-        shahedDrone.Initialize(prop, shahedEngineClip, cruiseAltitudeY, droneZ);
+        shahedDrone.Initialize(prop, shahedEngineClip, cruiseAltitudeY, droneZ, aaSmokeMat);
     }
 
     private void SpawnBalloonWave(float zPos)

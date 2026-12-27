@@ -54,6 +54,17 @@ public class SeaCombatHUDFeedback : MonoBehaviour
     private float toastDuration = 1.45f;
     private bool toastActive;
 
+    // Stage 2 Shahed-136 Tactical Hull Health Bar (Bottom-Center Glass Pill + Delayed Damage Ghost + Regen Glow)
+    private GameObject droneHealthObj;
+    private Image droneHealthFillImg;
+    private Image droneHealthGhostImg;
+    private TMP_Text droneHealthTitleLabel;
+    private TMP_Text droneHealthPctLabel;
+    private float droneHealthGhostNorm = 1f;
+    private int lastDroneHpPct = -1;
+    private bool lastDroneRegenState;
+    private bool droneHealthVisible;
+
     private Color flashColor;
     private float flashPeakAlpha;
     private float flashElapsed;
@@ -154,6 +165,104 @@ public class SeaCombatHUDFeedback : MonoBehaviour
         if (boostRimImg != null) boostRimImg.color = Color.clear;
         if (boostAirLinesA != null) boostAirLinesA.color = Color.clear;
         if (boostAirLinesB != null) boostAirLinesB.color = Color.clear;
+        if (droneHealthObj != null && (ShahedStageManager.Instance == null || !ShahedStageManager.Instance.IsAerialStageActive))
+        {
+            droneHealthObj.SetActive(false);
+            droneHealthVisible = false;
+        }
+    }
+
+    public static void TriggerDamageFlash(float peakAlpha = 0.42f)
+    {
+        SeaCombatHUDFeedback ctrl = EnsureInstance();
+        if (ctrl != null) ctrl.TriggerEdgeFlash(AlertCrimson, Mathf.Clamp01(peakAlpha), 0.42f);
+    }
+
+    public static void UpdateDroneHealthHud(bool visible, float currentHp, float maxHp, bool isRegenerating)
+    {
+        SeaCombatHUDFeedback ctrl = EnsureInstance();
+        if (ctrl != null) ctrl.UpdateDroneHealthInternal(visible, currentHp, maxHp, isRegenerating);
+    }
+
+    private void UpdateDroneHealthInternal(bool visible, float currentHp, float maxHp, bool isRegenerating)
+    {
+        InitializeIfNeeded();
+        if (droneHealthObj == null) return;
+
+        if (!visible)
+        {
+            if (droneHealthObj.activeSelf) droneHealthObj.SetActive(false);
+            droneHealthVisible = false;
+            return;
+        }
+
+        if (!droneHealthVisible)
+        {
+            droneHealthVisible = true;
+            droneHealthObj.SetActive(true);
+            droneHealthGhostNorm = maxHp > 0.01f ? Mathf.Clamp01(currentHp / maxHp) : 1f;
+            lastDroneHpPct = -1;
+            lastDroneRegenState = !isRegenerating;
+        }
+
+        float norm = maxHp > 0.01f ? Mathf.Clamp01(currentHp / maxHp) : 0f;
+
+        // Delayed ghost bar trails smoothly behind actual HP when damaged, snaps forward when regenerating
+        if (norm >= droneHealthGhostNorm)
+            droneHealthGhostNorm = norm;
+        else
+            droneHealthGhostNorm = Mathf.MoveTowards(droneHealthGhostNorm, norm, Time.unscaledDeltaTime * 0.45f);
+
+        if (droneHealthGhostImg != null)
+        {
+            RectTransform grt = droneHealthGhostImg.rectTransform;
+            grt.anchorMin = Vector2.zero;
+            grt.anchorMax = new Vector2(droneHealthGhostNorm, 1f);
+            grt.offsetMin = Vector2.zero;
+            grt.offsetMax = Vector2.zero;
+        }
+
+        Color barColor;
+        if (norm > 0.60f)
+            barColor = LockedEmerald;
+        else if (norm > 0.30f)
+            barColor = Color.Lerp(GoldBoost, LockedEmerald, (norm - 0.30f) / 0.30f);
+        else
+        {
+            float pulse = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 11f);
+            barColor = Color.Lerp(AlertCrimson, new Color(1.0f, 0.55f, 0.30f, 1f), pulse * 0.45f);
+        }
+
+        if (isRegenerating)
+        {
+            float regenPulse = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 6.5f);
+            barColor = Color.Lerp(barColor, new Color(0.42f, 1.0f, 0.72f, 1f), 0.28f + regenPulse * 0.24f);
+        }
+
+        if (droneHealthFillImg != null)
+        {
+            RectTransform frt = droneHealthFillImg.rectTransform;
+            frt.anchorMin = Vector2.zero;
+            frt.anchorMax = new Vector2(norm, 1f);
+            frt.offsetMin = Vector2.zero;
+            frt.offsetMax = Vector2.zero;
+            droneHealthFillImg.color = barColor;
+        }
+
+        int pct = Mathf.Clamp(Mathf.CeilToInt(norm * 100f), 0, 100);
+        if (pct != lastDroneHpPct && droneHealthPctLabel != null)
+        {
+            lastDroneHpPct = pct;
+            droneHealthPctLabel.text = $"{pct}%";
+            droneHealthPctLabel.color = norm <= 0.30f ? AlertCrimson : Color.white;
+        }
+
+        if (isRegenerating != lastDroneRegenState && droneHealthTitleLabel != null)
+        {
+            lastDroneRegenState = isRegenerating;
+            SetRtlText(droneHealthTitleLabel, isRegenerating ? "در حال ترمیم بدنه +" : "سلامت بدنه شاهد ۱۳۶");
+            droneHealthTitleLabel.color = isRegenerating ? LockedEmerald : new Color(0.88f, 0.94f, 1f, 0.94f);
+        }
     }
 
     public static void TriggerShieldBreakFlash()
@@ -351,6 +460,77 @@ public class SeaCombatHUDFeedback : MonoBehaviour
         toastLabel = CreateRtlText(toastObj.transform, "ToastLabel", "", 21f, Color.white,
             new Vector2(0f, 2f), new Vector2(304f, 36f), TextAlignmentOptions.Center);
         toastObj.SetActive(false);
+
+        // 5. Stage 2 Shahed-136 Tactical Hull Health Bar (Bottom-Center Glass Pill — zero HUD/webcam overlap!)
+        Sprite hpPillSprite = CreateGlassPillSprite(396, 62, new Color(0.32f, 0.90f, 0.72f, 0.55f));
+        droneHealthObj = new GameObject("ShahedHealthBarHud", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        droneHealthObj.transform.SetParent(transform, false);
+        RectTransform hpRt = droneHealthObj.GetComponent<RectTransform>();
+        hpRt.anchorMin = hpRt.anchorMax = new Vector2(0.5f, 0f);
+        hpRt.pivot = new Vector2(0.5f, 0f);
+        hpRt.anchoredPosition = new Vector2(0f, 36f);
+        hpRt.sizeDelta = new Vector2(396f, 62f);
+        Image hpBg = droneHealthObj.GetComponent<Image>();
+        hpBg.sprite = hpPillSprite;
+        hpBg.color = Color.white;
+        hpBg.raycastTarget = false;
+
+        droneHealthTitleLabel = CreateRtlText(droneHealthObj.transform, "HealthTitle", "سلامت بدنه شاهد ۱۳۶", 16f,
+            new Color(0.88f, 0.94f, 1f, 0.94f), new Vector2(54f, 13f), new Vector2(246f, 26f), TextAlignmentOptions.Right);
+
+        GameObject pctGo = new GameObject("HealthPct", typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI));
+        pctGo.transform.SetParent(droneHealthObj.transform, false);
+        RectTransform pctRt = pctGo.GetComponent<RectTransform>();
+        pctRt.anchorMin = pctRt.anchorMax = pctRt.pivot = new Vector2(0.5f, 0.5f);
+        pctRt.anchoredPosition = new Vector2(-132f, 13f);
+        pctRt.sizeDelta = new Vector2(88f, 26f);
+        droneHealthPctLabel = pctGo.GetComponent<TextMeshProUGUI>();
+        if (cachedFont != null) droneHealthPctLabel.font = cachedFont;
+        droneHealthPctLabel.fontSize = 17f;
+        droneHealthPctLabel.fontStyle = FontStyles.Bold;
+        droneHealthPctLabel.alignment = TextAlignmentOptions.Left;
+        droneHealthPctLabel.color = Color.white;
+        droneHealthPctLabel.raycastTarget = false;
+        droneHealthPctLabel.text = "100%";
+
+        // Track background
+        GameObject hpTrack = new GameObject("HealthTrack", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        hpTrack.transform.SetParent(droneHealthObj.transform, false);
+        RectTransform trRt = hpTrack.GetComponent<RectTransform>();
+        trRt.anchorMin = new Vector2(0f, 0f);
+        trRt.anchorMax = new Vector2(1f, 0f);
+        trRt.pivot = new Vector2(0.5f, 0f);
+        trRt.offsetMin = new Vector2(20f, 11f);
+        trRt.offsetMax = new Vector2(-20f, 23f);
+        Image trImg = hpTrack.GetComponent<Image>();
+        trImg.color = new Color(0.02f, 0.06f, 0.11f, 0.86f);
+        trImg.raycastTarget = false;
+
+        // Delayed damage-drain ghost bar
+        GameObject hpGhost = new GameObject("HealthGhostFill", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        hpGhost.transform.SetParent(hpTrack.transform, false);
+        RectTransform gRt = hpGhost.GetComponent<RectTransform>();
+        gRt.anchorMin = Vector2.zero;
+        gRt.anchorMax = Vector2.one;
+        gRt.offsetMin = Vector2.zero;
+        gRt.offsetMax = Vector2.zero;
+        droneHealthGhostImg = hpGhost.GetComponent<Image>();
+        droneHealthGhostImg.color = new Color(1.0f, 0.90f, 0.60f, 0.78f);
+        droneHealthGhostImg.raycastTarget = false;
+
+        // Live health fill bar
+        GameObject hpFill = new GameObject("HealthFill", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        hpFill.transform.SetParent(hpTrack.transform, false);
+        RectTransform fRt = hpFill.GetComponent<RectTransform>();
+        fRt.anchorMin = Vector2.zero;
+        fRt.anchorMax = Vector2.one;
+        fRt.offsetMin = Vector2.zero;
+        fRt.offsetMax = Vector2.zero;
+        droneHealthFillImg = hpFill.GetComponent<Image>();
+        droneHealthFillImg.color = LockedEmerald;
+        droneHealthFillImg.raycastTarget = false;
+
+        droneHealthObj.SetActive(false);
     }
 
     private void LateUpdate()
