@@ -19,8 +19,8 @@ import { drawOverlay, bodyBox, drawBodyFrame, drawStageZone } from './overlay.js
 import { BUFFER_LENGTH, packFeed } from './feed-buffer.js';
 
 const PHASE = ['searching', 'detected', 'locked'];
-// codes = DroneVision.Core.DroneHint (Sea Steering Wheel Edition)
-const HINT_TEXT = {
+// codes = DroneVision.Core.DroneHint (Dual mode: Sea Steering Wheel & Shahed-136 Drone Wings)
+const HINT_TEXT_WHEEL = {
   1: 'کمی عقب‌تر بایستید تا هر دو دست در تصویر بماند',
   2: 'روبه‌روی دوربین بایستید',
   3: 'کمی نزدیک‌تر بیایید',
@@ -28,11 +28,24 @@ const HINT_TEXT = {
   5: 'دست‌ها را مثل گرفتن فرمون جلوی سینه بالا بیاورید',
   6: 'هر دو دست را روی فرمون بالا بیاورید',
 };
+const HINT_TEXT_WINGS = {
+  1: 'کمی عقب‌تر بایستید تا هر دو دست در تصویر بماند',
+  2: 'روبه‌روی دوربین بایستید',
+  3: 'کمی نزدیک‌تر بیایید',
+  4: 'به وسط تصویر بیایید',
+  5: 'دست‌ها را مثل بال پهپاد باز کرده و بالا بیاورید',
+  6: 'هر دو دست را مثل بال پهپاد بالا نگه دارید',
+};
 const DARK_TEXT = 'نور محیط کم است؛ جای روشن‌تری بایستید یا چراغ را روشن کنید';
-const PHASE_TEXT = {
+const PHASE_TEXT_WHEEL = {
   searching: 'روبه‌روی دوربین بایستید',
   detected: 'دست‌ها را مثل گرفتن فرمون نگه دارید…',
   locked: 'آماده! فرمون را به چپ یا راست بچرخانید',
+};
+const PHASE_TEXT_WINGS = {
+  searching: 'روبه‌روی دوربین بایستید',
+  detected: 'دست‌ها را مثل بال پهپاد نگه دارید…',
+  locked: 'پرواز شاهد ۱۳۶! با بال‌ها بالا، پایین، چپ و راست بروید',
 };
 const ERROR_TEXT = {
   loading: 'در حال آماده‌سازی دوربین…',
@@ -50,16 +63,16 @@ let feed = null;
 let view = null;
 let pendingCmd = 0; // bit 1 = Recalibrate / reset player lock from browser hotkey
 // Live exhibition booth calibration overrides (persisted in localStorage, editable via Alt+[ ] / Alt+- = / URL params)
-// Defaults match Shahed Drone (stageZone=0.80, minSize=0.04) so steering wheel detection works cleanly at any distance.
-const BOOTH_ZONE_KEY = 'dronevision.boothZone.v2';
-const BOOTH_MINSIZE_KEY = 'dronevision.boothMinSize.v2';
-const booth = { zone: 0.80, minSize: 0.04, defaultZone: 0.80, defaultMinSize: 0.04 };
+// Versioned (.v3) so exhibition single-player foreground lock defaults (zone=0.50, minSize=0.135) apply cleanly immediately.
+const BOOTH_ZONE_KEY = 'dronevision.boothZone.v3';
+const BOOTH_MINSIZE_KEY = 'dronevision.boothMinSize.v3';
+const booth = { zone: 0.50, minSize: 0.135, defaultZone: 0.50, defaultMinSize: 0.135 };
 // what C# decided on the last frame (drives the drawing only)
 const ui = { op: -1, phase: 'searching', progress: 0, hint: 0, side: 0, vert: 0, held: false, keys: 0, lockedAt: 0, rev: 0 };
 
 function loadBoothConfig(cfg) {
-  const defZone = typeof cfg.stageZone === 'number' && cfg.stageZone >= 0.25 ? cfg.stageZone : 0.80;
-  const defMin = typeof cfg.minPlayerSize === 'number' && cfg.minPlayerSize >= 0.02 ? cfg.minPlayerSize : 0.04;
+  const defZone = typeof cfg.stageZone === 'number' && cfg.stageZone >= 0.25 ? cfg.stageZone : 0.50;
+  const defMin = typeof cfg.minPlayerSize === 'number' && cfg.minPlayerSize >= 0.02 ? cfg.minPlayerSize : 0.135;
   booth.defaultZone = defZone;
   booth.defaultMinSize = defMin;
 
@@ -142,14 +155,24 @@ function createView(cfg) {
   const v = { root, cam: root.querySelector('#dv-cam'), video: root.querySelector('video'),
     canvas: root.querySelector('canvas'), msg: root.querySelector('#dv-msg'), box: null,
     statusBox: root.querySelector('#dv-box'), state: root.querySelector('#dv-state'), keysEl: root.querySelector('#dv-keys'),
-    toast: root.querySelector('#dv-toast'), toastTimer: 0, wheelMode,
+    toast: root.querySelector('#dv-toast'), toastTimer: 0, wheelMode, labels,
     stageZone: booth.zone,
-    mode: 'lobby', corner: cfg.previewCorner || 'top-left', labels: cfg.previewLabels !== false,
+    mode: 'lobby', corner: cfg.previewCorner || 'top-left', labelsOn: cfg.previewLabels !== false,
     showBox: cfg.statusBox !== false, lastText: '', lastBox: '' };
-  // Steering wheel mode shows ONLY Left / Right indicators (bits 2, 1)
-  const keyDefs = wheelMode
+  rebuildKeySpans(v);
+  v.ctx = v.canvas.getContext('2d');
+  setMode(v, cfg.previewMode || 'lobby');
+  requestAnimationFrame(t => draw(v, t));
+  return v;
+}
+
+function rebuildKeySpans(v) {
+  if (!v || !v.keysEl) return;
+  v.keysEl.innerHTML = '';
+  // Steering wheel mode shows Left/Right (bits 2, 1); Shahed Wings mode shows all 4 directions (bits 2, 8, 4, 1)
+  const keyDefs = v.wheelMode
     ? [[2, '←'], [1, '→']]
-    : [[2, labels[1]], [8, labels[3]], [4, labels[2]], [1, labels[0]]];
+    : [[2, '←'], [8, '↓'], [4, '↑'], [1, '→']];
   v.keySpans = keyDefs.map(([bit, text]) => {
     const s = document.createElement('span');
     s.textContent = text || '?';
@@ -157,10 +180,6 @@ function createView(cfg) {
     v.keysEl.appendChild(s);
     return s;
   });
-  v.ctx = v.canvas.getContext('2d');
-  setMode(v, cfg.previewMode || 'lobby');
-  requestAnimationFrame(t => draw(v, t));
-  return v;
 }
 
 function setMode(v, mode) {
@@ -171,7 +190,7 @@ function setMode(v, mode) {
 function paintClasses(v) {
   const c = ['dv-' + v.corner, v.mode];
   if (ui.phase === 'locked') c.push('locked');
-  if (!v.labels) c.push('nolabels');
+  if (!v.labelsOn) c.push('nolabels');
   if (v.showBox) c.push('box');
   v.root.className = c.join(' ');
 }
@@ -179,14 +198,20 @@ function paintClasses(v) {
 function paintBox(v) {
   const state = ui.phase === 'locked' ? 'on' : ui.phase === 'detected' ? 'wait' : 'off';
   const crowd = feed && feed.poses && feed.poses.length > 1;
+  const connectedLabel = v.wheelMode
+    ? (crowd ? 'قفل روی بازیکن اصلی ✓' : 'فرمون متصل ✓')
+    : (crowd ? 'قفل روی خلبان شاهد ✓' : 'بال‌های شاهد متصل ✓');
+  const raiseLabel = v.wheelMode
+    ? 'دست‌ها را مثل فرمون بالا بیاورید'
+    : 'دست‌ها را مثل بال پهپاد باز کنید';
   const text = ui.phase === 'locked'
-    ? (ui.held ? (crowd ? 'قفل روی بازیکن اصلی ✓' : 'فرمون متصل ✓') : 'دست‌ها را مثل فرمون بالا بیاورید')
-    : ui.phase === 'detected' ? (ui.held ? 'در حال قفل روی بازیکن اصلی…' : 'دست‌ها را مثل فرمون بالا بیاورید')
+    ? (ui.held ? connectedLabel : raiseLabel)
+    : ui.phase === 'detected' ? (ui.held ? 'در حال قفل روی بازیکن اصلی…' : raiseLabel)
     : (ERROR_TEXT[feed && feed.status] ? 'دوربین قطع'
       : ui.hint === 3 ? 'کمی نزدیک‌تر بیایید'
       : ui.hint === 4 ? 'در کادر وسط بایستید'
       : 'روبه‌روی دوربین بایستید');
-  const key = state + text + ui.keys + (crowd ? 'c' : '');
+  const key = state + text + ui.keys + (crowd ? 'c' : '') + (v.wheelMode ? 'w' : 'd');
   if (key === v.lastBox) return;
   v.lastBox = key;
   v.statusBox.className = state;
@@ -220,7 +245,7 @@ function draw(v, now) {
   const ctx = v.ctx;
   ctx.clearRect(0, 0, v.canvas.width, v.canvas.height);
   const hasBystanders = feed.poses && feed.poses.length > 1;
-  if (booth.zone < 0.72) {
+  if (booth.zone < 0.78) {
     if (ui.phase === 'searching') {
       drawStageZone(ctx, booth.zone, false);
     } else if (hasBystanders) {
@@ -241,9 +266,11 @@ function draw(v, now) {
   }
   if (v.showBox) paintBox(v);
   // message line (lobby only)
+  const hintMap = v.wheelMode ? HINT_TEXT_WHEEL : HINT_TEXT_WINGS;
+  const phaseMap = v.wheelMode ? PHASE_TEXT_WHEEL : PHASE_TEXT_WINGS;
   let text = ERROR_TEXT[feed.status] || '';
   if (!text && ui.phase === 'searching' && feed.stats.lum > 0 && feed.stats.lum < 0.12) text = DARK_TEXT;
-  if (!text) text = (ui.phase !== 'locked' && HINT_TEXT[ui.hint]) || PHASE_TEXT[ui.phase];
+  if (!text) text = (ui.phase !== 'locked' && hintMap[ui.hint]) || phaseMap[ui.phase];
   if (text !== v.lastText) { v.msg.textContent = text; v.lastText = text; }
 }
 
@@ -310,10 +337,10 @@ const api = {
     const urlModel = new URLSearchParams(location.search).get('model');
     const chosenModel = (urlModel === 'full' || urlModel === 'lite') ? urlModel : (cfg.model === 'full' ? 'full' : 'lite');
     feed = new VisionFeed({
-      model: chosenModel,                              // lite: exact Shahed Drone tuning (fast, accurate CPU worker)
+      model: chosenModel,                              // lite: fast CPU worker, 256px direct input
       delegate: cfg.delegate || 'CPU',                 // CPU on desktops (never fights Unity WebGL GPU)
-      numPoses: cfg.numPoses || 1, maxFps: cfg.maxFps || 15, video: view.video,
-      width: cfg.width || 320, height: cfg.height || 240, fps: 16,
+      numPoses: cfg.numPoses || 3, maxFps: cfg.maxFps || 18, adaptive: true, video: view.video,
+      width: cfg.width || 320, height: cfg.height || 240, fps: 20,
     });
     window.DroneVisionFeed = feed; // for debugging from the console
     const ok = await feed.start();
@@ -355,6 +382,19 @@ const api = {
   },
 
   setPreviewMode(mode) { if (view) { setMode(view, mode); view.lastKey = ''; } },
+  setControlMode(isWheel) {
+    const want = !!isWheel;
+    if (!view || view.wheelMode === want) return;
+    view.wheelMode = want;
+    rebuildKeySpans(view);
+    view.lastKey = '';
+    view.lastBox = '';
+    view.lastText = '';
+    paintBox(view);
+    toast(want
+      ? 'کنترل بینایی ماشین: فرمون شناور (چپ / راست)'
+      : 'کنترل بینایی ماشین: بال‌های پهپاد شاهد ۱۳۶ (بالا / پایین / چپ / راست)');
+  },
   setPaused(p) { if (feed) feed.setPaused(p); },
   camerasJson() {
     return JSON.stringify({ current: feed ? feed.cameraId : null, cameras: feed ? feed.cameras : [] });

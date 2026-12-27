@@ -92,9 +92,9 @@ function options(url, del) {
     baseOptions: { modelAssetPath: url, delegate: del },
     runningMode: 'VIDEO',
     numPoses,
-    minPoseDetectionConfidence: 0.5,
-    minPosePresenceConfidence: 0.5,
-    minTrackingConfidence: 0.5,
+    minPoseDetectionConfidence: 0.56,
+    minPosePresenceConfidence: 0.55,
+    minTrackingConfidence: 0.52,
     outputSegmentationMasks: false,
   };
   // GPU inside a worker needs an OffscreenCanvas for its WebGL2 context

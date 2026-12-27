@@ -22,11 +22,10 @@ const MAX_SIDE = 256;            // matches 256 px pose model input directly (ex
 const LIFT_GAMMA = 0.5;
 const PROBE_AFTER = 6;           // frames without anyone before trying the other curve
 const RELAX_FRAMES = 45;         // well-lit player this long -> drop the lift again
-// Reading pixels back from the GPU (getImageData) stalls the pipeline: sample only
-// infrequently unless a crowd (2+ people) is detected (exact Shahed Drone cadence).
-const ANALYSE_EVERY = 24;
-const CROWD_HOLD = 30;
-const WARMUP_SIG_FRAMES = 6;
+// Fast colour signature cadence for exhibition crowd lock-in (refreshed immediately on any multi-person frame)
+const ANALYSE_EVERY = 8;
+const CROWD_HOLD = 45;
+const WARMUP_SIG_FRAMES = 12;
 
 export class FrameCues {
   /** @param makeCanvas (w, h) => OffscreenCanvas | HTMLCanvasElement */
